@@ -310,6 +310,12 @@ RAM with a one-minute graph, the update (checking, downloading with %, ready: **
 capture and the AI model. The pill itself shows a ring while you can talk without the name, the
 camera, a call, and a pulsing download badge while an update arrives.
 
+**Jimmy only looks when you're away.** By default the webcam stays off while you use the PC;
+after a minute and a half without input Jimmy takes one short look, then checks every five minutes,
+and draws the curtain if you've gone. Status → Camera has a switch to turn it off for good, and
+Settings can make it look continuously instead. Hover the pill for "Try saying…", or open the Help
+tab (Ctrl+Alt+T, then 5) to see everything Jimmy can do.
+
 **Your camera stays yours.** When a call starts (another app takes the mic), OBS runs or you open
 Windows' Camera app, Jimmy lets go of the webcam and takes it back ten seconds after. Or say
 "Jimmy, let go of the camera" (30 minutes) and "take the camera back"; Status has the buttons.

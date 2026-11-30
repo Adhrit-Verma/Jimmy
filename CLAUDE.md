@@ -131,6 +131,9 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage18.py  # 4 checks: D66 the status dock's vitals and wiring
 .\.venv\Scripts\python.exe tests\test_stage19.py  # 6 checks: D67 camera switch order, API fallback, quit, report, MCP
 .\.venv\Scripts\python.exe tests\test_stage20.py  # 4 checks: D70 the camera given away, patch updates
+.\.venv\Scripts\python.exe tests\test_stage21.py  # 3 checks: D71 idle-only camera, live webcam switch
+.\.venv\Scripts\python.exe tests\test_stage22.py  # 6 checks: D71 own windows, desktop, no eye contact before calibration, jumbled lines, camera/help by voice, LLM.health, card detail, takeaway
+.\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|slow
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
 .\.venv\Scripts\python.exe installer\build.py     # D61: installer\out\Jimmy-Setup-<v>.exe (+ .sha256); needs Node + internet
 .\.venv\Scripts\python.exe installer\art.py       # D62: the icon and the installer's images from Jimmy's mark
@@ -241,6 +244,8 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage19.py` | D67 check: the OpenCV switch before cv2 loads, the camera API fallback, Quit, the report, the MCP tool. |
 | `jimmy/patch.py` | D70: applies a patch update (app.asar + Jimmy's Python, ~0.5 MB) to an installed copy; stdlib only, never imports Jimmy. |
 | `tests/test_stage20.py` | D70 check: who gets the camera, let go / take back, the patch applier (and a hostile zip), what ships. |
+| `overlay/src/Help.jsx` | D71: the Help tab ("try saying" chips that run on a click, card types, shortcuts); `TRY` and `KINDS` are shared with App. |
+| `tests/test_stage21.py` / `test_stage22.py` | D71 checks: the idle-only camera and live switch; own windows, desktop, room speech, camera/help by voice, health, card detail, takeaway. |
 | `overlay/src/Onboarding.jsx` | D61/D62: the first run, eight steps, in Jimmy's design. |
 | `overlay/src/Logo.jsx` | D62: Jimmy's mark, animated (the pill and its listening bars). |
 | `overlay/src/Settings.jsx` | D60: Settings → storage, limits, profile, clean-up, start with Windows (the timeline window's 4th tab). |
@@ -321,7 +326,8 @@ setting that defaults to off.
    not per frame); every other face's vector lives for one comparison. For the
    owner's face only: looking-at-screen and lips-moving as yes/no values, two
    minutes, RAM (D39's spec amendment); the eye calibration stores only a few
-   numbers in settings (D40). No frame is kept; nothing pickles. A test
+   numbers in settings (D40). No frame is kept; nothing pickles. D71: by default the camera
+   opens only after 90 s without input, for at most 6 s a look (`CAMERA_MODE = "idle"`). A test
    checks there is one write path (`self.owner.save(e.samples)`) and no image write.
 11. **Jimmy proposes; you approve** (D32). Focus, page, draft, calendar event:
    each waits for your yes, and drafts/events go no further than your
@@ -492,8 +498,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   current title (`Store.window_content(window_id, title)`).
 - **Jimmy must never capture itself.** With its timeline open, capture re-recorded
   old text from Jimmy's own window and search ranked the copy first (D25).
-  `redact.is_own_window` excludes electron.exe windows titled "Jimmy…"; keep new
-  windows' titles starting with "Jimmy".
+  `redact.is_own_window` excludes electron.exe windows titled "Jimmy…" and (D71) every
+  `Jimmy.exe` window: the installed overlay wasn't recognised and Jimmy clicked its own curtain.
 - **Never use `hash()` in a test fixture.** It's randomised per run, and a hashed
   fake embedding collided ("mckinsey" with a word in a Google ADK line). Use a
   vocabulary dict.
@@ -646,6 +652,13 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   `--package-lock-only` and an older npm (11.6 here, 11.19 in CI) each left the lock out of sync and CI failed twice: regenerate with `npx npm@<CI version> install`.
 - **Never let a file delete in the updater throw** (D66): right after an update the setup is still
   running from `<data>\cache\update`; the launcher died on a refused delete before starting Jimmy.
+- **Presence defaults to `CAMERA_MODE = "idle"`** (D71): a test that runs the presence thread and
+  expects a continuous camera sets `p.mode = "always"` (stage 9 does). Eye contact needs `spoke`
+  True: a test of a no-name request stubs `spoke=lambda a, b: True`.
+- **Furniture filters only the gate and deadlines** (D71), not search or screen answers. The
+  desktop (Progman/WorkerW) is not shell any more; the tray, Start and Search are.
+- **A suite that prints `FAIL` counts as failed in `run_all`** (D71), whatever its exit code:
+  stage 13 failed unnoticed that way from 1.0.3 on.
 - **Run `tests\run_all.py`, not a hand loop** (D68): it reads exit codes and output; CI runs it
   before every build. A `print` of non-Latin text on a piped stdout used to kill its thread.
 - **A test's `OverlayAPI` must be `.start()`ed and `.stop()`ped**: `server.shutdown()` on one

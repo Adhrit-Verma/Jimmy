@@ -214,6 +214,14 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## The camera only while you're away; a redesign · **built 2026-11-30 (D71), v1.0.7**
+
+By critic, planner, three developers in parallel and a tester (agents). The camera opens only after
+90 s idle, a 6 s look, every 5 min; a lasting switch; Jimmy no longer clicks its own windows; room
+speech isn't taken for requests; desktop icons are seen; glitches show in words; cards, Insights
+and a Help tab redesigned; the launcher repairs its data pointer and start-with-Windows.
+**Open:** the owner's real session on 1.0.7 (the pointer repair has to bring their copy forward).
+
 ## The camera given away; half-megabyte updates · **built 2026-11-13 (D70), v1.0.6**
 
 Jimmy lets go of the webcam for calls, OBS, the Camera app or on request, and takes it back.

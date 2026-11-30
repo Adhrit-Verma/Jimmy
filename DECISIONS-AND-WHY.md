@@ -2795,3 +2795,88 @@ refused whole), puts the old `app.asar` back if a write fails, starts Jimmy. Ver
 real build: the packaged overlay renders without the libraries in its package, and the real
 patch replaced a stale file in a copy of the unpacked app and left the models alone. The
 clean-machine test now does a patch update too. Released as 1.0.6.
+
+### D71 — The camera only while you're away; Jimmy's own windows; room speech; a redesign (1.0.7)
+
+**2026-11-30.** The owner:
+- Jimmy watched them constantly, and they need their only webcam elsewhere.
+- Leaving the camera didn't work.
+- It "hallucinated" during voice commands.
+- Glitches were invisible.
+- Nobody knows what Jimmy can do.
+- Cards were vague, the stats not smart, and the agent unreliable.
+- Desktop icons went unseen.
+
+Four roles, as agents: a **critic** (the owner's real data and the UI), a **planner** (three
+packages with no file in common, and contracts between them), three **developers** in parallel,
+and a **tester** (only what changed; CI runs everything).
+
+**What the critic found in the owner's real session** (14 traces, 13 November):
+- They were on 1.0.5. 1.0.6 never arrived: `%APPDATA%\Jimmy\location.json` still pointed at an
+  old data folder, and Jimmy wasn't set to start with Windows.
+- "Stop using camera" went to the curtain twice, and once clicked Jimmy's *own* "Privacy
+  curtain" button. `redact.is_own_window` only knew `electron.exe`, and the installed overlay is
+  `Jimmy.exe`.
+- The "hallucinations" were room speech taken as requests through eye contact, with the eyes
+  never calibrated (4 of 14). The model invented nothing.
+- Model fallbacks (5) and 10-22 s steps were silent. The dock named the configured model, not the
+  one that answered.
+
+**The camera only while you're away (package A).**
+- With `CAMERA_MODE="idle"` (the default), Jimmy holds no camera while there's keyboard or mouse
+  input.
+- After 90 s idle it takes one look of up to 6 s, then releases the camera. If it sees you, the
+  next look is 5 minutes later. If it sees nobody, the curtain comes down until your next input.
+- That input gets one quick look. Someone else keeps the curtain; you, or no face at all, lift
+  it, so the owner is never locked out.
+- `"always"` keeps D39's behaviour. Eye contact and lip history exist only during a look, so
+  asking without the name mostly needs "always".
+- The webcam switch and the mode apply live through `bus.set_camera_use`, which Settings, voice
+  ("stop using the camera", "use the camera") and selfcheck's repair all use. There is no restart.
+- Diagnose treats "switched off" and "idle" as normal and no longer repeats itself.
+- The launcher:
+  - reads the data-folder pointer back after writing it (a mismatch fails the onboarding);
+  - logs the pointer, the data folder and `ready.at` at every start;
+  - switches the pointer to `%USERPROFILE%\JimmyData` if that folder's `ready.json` is newer;
+  - re-applies start-with-Windows and logs it.
+
+**Voice, agent, desktop (package B).**
+- Every window of `Jimmy.exe` is Jimmy's own.
+- The desktop is not shell any more: its icons are controls. The tray, Start and Search stay
+  shell.
+- The furniture filter (D22) is gone from search and screen answers, because a line that stays on
+  screen is what people ask about. It still applies to the gate and to deadlines.
+- A line without the name counts as eye contact only when the camera saw the lips move, so never
+  before calibration (this overturns D40's "eye contact alone").
+- Lines over 25 words, or with a repeated 3-word phrase, are refused as room speech.
+- "Stop using the camera" goes to `camera_use`, never to the curtain.
+- "What can you do" and "help" open the Help view.
+- A request still running after 8 s shows "Still working: <model> is slow…" once.
+- `LLM.health` (`model, at, error, error_at, fallbacks`, shared by all clients) feeds the dock.
+- The agent asks back only when a detail is missing or two readings are equally likely, never to
+  confirm.
+- Cards carry a `detail` line, and the day has a `takeaway` and a comparison with yesterday and
+  the week. Code writes all of them (invariant 9).
+
+**The redesign (package C).** Sources: Unsloth Studio's principles (borderless soft washes,
+pill buttons, icon discs, a tone lighter instead of dividers, 100-200 ms ease-out-quart) on
+Jimmy's own identity; React Bits' spotlight idea for cards. Shared styles in `index.css`.
+- **Cards:** a coloured type label ("Seen before", "Deadline spotted"), the time of the evidence
+  (not of the card), the code-written `detail` line, and one action ("Where I saw it", "Show me
+  then").
+- **Glitches in words:** an amber sign on the pill, even as a dot; the dock's header says "All
+  working" or "N things to look at" and lists them; the Brain tile shows the model that
+  answered, how often a backup was used, and the last error with its age.
+- **Camera:** a lasting on/off switch in the dock and in Settings, plus "Only when I'm away from
+  the keyboard". The tile says "Off while you work" / "looks again in 4 min".
+- **Insights:** a "Today in a line" takeaway and "+52m vs yesterday / -18m vs avg" chips.
+  "Speech nearby" and "Text read" replace "Heard" and "New text".
+- **Help:** a fifth tab (key 5) with grouped "try saying" chips that run on a click, the card
+  types and the shortcuts; three chips on the pill's hover menu.
+- **Slow requests:** an amber hourglass toast.
+- Missing new fields degrade to nothing.
+- Demo hooks for snapshots: `--helpview`, `--snap-end`, and `--demo-ui dock-error|menu|slow`.
+
+**Found on the way:** suites that catch each failure, print `FAIL` and exit 0 (stage 13 since
+1.0.3) passed `tests/run_all.py`, so CI could release with a failing check. `run_all` now counts a
+printed FAIL line as a failure. Stage 13's MCP check now expects D67's two read-only tools.
