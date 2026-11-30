@@ -45,7 +45,8 @@ def test_d59_installed_copy_follows_the_pointer_dev_copy_never_does():
     inst = _py(code, env, _copy_code(t / "inst", installed=True)).split()
     assert inst[0] == "True" and Path(inst[1]) == data and Path(inst[2]) == data and inst[3] == "True", inst
     dev = _py(code, env, _copy_code(t / "dev", installed=False)).split()
-    assert dev[0] == "False" and Path(dev[1]) == t / "dev" / "data", "a dev checkout never follows the pointer"
+    # D71: resolve both: CI's temp folder is an 8.3 short path (RUNNER~1) that Python inside expands
+    assert dev[0] == "False" and Path(dev[1]).resolve() == (t / "dev" / "data").resolve(),         f"a dev checkout never follows the pointer: {dev}"
     print("ok  D60: an installed copy keeps its data where the user chose; a dev checkout ignores that")
 
 
