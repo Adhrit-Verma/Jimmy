@@ -230,7 +230,9 @@ def test_the_loop_itself_with_a_fake_camera():
     pres.power.constrained = lambda: False      # D47 halves the rate on battery; this times the loop itself
     try:
         p = Presence(lambda i: states.append(i["state"]) if not states or states[-1] != i["state"] else None,
-                     owner=_Nobody()).start()
+                     owner=_Nobody())
+        p.mode = "always"                           # D71: this times the continuous look
+        p.start()
         time.sleep(7.5)
         p.stop()
         time.sleep(0.5)
@@ -331,8 +333,11 @@ def test_eye_contact_means_you_mean_jimmy():
     assert not hear("what's on my screen"), "...means a conversation's on: eye contact alone isn't enough"
     clock[0] += ask_mod.config.OTHERS_QUIET_S * 1000
     assert hear("what's on my screen"), "quiet again: it is"
+    events = []
     a, hear, _, clock = asker(eye_contact=lambda t0, t1: True)        # lips not calibrated: spoke is None
-    assert hear("what's on my screen"), "D40: before the lips are measured, eye contact alone is enough"
+    a.publish = events.append
+    assert not hear("what's on my screen"), "D71: before the lips are measured, eye contact alone isn't enough"
+    assert any("Jimmy" in e.get("skip", "") for e in events if e.get("type") == "heard"), events
     events = []
     a, hear, _, clock = asker(**looking, call=lambda: ["Discord"])
     a.publish = events.append

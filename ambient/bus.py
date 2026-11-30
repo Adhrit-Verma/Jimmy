@@ -447,7 +447,8 @@ class ContextBus:
                 # `at`: the earlier moment a RECALL points to, so the card can open it (D31).
                 at = next((e["ts"] for e in card.evidence if e.get("ts")), None)
                 self._api.publish({"type": "card", "id": card_id, "kind": card.type,
-                                   "line": card.line, "ts": card.ts, "at": at, "why": card.why})
+                                   "line": card.line, "ts": card.ts, "at": at, "why": card.why,
+                                   "detail": getattr(card, "detail", "")})       # D71: one line, by code
 
         def on_decision(cand, card, why):
             if card is None:
@@ -883,8 +884,8 @@ class ContextBus:
         return {**storage.usage(), "settings": install.settings(), "installed": install.INSTALLED}
 
     def _change_settings(self, body: dict) -> dict:
-        """Save what Settings changed. Limits apply now; the profile, webcam and voice at the
-        next start (they decide what loads)."""
+        """Save what Settings changed. Limits and the camera apply now (D71); the profile and
+        voice at the next start (they decide what loads)."""
         from jimmy import install
         from . import storage
         changes = body.get("changes") if isinstance(body.get("changes"), dict) else {}
@@ -895,7 +896,11 @@ class ContextBus:
             config.STORAGE_CAP_GB = float(saved["storage_cap_gb"])
         if {"retention_days", "storage_cap_gb"} & set(changes):
             threading.Thread(target=self._enforce_storage, daemon=True, name="storage").start()
-        restart = bool({"profile", "webcam", "voice", "local_ai", "whisper_model", "whisper_device",
+        if "camera_mode" in changes:
+            self.set_camera_mode(saved["camera_mode"])
+        if "webcam" in changes:
+            self.set_camera_use(bool(saved["webcam"]))
+        restart = bool({"profile", "voice", "local_ai", "whisper_model", "whisper_device",
                         "provider"} & set(changes))
         print(f"[settings] changed {sorted(changes)}" + ("; applies after a restart" if restart else ""))
         if self._api:
@@ -937,13 +942,15 @@ class ContextBus:
         if prev and now > prev[1]:
             cpu = 100 * (cpu_s - prev[0]) / ((now - prev[1]) * (os.cpu_count() or 1))
         a = getattr(self, "_asker", None)
-        p = dict(self._presence or {}) if getattr(self, "_presence_obj", None) else None
+        po = getattr(self, "_presence_obj", None)
+        p = dict(self._presence or {}) if po else None
         llm = None
         try:
             llm = a._jim().llm if a else None
         except Exception:
             pass
         from .audio import app_label, mic_holders
+        health = dict(getattr(llm, "health", None) or {})      # D71: B's LLM.health
         paused = now_ms() < self.paused_until
         v = {"type": "vitals", "cpu": round(max(0.0, cpu), 1), "ram_mb": round(ram / 1e6),
              "listen_until": max(getattr(a, "followup_until", 0), getattr(a, "listen_until", 0)) if a else 0,
@@ -953,11 +960,18 @@ class ContextBus:
                      "call": [app_label(k) for k in mic_holders()] if self._audio is not None else []},
              "camera": ({"on": True, "state": p.get("state"), "why": p.get("why") or "",
                          "released": (p.get("why") or "").startswith("camera released"),
-                         "contact": bool(p.get("contact")), "faces": p.get("faces", 0)}
-                        if p is not None else {"on": False, "why": "" if config.PRESENCE else "switched off"}),
+                         "contact": bool(p.get("contact")), "faces": p.get("faces", 0),
+                         "mode": getattr(po, "mode", config.CAMERA_MODE),               # D71
+                         "holding": bool(getattr(po, "holding", False)),
+                         "next_check_s": po.next_check_s() if hasattr(po, "next_check_s") else None}
+                        if p is not None else {"on": False, "why": "" if config.PRESENCE else "switched off by you",
+                                               "mode": config.CAMERA_MODE}),
              "capture": {"paused": paused, "curtain": bool(getattr(self, "_curtain", False)),
                          "frames": self.counters.frames},
-             "brain": {"model": getattr(llm, "model", "") or "", "online": bool(getattr(llm, "key", None))}}
+             "brain": {"model": getattr(llm, "model", "") or "", "online": bool(getattr(llm, "key", None)),
+                       "answered": health.get("model"), "answered_at": health.get("at"),       # D71
+                       "error": health.get("error"), "error_at": health.get("error_at"),
+                       "fallbacks": health.get("fallbacks", 0)}}
         return v, (cpu_s, now)
 
     def _vitals_line(self) -> str:
@@ -1000,6 +1014,35 @@ class ContextBus:
             return "Taking the camera back."
         return (f"I've let go of the camera for {int(minutes or config.CAMERA_RELEASE_MIN)} minutes. "
                 "Say \u201ctake the camera back\u201d when you're done.")
+
+    def set_camera_use(self, on: bool) -> str:
+        """D71: Jimmy's camera on or off, at once and kept: Settings, the dock, voice
+        ("stop using the camera") and selfcheck's repair all come here."""
+        from jimmy import install
+        if install.SETTINGS.exists():
+            install.save_settings({"webcam": on})
+        config.PRESENCE = on
+        if on:
+            if not getattr(self, "_presence_obj", None):
+                self.start_presence()
+            print("[presence] camera use switched on")
+            return ("I'll use the camera again" + (", only while you're away from the keyboard."
+                                                   if config.CAMERA_MODE == "idle" else "."))
+        with self._presence_lock:
+            p, self._presence_obj = getattr(self, "_presence_obj", None), None
+        if p:
+            p.stop()                         # its thread lets go of the camera within a second
+        print("[presence] camera use switched off by you")
+        self._presence = {"state": "off", "why": "switched off by you"}
+        self._refresh_curtain(force=True)
+        return "I've stopped using the camera. Say “use the camera” to turn it back on."
+
+    def set_camera_mode(self, mode: str) -> None:
+        """D71: "idle" (look only while you're away from the keys) or "always", at once."""
+        config.CAMERA_MODE = mode if mode in ("idle", "always") else "idle"
+        p = getattr(self, "_presence_obj", None)
+        if p:
+            p.mode = config.CAMERA_MODE
 
     def _vitals_loop(self) -> None:
         from . import report
@@ -1174,6 +1217,7 @@ class ContextBus:
                                      "send_report": self._send_report,
                                      "repair": lambda: selfcheck.repair(self),
                                      "camera_release": self._camera_release,              # D70
+                                     "camera_use": self.set_camera_use,                   # D71
                                      "enrol": lambda: self._presence_obj.enrol() if self._presence_obj
                                      else "The webcam is switched off in config (PRESENCE).",
                                      "unenrol": lambda: self._presence_obj.forget() if self._presence_obj

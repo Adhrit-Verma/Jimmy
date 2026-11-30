@@ -6,6 +6,7 @@
 // the page has no network access and no Node, just the small bridge in preload.cjs.
 //
 // Flags: --demo (fake cards, no Python needed)  --snapshot <file.png> (render, save, quit)
+//        --timeline [--insights|--memory|--settings|--helpview]; with --demo the tabs get invented data
 const { app, BrowserWindow, clipboard, screen, shell, ipcMain, globalShortcut } = require("electron");
 const fs = require("fs");
 const path = require("path");
@@ -48,7 +49,7 @@ let quitting = false;
 // frameless with its own drag bar, same page bundle at #timeline. D31: the same
 // window has an Insights view (#insights), and can open at a moment (?ts=).
 function openTimeline(view, params) {
-  view = ["insights", "memory", "settings"].includes(view) ? view : "timeline";
+  view = ["insights", "memory", "settings", "help"].includes(view) ? view : "timeline";   // 1.0.7: help
   const p = params || {};
   const deep = {};                                   // only what the page understands
   if (Number.isFinite(Number(p.ts)) && p.ts) deep.ts = String(Number(p.ts));
@@ -98,7 +99,7 @@ function openTimeline(view, params) {
 }
 
 async function get(route, params) {
-  if (!API) return null;
+  if (!API) return DEMO ? demoGet(route) : null;
   const qs = new URLSearchParams(params || {}).toString();
   const res = await fetch(`${API}/${route}${qs ? `?${qs}` : ""}`, {
     headers: { Authorization: `Bearer ${TOKEN}` },
@@ -251,14 +252,18 @@ const DEMO_SAY = { steps: "", choice: "Which one: “Search (box)”, “Search 
   checklist: "Three steps; tick them off as you go.", chart: "Mostly VS Code this week.", list: "You have two reminders." };
 
 // D66: --demo-ui dock: the status dock open, on invented readings.
-function demoDock() {
+function demoDock(failing) {
   send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
   const cpus = [3.1, 4.4, 2.2, 6.8, 12.5, 9.1, 4.2, 3.3, 2.9, 5.5, 18.2, 7.4, 3.8, 2.4, 3.0];
   let i = 0;
   const vitals = () => send({ type: "vitals", cpu: cpus[i++ % cpus.length], ram_mb: 1840, listen_until: Date.now() + 31_000,
     nav_until: Date.now() + 12_000, mic: { on: true, paused: false, call: [] },
-    camera: { on: true, state: "present", why: "", contact: true, faces: 1 },
-    capture: { paused: false, curtain: false, frames: 214 }, brain: { model: "gemini-3.5-flash-lite", online: true } });
+    camera: { on: true, state: "present", why: "you're using the PC", contact: false, faces: 1, mode: "idle", holding: false,
+      next_check_s: 240 },
+    capture: { paused: false, curtain: false, frames: 214 },
+    brain: { model: "gemini-3.8-flash", answered: "gemini-3.5-flash-lite", online: true,
+      answered_at: Date.now() - (failing ? 600_000 : 40_000),
+      error: "gemini-3.8-flash: 503 high demand", error_at: Date.now() - 95_000, fallbacks: 3 } });
   for (let k = 0; k < 14; k++) vitals();
   setInterval(vitals, 2000);
   setTimeout(() => win && !win.isDestroyed() && win.webContents.send("event", { type: "update", phase: "downloading",
@@ -266,9 +271,59 @@ function demoDock() {
   send({ type: "dock", open: true });
 }
 
+// 1.0.7: invented data for the timeline window's tabs under --demo (snapshots of Insights, Settings, Memory).
+function demoGet(route) {
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const at = (h, m) => day.getTime() + (h * 60 + m) * 60_000;
+  if (route === "insights") {
+    const plan = [["VS Code", 9, 5, 10, 40], ["Chrome", 10, 40, 11, 20], ["VS Code", 11, 20, 12, 50], ["Discord", 12, 50, 13, 10],
+      ["Chrome", 14, 0, 15, 5], ["Claude", 15, 5, 15, 50], ["VS Code", 15, 50, 17, 30], ["Spotify", 17, 30, 17, 45], ["Chrome", 17, 45, 18, 20]];
+    const runs = plan.map(([app, h0, m0, h1, m1]) => ({ app, start: at(h0, m0), end: at(h1, m1) }));
+    const tot = {}, hours = Array.from({ length: 24 }, () => ({}));
+    for (const r of runs) {
+      tot[r.app] = (tot[r.app] || 0) + r.end - r.start;
+      for (let t = r.start; t < r.end; t += 60_000) { const h = new Date(t).getHours(); hours[h][r.app] = (hours[h][r.app] || 0) + 60_000; }
+    }
+    const apps = Object.entries(tot).sort((a, b) => b[1] - a[1]).map(([app, ms]) => ({ app, ms }));
+    const active = apps.reduce((s, a) => s + a.ms, 0);
+    const week = [6, 5, 4, 3, 2, 1, 0].map((k) => {
+      const d = new Date(day.getTime() - k * 864e5);
+      return { day: d.toLocaleDateString("sv"), label: d.toLocaleDateString([], { weekday: "short" }),
+        hours: Array.from({ length: 24 }, (_, h) => (h >= 9 && h <= 18 && (h + k) % 5 ? (20 + ((h * 7 + k * 3) % 40)) * 60_000 : 0)) };
+    });
+    return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], active_ms: active, apps, runs, hours,
+      first: runs[0].start, last: runs[runs.length - 1].end, switches: 8, longest: { app: "VS Code", start: at(15, 50), end: at(17, 30), ms: 100 * 60_000 },
+      titles: [{ app: "VS Code", title: "agent.py — Jimmy", ms: 150 * 60_000 }, { app: "Chrome", title: "Gemini API pricing", ms: 48 * 60_000 },
+        { app: "Claude", title: "Plan the 1.0.7 release", ms: 45 * 60_000 }],
+      words: 18_420, faces: 3, speech: { ms: 23 * 60_000, segments: 61 }, commands: 14, cards: { shown: 4, dismissed: 1 }, gap_s: 300, week,
+      takeaway: "A focused day: VS Code held you for 1h 40m from 15:50, your longest stretch this week.",
+      compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
+  }
+  if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
+  if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
+    models: 1.6e9, runtime: 0.4e9, memory: 0.02e9, logs: 0.01e9 }, settings: { retention_days: 90, storage_cap_gb: 50, profile: "balanced",
+    webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600 } };
+  if (route === "memory") return { reminders: [{ id: 1, text: "Call the bank", due_ts: at(17, 0) }], goals: [{ id: 1, text: "Ship 1.0.7", state: "open" }],
+    memories: [{ id: 1, text: "Standup is at 10:30" }], wiki: [] };
+  return null;
+}
+
 function demoUi(name) {
-  if (name === "dock") return demoDock();
+  if (name === "dock" || name === "dock-error") return demoDock(name === "dock-error");
   send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
+  if (name === "slow") {          // 1.0.7: the slow toast (B sends it 8 s into a request)
+    send({ type: "thinking" });
+    setTimeout(() => send({ type: "toast", icon: "slow", text: "Still working: gemini-3.8-flash is slow…" }), 1000);
+    return;
+  }
+  if (name === "menu") {          // 1.0.7: the pill's hover menu and its "Try saying" row
+    send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [{ id: 1, text: "tea, 10 min timer", due: Date.now() + 422_000 }] });
+    setTimeout(() => {
+      const w = win.getBounds().width;
+      win.webContents.sendInputEvent({ type: "mouseMove", x: Math.round(w / 2), y: 24 });
+    }, 900);
+    return;
+  }
   if (name === "steps") { send({ type: "steps", ui: DEMO_CARDS.steps }); return; }
   const id = "demo-ui";
   send({ type: "answer_start", id, question: "Jimmy, " + { choice: "click search", confirm: "close spotify",
@@ -283,8 +338,11 @@ function demoUi(name) {
 function demo() {
   if (DEMO_UI) return demoUi(DEMO_UI);
   const lines = [
-    { kind: "RECALL", line: "Same Sunandha UI/UX resume as Tue 15:02" },
-    { kind: "FOCUS", line: "Back to: apply for jobs and review" },
+    { kind: "RECALL", line: "Same UI/UX resume you read two days ago", at: Date.now() - 2 * 864e5 - 3 * 3600e3,
+      detail: "You had it open for 12 min in Chrome, next to the job form." },
+    { kind: "DEADLINE", line: "Form due Friday 5 Dec, 17:00", at: Date.now() - 20 * 60_000,
+      detail: "Seen in Chrome · “Applications close Friday at 5 pm”" },
+    { kind: "FOCUS", line: "Back to: apply for jobs and review", detail: "You've been on YouTube for 14 min since saying it." },
   ];
   send({ type: "state", paused: false, paused_until: 0, cards: true,
          timers: [{ id: 1, text: "check the oven, 10 min timer", due: Date.now() + 9 * 60_000 + 42_000 }] });
@@ -400,9 +458,13 @@ app.whenReady().then(() => {
 
   if (OPEN_TIMELINE) {
     const t = openTimeline(process.argv.includes("--insights") ? "insights" : process.argv.includes("--memory") ? "memory"
-      : process.argv.includes("--settings") ? "settings" : "timeline");
+      : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : "timeline");
     if (SNAPSHOT) {
       t.webContents.once("did-finish-load", () => setTimeout(async () => {
+        if (process.argv.includes("--snap-end")) {     // 1.0.7: the bottom of a long tab
+          await t.webContents.executeJavaScript("document.querySelectorAll('[data-scroll]').forEach((e) => { e.scrollTop = e.scrollHeight; })");
+          await new Promise((r) => setTimeout(r, 300));
+        }
         const img = await t.webContents.capturePage();
         fs.writeFileSync(SNAPSHOT, img.toPNG());
         app.quit();

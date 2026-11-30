@@ -208,7 +208,7 @@ def test_calls_by_app_name_survive():
         audio._holders = real
         audio.NOT_CALL_APPS.clear()
     assert ask_mod.command("Don't consider Discord as call")[0] == "notcall"
-    a, say, spoken, _ = asker(eye_contact=lambda x, y: True, call=lambda: ["Discord"],
+    a, say, spoken, _ = asker(eye_contact=lambda x, y: True, spoke=lambda x, y: True, call=lambda: ["Discord"],
                               not_a_call_app=lambda app: f"Okay: {app} won't count as a call.")
     say("Discord is not a call")
     assert spoken[-1] == "Okay: Discord won't count as a call.", "said without the name, during the 'call'"

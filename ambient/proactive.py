@@ -77,7 +77,8 @@ def resume_card(store: Store, before_ts: int) -> tuple[str, dict] | None:
     name = insights.app_name(top["app"])
     frame = store.latest_frame(top["app"], top["title"], before_ts - 30 * 60_000, before_ts)
     return (f"Left off: {words(clean_title(top['title'], name), 4) or name}",
-            {"at": top["last_ts"], "url": (frame or {}).get("url"), "why": f"{name}, until {_hm(top['last_ts'])}"})
+            {"at": top["last_ts"], "url": (frame or {}).get("url"), "why": f"{name}, until {_hm(top['last_ts'])}",
+             "detail": f"{name}: {clean_title(top['title'], name)[:120]}, until {_hm(top['last_ts'])}"})
 
 
 def focus_offer(store: Store, now: int) -> str | None:
@@ -100,7 +101,9 @@ def recap_card(store: Store, now: int) -> tuple[str, dict] | None:
     if s["active_ms"] < config.RECAP_MIN_ACTIVE_S * 1000:
         return None
     return (f"{'This week' if week else 'Today'}: {_short(s['active_ms'])}, mostly {s['apps'][0]['app']}",
-            {"view": "insights", "why": f"{s['switches']} app switches"})
+            {"view": "insights", "why": f"{s['switches']} app switches",
+             "detail": ", ".join(f"{a['app']} {_short(a['ms'])}" for a in s["apps"][:3])
+             + f"; {s['switches']} app switches"})
 
 
 # --- reminders ------------------------------------------------------------
@@ -251,7 +254,9 @@ def deadline_cards(store: Store, now: int) -> list[tuple[int, str, str, dict]]:
         span = parse_due(d["text"], d["seen_ts"])
         subject = deadline_subject(d["text"], span[2]) if span else words(d["text"], 4)
         at = f" {_hm(d['due_ts'])}" if span and span[1] else ""
-        payload = {"at": d["seen_ts"], "why": d["text"][:160]}
+        payload = {"at": d["seen_ts"], "why": d["text"][:160],
+                   "detail": f"Seen {time.strftime('%a %H:%M', time.localtime(d['seen_ts'] / 1000))}: "
+                             f"“{' '.join(d['text'].split())[:120]}”"}
         if due_day == today + timedelta(days=1) and hour >= config.DEADLINE_EVE_HOUR and d["state"] == "new":
             out.append((d["id"], "eve", f"Tomorrow{at}: {subject}", payload))
         elif due_day == today and hour >= 7 and d["state"] in ("new", "eve"):
@@ -344,7 +349,7 @@ class Proactive:
         if self.memory is not None:
             for r in self.memory.due_reminders(now, f"{insights.app_name(app)} {title}" if app else None):
                 self.memory.set_reminder_state(r["id"], "done")
-                self.show("REMIND", words(r["text"], 10), {"why": "you asked"})
+                self.show("REMIND", words(r["text"], 10), {"why": "you asked", "detail": f"You asked: {r['text'][:140]}"})
                 if self.say:
                     self.say(f"Time's up: {r['text']}." if r["text"].endswith("timer") else f"Reminder: {r['text']}")
         if quiet or not self._due("minute", 60, now):
@@ -359,7 +364,9 @@ class Proactive:
                 and (focus := focus_offer(self.store, now))):
             self._last["offer"] = now
             self.offer("focus", focus)
-            self.show("SUGGEST", f"Focus on {focus}?", {"focus": focus, "why": "most of the last 20 minutes"})
+            self.show("SUGGEST", f"Focus on {focus}?", {"focus": focus, "why": "most of the last 20 minutes",
+                                                         "detail": "It held most of the last 20 minutes. Say yes to "
+                                                                   "set it; I'll nudge you if you drift."})
         if self.is_deadline and not self._scanning and self._due("scan", config.DEADLINE_SCAN_S, now):
             self._scanning = True
             threading.Thread(target=self._scan, args=(now,), daemon=True, name="deadlines").start()

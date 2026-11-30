@@ -19,6 +19,8 @@ from . import config
 
 _CONSENT = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
 _WORKING = ("present", "away", "watched", "stranger")       # presence states that prove the camera works
+_SEEN = {"present": "you're here", "away": "nobody at the screen", "watched": "someone beside you",
+         "stranger": "someone else at the screen"}
 
 
 def _consent() -> str:
@@ -68,8 +70,9 @@ def camera(bus) -> list[dict]:
     out = []
     on = _setting_on()
     out.append({"check": "setting", "ok": on, "fix": "" if on else "jimmy",
-                "say": "My webcam setting is on." if on else
-                "My own webcam setting is off (the Lite profile or a setup choice turns it off)."})
+                "say": "My webcam setting is on." if on else      # D71: your choice, not a fault
+                "My camera setting is off: you switched it off, or a setup choice did. "
+                "Say “use the camera” or “fix it” to turn it on."})
     denied = _consent()
     out.append({"check": "windows", "ok": not denied, "fix": "user" if denied else "",
                 "say": "Windows lets me use the camera." if not denied else
@@ -79,12 +82,16 @@ def camera(bus) -> list[dict]:
                 "say": "No other app has the camera." if not held else
                 f"{', '.join(held)} is using the camera; I give it back to calls and take it again after."})
     info = dict(getattr(bus, "_presence", None) or {})
-    running = getattr(bus, "_presence_obj", None) is not None
+    p = getattr(bus, "_presence_obj", None)
+    running = p is not None
     state, why = info.get("state"), info.get("why") or ""
     released = running and why.startswith("camera released")      # D70: on purpose, not a fault
+    resting = running and getattr(p, "mode", "") == "idle" and not getattr(p, "holding", True)   # D71
     working = (running and state in _WORKING) or released
     say = (f"I've let go of the camera ({why.split(': ', 1)[-1]}); I take it back when that ends." if released else
-           f"The camera is working: {state}." if working else
+           "I only look while you're away from the keyboard, so I'm not holding the camera now." if resting
+           and working else
+           f"It works; at the last look: {_SEEN.get(state, state)}." if working else
            "My camera thread isn't running." if not running else
            f"The camera isn't giving me pictures{': ' + why if why else ''}.")
     out.append({"check": "camera", "ok": working, "fix": "" if working else "jimmy", "say": say})
@@ -94,9 +101,11 @@ def camera(bus) -> list[dict]:
 def diagnose(bus) -> str:
     """What's wrong, spoken: the problems, or that all is well."""
     found = camera(bus)
+    if not found[0]["ok"]:
+        return found[0]["say"]                       # D71: switched off on purpose; the rest is moot
     bad = [f for f in found if not f["ok"]]
     if not bad:
-        return "The camera is fine: " + found[-1]["say"][0].lower() + found[-1]["say"][1:]
+        return "The camera is fine. " + found[-1]["say"]
     tail = " Say “fix it” and I'll repair what I can." if any(f["fix"] == "jimmy" for f in bad) else ""
     return " ".join(f["say"] for f in bad) + tail
 
@@ -107,10 +116,7 @@ def repair(bus) -> str:
     said = []
     found = {f["check"]: f for f in camera(bus)}
     if not found["setting"]["ok"]:
-        if install.SETTINGS.exists():
-            install.save_settings({"webcam": True})
-        config.PRESENCE = True
-        said.append("I've switched my webcam setting on.")
+        said.append(bus.set_camera_use(True))        # D71: saved, applied, the camera started
     if not found["windows"]["ok"]:
         try:
             os.startfile("ms-settings:privacy-webcam")
@@ -121,8 +127,8 @@ def repair(bus) -> str:
                                 "then say “fix it” again."])
     if not found["busy"]["ok"]:
         return " ".join(said + [found["busy"]["say"]])
-    if found["camera"]["ok"]:
-        return " ".join(said + ["The camera is already working."]) if said else "The camera is already working."
+    if found["camera"]["ok"] or said:                # just started: it opens on its own
+        return " ".join(said) or "The camera is already working."
     old = getattr(bus, "_presence_obj", None)
     if old:                                       # let go of the camera before trying them all
         old.stop(wait=True)

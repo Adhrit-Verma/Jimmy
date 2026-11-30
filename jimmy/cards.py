@@ -33,6 +33,7 @@ class Card:
     why: str
     evidence: list[dict]
     key: str
+    detail: str = ""          # D71: one more line, written by code from the evidence
 
 
 SYSTEM = """You compare pieces of text captured from a user's screen and microphone,
@@ -133,6 +134,15 @@ def recall_line(thing: str, ev: dict, now_ts: int) -> str | None:
     return f"Same {thing} as {_when(ev['ts'], now_ts)}"
 
 
+def recall_detail(thing: str, ev: dict) -> str:
+    """D71: where it was and the words around the thing, cut from the evidence (code, not
+    a model): "Same deck as 14:02" alone was too vague to act on."""
+    text = " ".join(str(ev.get("text", "")).split())
+    i = text.lower().find(thing.strip().lower())
+    snip = text[max(0, i - 40): i + len(thing) + 60] if i >= 0 else text[:100]
+    return f"{ev.get('where', '')}: “{snip}”"[:180]
+
+
 class CardEngine:
     """One plain question per call (D20). Measured: asked to weigh several criteria
     at once, qwen2.5 3B/7B chose silence even when their own reason said "unrelated";
@@ -184,7 +194,8 @@ class CardEngine:
                 line, why = focus_line(cand), str(ans.get("why", ""))[:200]
                 if not line:
                     return None, "no stated intent"
-                return Card("FOCUS", cand.ts, line, why, cand.evidence, cand.key), why
+                now = cand.now.split("\n")[-1][:160]            # "Now: <app> — <title>", from the gate
+                return Card("FOCUS", cand.ts, line, why, cand.evidence, cand.key, now), why
             for ev in cand.evidence[:3]:
                 if not ev.get("ts"):
                     continue
@@ -202,7 +213,8 @@ class CardEngine:
                     if not v or v.get("same") is not True:
                         continue
                 why = str(ans.get("why", ""))[:200]
-                return Card("RECALL", cand.ts, line, why, cand.evidence, cand.key), why
+                return Card("RECALL", cand.ts, line, why, cand.evidence, cand.key,
+                            recall_detail(str(ans.get("thing", "")), ev)), why
             return None, "no earlier item is the same concrete thing"
         except LLMError as exc:
             return None, f"llm error: {exc}"

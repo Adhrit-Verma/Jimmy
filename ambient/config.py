@@ -191,6 +191,14 @@ CAMERA_YIELD_RUNNING = {"obs64.exe", "obs32.exe", "streamlabs obs.exe", "streaml
 CAMERA_YIELD_TITLES = {"camera"}          # Windows' Camera app (its exe is a shared frame host)
 CAMERA_RETAKE_S = 10
 CAMERA_RELEASE_MIN = 30                   # "Jimmy, let go of the camera": for this long
+# D71: the camera only while you're away from the keys (the owner's sole webcam stays free):
+# no input for PRESENCE_IDLE_AFTER_S -> one look of up to PRESENCE_CHECK_S, then it's let go.
+# Seen: the next look after PRESENCE_RECHECK_S. Not seen: the curtain, until your next input.
+# "always": D39's continuous look (eye contact and "did you speak" need it).
+CAMERA_MODE = "idle"
+PRESENCE_IDLE_AFTER_S = 90
+PRESENCE_CHECK_S = 6
+PRESENCE_RECHECK_S = 300
 PRESENCE_FPS = 4
 PRESENCE_CAMERA_FPS = 5      # D38: ask the camera for 5 fps, not its 30: we read 4, it decoded 30
 PRESENCE_MIN_FACE = 0.06     # ignore faces narrower than this share of the frame (far away)
@@ -397,6 +405,8 @@ if _install.SETTINGS.exists():
     _S = _install.settings()
     PRESENCE = bool(_S["webcam"])
     PRESENCE_CAMERA = int(_S.get("camera_index") or 0)     # D65: the camera that opened
+    if _S.get("camera_mode") in ("idle", "always"):
+        CAMERA_MODE = _S["camera_mode"]                    # D71
     GPU_RELEASE_AWAY_S = float(_S["gpu_release_away_s"])
     VOICE_ENGINE = str(_S["voice"]) or VOICE_ENGINE
     if _S["whisper_model"]:

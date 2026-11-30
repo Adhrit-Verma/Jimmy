@@ -16,7 +16,11 @@ SUITES = sorted(HERE.glob("test_*.py"))
 def run(path: Path) -> tuple[str, int, str]:
     p = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, encoding="utf-8",
                        errors="replace", cwd=HERE.parent, timeout=900)
-    return path.name, p.returncode, (p.stdout + p.stderr)[-1500:]
+    out = p.stdout + p.stderr
+    # D71: some suites catch each failure, print "FAIL  name" and still exit 0; stage 13 failed
+    # that way unnoticed from 1.0.3 on. A FAIL line is a failure whatever the exit code says.
+    failed = p.returncode or any(line.startswith("FAIL") for line in out.splitlines())
+    return path.name, int(bool(failed)), out[-1500:]
 
 
 if __name__ == "__main__":

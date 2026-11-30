@@ -142,16 +142,15 @@ def hybrid(store: Store, query: str, since_ms: int = 0, until_ms: int = 1 << 62,
         add(rank, h["ref"], {"ts": h["ts"], "app": h["app"], "title": h["title"],
                              "source": h["source"], "frame_id": h["frame_id"],
                              "text": h["chunk"]}, "meaning")
-    # Strip screen furniture (browser chrome, sidebar chat lists: lines seen in
-    # >= 3 windows, as the gate does, D22) and collapse repeats of the same text.
-    # The first timeline search listed Claude's sidebar three times.
+    # Collapse repeats of the same text (the first timeline search listed Claude's sidebar
+    # three times). D71: no furniture filter here: a line that stays on screen is what the
+    # user asks about ("it became the wallpaper"); the gate and deadlines still filter it.
     from .redact import is_own_window
-    junk = furniture(store)
     out, seen_text = [], set()
     for r in sorted(merged.values(), key=lambda r: -r["score"]):
         if is_own_window(r.get("app"), r.get("title")):
             continue                  # Jimmy's own windows, captured before D25 excluded them
-        text = "\n".join(ln for ln in (x.strip() for x in r["text"].split("\n")) if ln and ln not in junk)
+        text = "\n".join(ln for ln in (x.strip() for x in r["text"].split("\n")) if ln)
         key = " ".join(text.lower().split())[:200]
         if not text or key in seen_text:
             continue

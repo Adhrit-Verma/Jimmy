@@ -124,6 +124,21 @@ class ThinkFilter:
 
 
 class LLM:
+    # D71: how the cloud brain is doing, for the status dock: the model that last answered
+    # and when, the last error and when, how many times a call fell back. Local Ollama
+    # (cards, embeddings) isn't the brain and leaves it alone.
+    health: dict = {"model": None, "at": 0.0, "error": None, "error_at": 0.0, "fallbacks": 0}
+
+    def _health(self, model: str | None = None, error: object = None, fell_back: bool = False) -> None:
+        if self.base_url == config.LOCAL_BASE_URL.rstrip("/"):
+            return
+        h, now = LLM.health, time.time()
+        if model:
+            h.update(model=model, at=now)
+        if error is not None:
+            h.update(error=str(error)[:160], error_at=now)
+        h["fallbacks"] += fell_back
+
     def __init__(self, key: str | None = None, model: str = config.MODEL,
                  base_url: str = config.BASE_URL, transport: httpx.BaseTransport | None = None,
                  attempts: int | None = None, read_timeout_s: float | None = None):
@@ -175,6 +190,7 @@ class LLM:
         wait = (_pacific_midnight_in() if daily else 3600 if exc.status in (401, 403)
                 else config.BACKUP_RETRY_S)
         self._down_until = time.time() + wait
+        self._health(error=exc, fell_back=True)
         print(f"[jimmy] {self.model}: {text[:120]!r}; {self.backup.model} answers for the next "
               f"{wait / 60:.0f} min", file=sys.stderr, flush=True)
         return True
@@ -264,6 +280,7 @@ class LLM:
             self.tools_model = None
         if self.model == gone and self.fallbacks:   # D44: on OpenAI one model does both jobs
             self.model = self.fallbacks.pop(0)
+        self._health(error=f"{gone}: HTTP {resp.status_code}", fell_back=self.model != gone)
         if self.model == gone:
             return False
         print(f"[jimmy] model {body['model']} answered HTTP {resp.status_code}; now using {self.model}",
@@ -307,6 +324,7 @@ class LLM:
         return [m for m in models if self._model_down.get(m, 0) <= now]
 
     def _failed(self, model: str, exc: LLMError) -> None:
+        self._health(error=f"{model}: {exc}", fell_back=self.backup is not None)
         if self.backup is not None:
             daily = exc.status == 429 and any(w in str(exc).lower() for w in ("perday", "per day", "daily"))
             # D69: failing again soon after a rest doubles the next one, up to an hour. Measured
@@ -444,6 +462,7 @@ class LLM:
             msg["content"] = (f.feed(msg.get("content") or "") + f.flush()).strip()
             if msg.get("tool_calls") or msg["content"]:
                 msg["_usage"] = self._usage(resp)       # D47: tokens and cache hits, for the trace
+                self._health(body["model"])
                 return msg
         raise LLMError(EMPTY)
 
@@ -481,6 +500,7 @@ class LLM:
             f = ThinkFilter()
             answer = (f.feed(msg.get("content") or "") + f.flush()).strip()
             if answer:
+                self._health(body["model"])
                 return answer
             if attempt == self._tries() - 1:
                 raise LLMError(EMPTY)
@@ -520,6 +540,7 @@ class LLM:
                         sent = True
                         yield tail
                     if sent:
+                        self._health(body["model"])
                         return
                     if attempt == self._tries() - 1:
                         raise LLMError(EMPTY)

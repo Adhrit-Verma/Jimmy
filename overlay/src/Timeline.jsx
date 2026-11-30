@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, Brain, ChevronLeft, ChevronRight, Globe, History, Mic, Search, Settings as Cog, X } from "lucide-react";
+import { BarChart3, Brain, ChevronLeft, ChevronRight, Globe, History, LifeBuoy, Mic, Search, Settings as Cog, X } from "lucide-react";
 import Insights, { Axis, Ribbon, colorOf, dayRange, hm } from "./Insights.jsx";
 import Memory from "./Memory.jsx";
 import Settings from "./Settings.jsx";
+import Help from "./Help.jsx";
 
 // Stage 5: "what was that thing I saw on Tuesday". A day of blurred thumbnails
 // on a scrub strip, the text each capture stored, speech nearby, and a search
@@ -129,7 +130,7 @@ function Preview({ frame }) {
         </div>
       </div>
       <div className="flex min-h-0 flex-col gap-3">
-        <section className="min-h-0 flex-1 overflow-y-auto rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06] [scrollbar-width:thin]">
+        <section className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-white/[0.035] p-3.5 [scrollbar-width:thin]">
           <h3 className="mb-1.5 text-[11px] uppercase tracking-wider text-neutral-500">New on screen</h3>
           {!detail ? (
             <div className="space-y-2">{[90, 70, 80].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/[0.05]" style={{ width: `${w}%` }} />)}</div>
@@ -140,9 +141,9 @@ function Preview({ frame }) {
           )}
         </section>
         {detail?.speech?.length > 0 && (
-          <section className="max-h-[35%] overflow-y-auto rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/[0.06]">
+          <section className="max-h-[35%] overflow-y-auto rounded-2xl bg-white/[0.035] p-3.5">
             <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-500">
-              <Mic size={11} /> Heard nearby
+              <Mic size={11} /> Speech nearby
             </h3>
             {detail.speech.map((s) => (
               <p key={s.ts_start} className="text-[13px] leading-relaxed text-neutral-300">
@@ -160,7 +161,7 @@ function Results({ data, onPick, onClose }) {
   return (
     <motion.aside
       initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={spring}
-      className="flex w-[360px] shrink-0 flex-col border-r border-white/[0.06]"
+      className="flex w-[360px] shrink-0 flex-col bg-white/[0.025]"
     >
       <div className="flex items-center justify-between px-4 py-2.5 text-[11px] uppercase tracking-wider text-neutral-500">
         <span>{data.results.length} results{data.window ? ` · ${data.window}` : ""}</span>
@@ -171,11 +172,11 @@ function Results({ data, onPick, onClose }) {
         {data.results.map((r, i) => (
           <motion.button key={r.ref} onClick={() => onPick(r)}
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: Math.min(i, 10) * 0.025 }}
-            className="mb-1 w-full rounded-lg px-2.5 py-2 text-left hover:bg-white/[0.06]">
+            className="mb-1 w-full rounded-xl px-2.5 py-2 text-left transition-colors duration-150 hover:bg-white/[0.06]">
             <div className="flex items-center gap-2 text-[11px] text-neutral-500">
               <span className="tabular-nums">{new Date(r.ts).toLocaleDateString([], { weekday: "short" })} {hm(r.ts)}</span>
               <span className="truncate">{r.ref > 0 ? (r.app || "").replace(/\.exe$/i, "") : "heard"}</span>
-              <span className="ml-auto rounded bg-white/[0.06] px-1.5 py-px">{r.via}</span>
+              <span className="ml-auto rounded-full bg-white/[0.06] px-1.5 py-px">{r.via}</span>
             </div>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-neutral-200">{r.text}</p>
           </motion.button>
@@ -210,11 +211,12 @@ function DayBar({ ins, frame, filter, setFilter, onPick }) {
 
 function Tabs({ view, setView }) {
   return (
-    <div className="flex rounded-lg bg-white/[0.05] p-0.5 [-webkit-app-region:no-drag]">
-      {[["timeline", History, "Timeline"], ["insights", BarChart3, "Insights"], ["memory", Brain, "Memory"], ["settings", Cog, "Settings"]].map(([v, Icon, label], i) => (
+    <div className="flex rounded-full bg-white/[0.05] p-0.5 [-webkit-app-region:no-drag]">
+      {[["timeline", History, "Timeline"], ["insights", BarChart3, "Insights"], ["memory", Brain, "Memory"], ["settings", Cog, "Settings"],
+        ["help", LifeBuoy, "Help"]].map(([v, Icon, label], i) => (
         <button key={v} onClick={() => setView(v)} title={`${label} (${i + 1})`}
-          className={`relative flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] transition ${view === v ? "text-neutral-50" : "text-neutral-400 hover:text-neutral-200"}`}>
-          {view === v && <motion.span layoutId="tab" className="absolute inset-0 rounded-md bg-white/10" transition={spring} />}
+          className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] transition duration-150 ${view === v ? "text-neutral-50" : "text-neutral-400 hover:text-neutral-200"}`}>
+          {view === v && <motion.span layoutId="tab" className="absolute inset-0 rounded-full bg-white/10" transition={spring} />}
           <Icon size={13} className="relative" /><span className="relative">{label}</span>
         </button>
       ))}
@@ -223,7 +225,7 @@ function Tabs({ view, setView }) {
 }
 
 const startView = location.hash.startsWith("#insights") ? "insights" : location.hash.startsWith("#memory") ? "memory"
-  : location.hash.startsWith("#settings") ? "settings" : "timeline";
+  : location.hash.startsWith("#settings") ? "settings" : location.hash.startsWith("#help") ? "help" : "timeline";
 
 // "chrome" -> "Chrome", whichever app on this day the words name; null if none.
 function appIn(frames, words) {
@@ -334,6 +336,7 @@ export default function Timeline() {
       else if (e.key === "2") setView("insights");
       else if (e.key === "3") setView("memory");                      // D41
       else if (e.key === "4") setView("settings");                    // D60
+      else if (e.key === "5") setView("help");                        // 1.0.7
       else if (e.key === "/") { e.preventDefault(); input.current?.focus(); }
       else if (e.key === "Escape") bridge?.closeWindow();
     };
@@ -346,7 +349,7 @@ export default function Timeline() {
   onUi.current = (ev) => {
     const n = shown.length;
     if (ev.action === "scroll") {
-      const box = document.querySelector(view === "insights" ? "[data-scroll=insights]" : results ? "[data-scroll]" : null);
+      const box = document.querySelector(["insights", "help", "memory"].includes(view) ? `[data-scroll=${view}]` : results ? "[data-scroll]" : null);
       if (box) box.scrollBy({ top: (ev.dir === "down" ? 1 : -1) * box.clientHeight * 0.7, behavior: "smooth" });
       else setSelected((s) => Math.max(0, Math.min(n - 1, s + (ev.dir === "down" ? 10 : -10))));
     } else if (ev.action === "step") {
@@ -375,11 +378,11 @@ export default function Timeline() {
   const frame = shown[selected] || shown[shown.length - 1];
 
   return (
-    <div className="flex h-screen flex-col bg-neutral-950 text-neutral-200">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/[0.06] px-4 [-webkit-app-region:drag]">
+    <div className="flex h-screen flex-col bg-[#0b0b0d] text-neutral-200">
+      <header className="flex h-13 shrink-0 items-center gap-3 bg-white/[0.025] px-4 [-webkit-app-region:drag]">
         <span className="flex items-center gap-2 text-[13px]">
-          <span className="size-2 rounded-full bg-emerald-400" />
-          <span className="font-medium text-neutral-100">Jimmy</span>
+          <span className="size-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
+          <span className="font-semibold text-neutral-100">Jimmy</span>
         </span>
         <Tabs view={view} setView={setView} />
         <div className="ml-2 flex items-center gap-1 [-webkit-app-region:no-drag]">
@@ -395,7 +398,7 @@ export default function Timeline() {
             aria-label="Later day" className="rounded-md p-1 hover:bg-white/10 disabled:opacity-30"><ChevronRight size={16} /></button>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); setView("timeline"); search(query); }}
-          className="mx-auto flex w-full max-w-md items-center gap-2 rounded-lg bg-white/[0.05] px-3 py-1.5 ring-1 ring-white/10 transition focus-within:bg-white/[0.07] focus-within:ring-white/25 [-webkit-app-region:no-drag]">
+          className="mx-auto flex w-full max-w-md items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 transition duration-150 hover:bg-white/[0.08] focus-within:bg-white/[0.08] focus-within:ring-1 focus-within:ring-sky-400/40 [-webkit-app-region:no-drag]">
           <Search size={14} className="text-neutral-500" />
           <input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={startView === "timeline"}
             placeholder='What was that thing… e.g. "pricing page on Tuesday"'
@@ -413,7 +416,7 @@ export default function Timeline() {
         <AnimatePresence>
           {results && <Results data={results} onPick={pick} onClose={() => setResults(null)} />}
         </AnimatePresence>
-        {view === "settings" ? <Settings /> : view === "memory" ? <Memory /> : view === "insights" ? (
+        {view === "help" ? <Help /> : view === "settings" ? <Settings /> : view === "memory" ? <Memory /> : view === "insights" ? (
           <Insights data={ins} loading={insLoading} onJump={jump} onDay={(d) => load(d)} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col pt-4">

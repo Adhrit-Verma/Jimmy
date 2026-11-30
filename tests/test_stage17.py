@@ -45,6 +45,13 @@ class _Bus:
         self._presence_obj = object()
         return True
 
+    def set_camera_use(self, on):                    # D71: the one switch (bus.set_camera_use)
+        import jimmy.install
+        jimmy.install.save_settings({"webcam": on})
+        config.PRESENCE = on
+        self.start_presence()
+        return "I'll use the camera again."
+
 
 def _with(fakes: dict, fn):
     """Run fn with module attributes swapped (selfcheck's helpers, jimmy.install)."""
@@ -82,10 +89,10 @@ def test_setting_off_is_repaired_without_restart():
     before = config.PRESENCE
     try:
         said, fixed = _run(inst, bus, cameras=0)
-        assert "setting is off" in said and "fix it" in said, said
+        assert "setting is off" in said and "fix it" in said and "running" not in said, "D71: a choice, not faults"
         assert inst.s["webcam"] is True and config.PRESENCE is True, "the setting is saved and applied"
-        assert bus.started == [0], "the camera starts at once, no restart"
-        assert "switched my webcam setting on" in fixed and "works again" in fixed, fixed
+        assert bus.started == [None], "the camera starts at once, no restart, through set_camera_use"
+        assert fixed == "I'll use the camera again.", fixed
     finally:
         config.PRESENCE = before
 
@@ -118,6 +125,7 @@ def test_another_camera_index_is_found_and_kept():
 def test_working_camera_says_so():
     said, fixed = _run(_Install(), _Bus(state="present"))
     assert said.startswith("The camera is fine") and "already working" in fixed, (said, fixed)
+    assert said.lower().count("the camera") == 1, "D71: no doubled phrase"
 
 
 def test_the_agent_finds_the_tools():

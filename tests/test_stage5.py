@@ -77,16 +77,17 @@ def test_index_is_incremental_and_semantic_finds_meaning():
     print("ok  incremental index, meaning search")
 
 
-def test_hybrid_merges_strips_furniture_and_dedupes():
+def test_hybrid_merges_keeps_what_stays_and_dedupes():
     s = store_with_history()
     recall.index(s)
     recall._furniture["at"] = 0                     # fresh furniture for this store
     hits = recall.hybrid(s, "mckinsey application", k=10)
     assert hits[0]["app"] == "chrome.exe" and "words" in hits[0]["via"] and "meaning" in hits[0]["via"]
     texts = [h["text"] for h in recall.hybrid(s, "image suspicion check lunch", k=10)]
-    assert all("Image suspicion check sidebar" not in t for t in texts), "sidebar furniture is stripped"
+    # D71: a line that stays on screen is findable (it had become "the wallpaper"); the gate still ignores it.
+    assert any("Image suspicion check sidebar" in t for t in texts), "a line seen in many windows is still found"
     assert len(texts) == len(set(texts)), "no duplicate texts"
-    print("ok  hybrid: merged, furniture stripped, deduped")
+    print("ok  hybrid: merged, lines that stay on screen kept, deduped")
 
 
 def test_hybrid_survives_without_embedding_model():
@@ -196,7 +197,7 @@ def test_router_and_follow_ups():
     """D27: not every question is a search of the past."""
     from ambient.ask import route
     for text, mode in (("can you listen to me", "chat"), ("thanks Jimmy", "chat"),
-                       ("what can you do", "chat"), ("how does OAuth work", "chat"),
+                       ("what can you do", "command"), ("how does OAuth work", "chat"),   # D71: the Help view
                        ("what's on my screen", "screen"), ("summarise this page", "screen"),
                        ("what am I looking at right now", "screen"),
                        ("what was that consulting application on Friday", "recall"),
@@ -324,8 +325,8 @@ def test_screen_keeps_a_revisited_page():
     body = "Quarterly plan draft with the budget table and three open questions for Monday"
     a.screen_now = lambda: {"frame": frame, "text": f"{page}\n{body}"}
     got = a._screen_evidence()[0]["text"]
-    assert body in got and page not in got, "a little furniture beside real content is still dropped"
-    print("ok  screen evidence keeps a revisited page, drops a sidebar")
+    assert body in got and page in got, "D71: what stays on screen is still on it (no furniture filter)"
+    print("ok  screen evidence keeps a revisited page and what stays on screen")
 
 
 def test_demo_script_parses():

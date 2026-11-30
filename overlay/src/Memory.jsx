@@ -29,7 +29,7 @@ function Row({ item, kind, picked, onPick, onSave, onDone, onDelete }) {
   };
   return (
     <motion.li layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }}
-      className={`group flex items-center gap-3 rounded-lg px-3 py-2 ${picked ? "bg-sky-400/10 ring-1 ring-sky-400/30" : "hover:bg-white/[0.04]"}`}>
+      className={`group flex items-center gap-3 rounded-xl px-3 py-2 transition-colors duration-150 ${picked ? "bg-sky-400/10" : "hover:bg-white/[0.05]"}`}>
       <input type="checkbox" checked={picked} onChange={onPick} aria-label={`Select ${item.text}`}
         className="size-3.5 shrink-0 accent-sky-400" />
       {editing ? (
@@ -41,7 +41,7 @@ function Row({ item, kind, picked, onPick, onSave, onDone, onDelete }) {
             <input value={due} onChange={(e) => setDue(e.target.value)} placeholder={`when (now ${when(item.due_ts) || "an app"})`}
               className="w-44 rounded-md bg-white/[0.07] px-2 py-1 text-[12px] text-neutral-100 outline-none ring-1 ring-white/15 placeholder:text-neutral-500 focus:ring-sky-400/50" />
           )}
-          <button type="submit" className="rounded-md bg-sky-500/80 px-2 py-1 text-[12px] text-white hover:bg-sky-500">Save</button>
+          <button type="submit" className="btn btn-primary px-3 py-1 text-[12px]">Save</button>
         </form>
       ) : (
         <button onClick={() => setEditing(true)} title="Edit"
@@ -77,9 +77,9 @@ function Section({ icon: Icon, title, kind, items, empty, sel, toggle, op, hint 
     setDue("");
   };
   return (
-    <section className="rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.06]">
+    <section className="rounded-2xl bg-white/[0.035] p-4">
       <h2 className="mb-2 flex items-center gap-2 text-[13px] font-medium text-neutral-100">
-        <Icon size={15} className="text-sky-300" /> {title}
+        <span className="disc size-7 bg-sky-400/12 text-sky-300"><Icon size={14} /></span> {title}
         <span className="text-neutral-500">{items.length}</span>
       </h2>
       <ul className="flex flex-col">
@@ -173,9 +173,9 @@ export default function Memory() {
         empty="No goals yet. Saying “focus on …” adds one too." hint="New goal…" />
       <Section icon={Brain} title="Things I remember" kind="memory" items={data.memories} sel={sel} toggle={toggle} op={op}
         empty="Nothing yet. Say “Jimmy, remember that …”." hint="Something to remember…" />
-      <section className="rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.06]">
+      <section className="rounded-2xl bg-white/[0.035] p-4">
         <h2 className="mb-1 flex items-center gap-2 text-[13px] font-medium text-neutral-100">
-          <BookOpen size={15} className="text-sky-300" /> What I know about you
+          <span className="disc size-7 bg-sky-400/12 text-sky-300"><BookOpen size={14} /></span> What I know about you
           <span className="text-neutral-500">{(data.wiki || []).length}</span>
         </h2>
         <p className="mb-2 px-1 text-[12px] text-neutral-500">Your wiki: Jimmy reads it before it acts. Rebuilt from your lists as they change, and from your week once a day.</p>
@@ -187,7 +187,7 @@ export default function Memory() {
       <AnimatePresence>
         {sel.size > 0 && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
-            className="sticky bottom-0 mx-auto flex items-center gap-3 rounded-full bg-neutral-900 px-4 py-2 text-[12.5px] ring-1 ring-white/10">
+            className="glass sticky bottom-0 mx-auto flex items-center gap-3 rounded-full px-4 py-2 text-[12.5px]">
             <span className="text-neutral-300">{sel.size} selected</span>
             <button onClick={deleteSelected} className="flex items-center gap-1 rounded-full bg-rose-500/80 px-3 py-1 text-white hover:bg-rose-500">
               <Trash2 size={12} /> Delete

@@ -9,7 +9,7 @@ import Onboarding from "./Onboarding.jsx";
 // One bundle, three windows: the transparent overlay, #timeline / #insights / #memory / #settings
 // (D31, D41, D60), and the installed app's first run, #onboarding (D61).
 const Page = location.hash.startsWith("#onboarding") ? Onboarding
-  : /^#(timeline|insights|memory|settings)/.test(location.hash) ? Timeline : App;
+  : /^#(timeline|insights|memory|settings|help)/.test(location.hash) ? Timeline : App;
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

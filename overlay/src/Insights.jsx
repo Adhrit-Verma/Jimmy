@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion } from "motion/react";
-import { Activity, AppWindow, Ear, Hourglass, ScanText, ShieldCheck, Shuffle } from "lucide-react";
+import { Activity, AppWindow, Ear, Hourglass, ScanText, ShieldCheck, Shuffle, Sparkles } from "lucide-react";
 
 // D31: where the day went, drawn from captures already on disk. The pieces here
 // (colours, bars, the day map) are shared with the overlay's "how was my day?" panel.
@@ -227,27 +227,41 @@ function WeekHeat({ week, day, onDay }) {
   );
 }
 
-function Tile({ icon: Icon, label, value, sub, color, i }) {
+function Tile({ icon: Icon, label, value, sub, color, tint = "#a3a3a3", i, extra }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring, delay: i * 0.05 }}
-      className="rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]"
+      className="rounded-2xl bg-white/[0.035] p-3.5"
     >
-      <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-500">
-        <Icon size={12} /> {label}
+      <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-neutral-500">
+        <span className="disc size-6" style={{ background: `${tint}1f`, color: tint }}><Icon size={12} /></span> {label}
       </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[22px] font-semibold tabular-nums text-neutral-50">
+      <div className="mt-2.5 flex items-center gap-2 text-[22px] font-semibold tabular-nums tracking-[-0.01em] text-neutral-50">
         {color && <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />}
         <span className="truncate">{value}</span>
       </div>
       <div className="mt-0.5 truncate text-[12px] text-neutral-500">{sub}</div>
+      {extra}
     </motion.div>
+  );
+}
+
+// 1.0.7: "+42m vs yesterday": the day against yesterday and the week's average, coloured by direction.
+function Delta({ now, then, label }) {
+  if (!Number.isFinite(then) || then <= 0) return null;
+  const d = now - then;
+  const up = d >= 0;
+  return (
+    <span className={`rounded-full px-1.5 py-px text-[11px] tabular-nums ${Math.abs(d) < 5 * 60_000 ? "bg-white/[0.06] text-neutral-400"
+      : up ? "bg-sky-400/12 text-sky-200" : "bg-white/[0.06] text-neutral-300"}`}>
+      {Math.abs(d) < 5 * 60_000 ? "about the same as" : `${up ? "+" : "−"}${short(Math.abs(d))} vs`} {label}
+    </span>
   );
 }
 
 function Panel({ title, right, children, className = "" }) {
   return (
-    <section className={`rounded-xl bg-white/[0.03] p-4 ring-1 ring-white/[0.06] ${className}`}>
+    <section className={`rounded-2xl bg-white/[0.035] p-4 ${className}`}>
       <div className="mb-3 flex items-center justify-between text-[11px] uppercase tracking-wider text-neutral-500">
         <span>{title}</span>{right}
       </div>
@@ -298,21 +312,42 @@ export default function Insights({ data: d, loading, onJump, onDay }) {
   }
   const top = d.apps[0];
   const activeH = Math.max(1, d.active_ms / 3600e3);
+  const cmp = d.compare || {};
   const tiles = [
-    { icon: Hourglass, label: "On screen", value: <CountUp value={d.active_ms} format={short} />,
-      sub: `${hm(d.first)} – ${hm(d.last)}` },
-    { icon: AppWindow, label: "Most used", value: top.app, color: colorOf(top.app),
+    { icon: Hourglass, tint: "#38bdf8", label: "On screen", value: <CountUp value={d.active_ms} format={short} />,
+      sub: `${hm(d.first)} – ${hm(d.last)}`,
+      extra: (cmp.yesterday_ms > 0 || cmp.week_avg_ms > 0) && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          <Delta now={d.active_ms} then={cmp.yesterday_ms} label="yesterday" />
+          <Delta now={d.active_ms} then={cmp.week_avg_ms} label="avg" />
+        </div>
+      ) },
+    { icon: AppWindow, tint: colorOf(top.app), label: "Most used", value: top.app, color: colorOf(top.app),
       sub: `${short(top.ms)} · ${pct(top.ms, d.active_ms)} of the day` },
-    { icon: Activity, label: "Longest stretch", value: <CountUp value={d.longest?.ms || 0} format={short} />,
+    { icon: Activity, tint: "#a78bfa", label: "Longest stretch", value: <CountUp value={d.longest?.ms || 0} format={short} />,
       sub: d.longest ? `${d.longest.app} from ${hm(d.longest.start)}` : "" },
-    { icon: Shuffle, label: "App switches", value: <CountUp value={d.switches} />,
+    { icon: Shuffle, tint: "#fbbf24", label: "App switches", value: <CountUp value={d.switches} />,
       sub: `${(d.switches / activeH).toFixed(1)} an hour` },
-    { icon: Ear, label: "Heard", value: <CountUp value={d.speech.ms} format={short} />,
-      sub: `${d.speech.segments} line${d.speech.segments === 1 ? "" : "s"} · ${d.commands} to Jimmy` },
-    { icon: ScanText, label: "New text", value: <CountUp value={d.words} />, sub: "words that appeared on screen" },
+    { icon: Ear, tint: "#2dd4bf", label: "Speech nearby", value: <CountUp value={d.speech?.ms || 0} format={short} />,
+      sub: `${d.speech?.segments || 0} line${d.speech?.segments === 1 ? "" : "s"} heard · ${d.commands || 0} to Jimmy` },
+    { icon: ScanText, tint: "#f472b6", label: "Text read", value: <CountUp value={d.words} />, sub: "words read on screen" },
   ];
   return (
     <div data-scroll="insights" className={`min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-6 pt-4 transition-opacity [scrollbar-width:thin] ${loading ? "opacity-50" : ""}`}>
+      {d.takeaway && (
+        // 1.0.7: the day in one line, written by code (insights.day), before the numbers.
+        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: [0.165, 0.84, 0.44, 1] }}
+          className="relative overflow-hidden rounded-2xl bg-white/[0.035] px-5 py-4">
+          <div aria-hidden className="pointer-events-none absolute -left-10 -top-24 size-64 rounded-full bg-sky-400 opacity-[0.12] blur-3xl" />
+          <div className="relative flex items-start gap-3">
+            <span className="disc mt-0.5 size-8 bg-sky-400/15 text-sky-300"><Sparkles size={15} /></span>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-sky-300/80">Today in a line</div>
+              <p className="mt-1 text-[16px] font-medium leading-snug text-neutral-50">{d.takeaway}</p>
+            </div>
+          </div>
+        </motion.div>
+      )}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
         {tiles.map((t, i) => <Tile key={t.label} i={i} {...t} />)}
       </div>

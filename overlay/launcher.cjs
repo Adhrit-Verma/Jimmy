@@ -50,6 +50,30 @@ function useData(data) {
   OLLAMA_DIR = path.join(base, "ollama");
 }
 useData(pointer());
+const same = (a, b) => !!a && !!b && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// D71: write the pointer and read it back. A pointer left at an old data folder sent updates and
+// the next start to the wrong place, silently; now the onboarding fails visibly instead.
+function writePointer(data) {
+  fs.mkdirSync(path.dirname(POINTER), { recursive: true });
+  fs.writeFileSync(POINTER, JSON.stringify({ data, app: INSTALL }, null, 1));
+  fs.writeFileSync(path.join(path.dirname(POINTER), "data-path.txt"), data);   // for the uninstaller's question
+  const back = pointer();
+  if (!same(back, data)) {
+    log(`pointer: wrote ${data}, read back ${back}`);
+    throw new Error(`couldn't record the data folder in ${POINTER}`);
+  }
+  log(`pointer: ${POINTER} -> ${data}`);
+}
+// D71: a newer setup in the onboarding's default folder wins over a pointer at an older one.
+// ponytail: only %USERPROFILE%\JimmyData is checked, not every drive; search wider if another stray shows up.
+function repairPointer() {
+  const cur = pointer(), home = path.join(os.homedir(), "JimmyData");
+  const mtime = (d) => { try { return fs.statSync(path.join(d, "runtime", "ready.json")).mtimeMs; } catch { return 0; } };
+  if (same(cur, home) || !mtime(home) || mtime(home) <= (cur ? mtime(cur) : 0)) return;
+  log(`pointer: ${cur} is older than ${home}; pointing at ${home}`);
+  writePointer(home);
+  useData(home);
+}
 const PY_VERSION = "3.12.10";
 const OLLAMA = { version: "v0.40.13", url: "https://github.com/ollama/ollama/releases/download/v0.40.13/ollama-windows-amd64.zip",
                  sha256: "7afa38624fa62ee5d8293422d0ab084c1bb4603134c7f4dafce11a033b57cc19", models: ["qwen2.5:3b", "bge-m3"] };
@@ -259,9 +283,7 @@ async function provision(opts, emit) {
   }
 
   // The pointer last: until it exists, Jimmy isn't "set up" and the onboarding comes back.
-  fs.mkdirSync(path.dirname(POINTER), { recursive: true });
-  fs.writeFileSync(POINTER, JSON.stringify({ data, app: INSTALL }, null, 1));
-  fs.writeFileSync(path.join(path.dirname(POINTER), "data-path.txt"), data);   // for the uninstaller's question
+  try { writePointer(data); } catch (e) { fail("done", e.message); }
   fs.writeFileSync(READY, JSON.stringify({ at: new Date().toISOString(), profile: opts.profile, whisper, gpu, localAi, data,
                                           lock: lockHash(gpu) }, null, 1));
   await run(UV, ["cache", "clean"], { env: uvEnv });          // ~1 GB of wheels the user doesn't need twice
@@ -316,6 +338,10 @@ function startJimmy() {
   try { settings = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8")); } catch { /* defaults */ }
   // D65: Jimmy's Python starts Ollama (a hidden console its helpers share). Started from here,
   // detached, it had no console, and each GPU check and model runner it started flashed one up.
+  if (!DEV && settings.start_with_windows) {        // D71: sign-in start, re-applied and logged each start
+    app.setLoginItemSettings({ openAtLogin: true, path: process.execPath });
+    log(`start with Windows: openAtLogin ${app.getLoginItemSettings({ path: process.execPath }).openAtLogin}`);
+  }
   const ollama = path.join(OLLAMA_DIR, "ollama.exe");
   const local = settings.local_ai && fs.existsSync(ollama)
     ? { JIMMY_OLLAMA_EXE: ollama, OLLAMA_HOST: "127.0.0.1:11434" } : {};
@@ -437,6 +463,8 @@ module.exports = function launch() {
   app.whenReady().then(() => {
     if (has("--provision") || has("--self-test")) return headless();
     logFile = path.join(INSTALL, "setup.log");
+    try { repairPointer(); } catch (e) { log(`pointer repair failed: ${e.message}`); }
+    log(`start: pointer ${POINTER} -> ${pointer()}; runtime ${RUNTIME}; ready.at ${readyInfo().at || "none"}`);
     // D64: an update the overlay downloaded and verified installs now, before Jimmy starts;
     // the setup starts Jimmy again when it's done.
     const update = DEV ? null : updater.pending(pointer(), app.getVersion());

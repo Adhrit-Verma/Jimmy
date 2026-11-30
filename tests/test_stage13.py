@@ -763,7 +763,7 @@ def test_d51_mcp_server_is_read_only_recall():
     init = srv.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}})
     assert init["result"]["capabilities"] == {"tools": {"listChanged": False}}
     tools = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]
-    assert [t["name"] for t in tools] == ["recall"] and tools[0]["annotations"]["readOnlyHint"], "one tool, no actions"
+    assert [t["name"] for t in tools] == ["recall", "diagnostic_report"]         and all(t["annotations"]["readOnlyHint"] for t in tools), "read-only tools only, no actions (D67 added the report)"
     r = srv.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                     "params": {"name": "recall", "arguments": {"query": "what was I reading yesterday"}}})["result"]
     text = r["content"][0]["text"]

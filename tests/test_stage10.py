@@ -121,7 +121,7 @@ def test_reminder_without_a_what_asks():
 
 def test_feedback_without_the_name():
     mem = Memory(":memory:")
-    looking = {"eye_contact": lambda a, b: True}
+    looking = {"eye_contact": lambda a, b: True, "spoke": lambda a, b: True}   # D71: lips seen moving
     a, say, _, events = wired(mem, **looking)
     say("what is on my screen")
     assert {"type": "heard", "text": "what is on my screen", "via": "eye contact"} in events, events

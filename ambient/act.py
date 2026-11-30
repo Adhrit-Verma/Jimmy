@@ -331,8 +331,9 @@ def close_app(name: str) -> str:
 # --- D45: other windows: list, switch to, minimize / maximize / restore ---------------
 # Shell surfaces, not windows to act on: the tray overflow, the taskbar, Start and Search.
 # After closing Spotify the tray popup was in front, and three requests ran against it.
+# D71: the desktop (Progman / WorkerW) is not shell: its icons are controls to read and press.
 SHELL_CLASSES = {"NotifyIconOverflowWindow", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow",
-                 "TopLevelWindowForOverflowXamlIsland", "Progman", "WorkerW", "XamlExplorerHostIslandWindow"}
+                 "TopLevelWindowForOverflowXamlIsland", "XamlExplorerHostIslandWindow"}
 
 
 def top_windows() -> list[tuple[int, str, str, str]]:

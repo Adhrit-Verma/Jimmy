@@ -125,8 +125,31 @@ def day(store: Store, day_str: str | None = None, now: int | None = None) -> dic
         d = datetime.fromtimestamp(wk_since / 1000) + timedelta(days=i)
         key = d.strftime("%Y-%m-%d")
         week.append({"day": key, "label": d.strftime("%a"), "hours": grid.get(key, [0] * 24)})
+    # D71: the day against yesterday and the six days before it (days with anything captured).
+    before = [sum(w["hours"]) for w in week[:-1]]
+    used = [ms for ms in before if ms]
+    compare = {"yesterday_ms": before[-1], "week_avg_ms": int(sum(used) / len(used)) if used else 0}
     return {**out, **store.tallies(since, until), "day": day_str, "days": days,
-            "since": since, "until": until, "week": week, "gap_s": config.ACTIVE_GAP_S}
+            "since": since, "until": until, "week": week, "gap_s": config.ACTIVE_GAP_S,
+            "compare": compare, "takeaway": takeaway(out, compare)}
+
+
+def takeaway(s: dict, compare: dict) -> str:
+    """D71: the day in one line, written by code: how long, against your usual, what took
+    most of it, and the longest unbroken stretch."""
+    if not s["active_ms"]:
+        return "Nothing captured on this day."
+    parts = [f"{dur(s['active_ms'])} on screen"]
+    avg = compare["week_avg_ms"]
+    if avg and abs(s["active_ms"] - avg) >= 15 * 60_000:
+        parts[0] += f", {dur(abs(s['active_ms'] - avg))} {'more' if s['active_ms'] > avg else 'less'} than usual"
+    top = s["apps"][0]
+    parts.append(f"mostly {top['app']} ({round(100 * top['ms'] / s['active_ms'])}%)")
+    lg = s["longest"]
+    if lg and lg["ms"] >= 10 * 60_000:
+        parts.append(f"longest stretch {dur(lg['ms'])} in {lg['app']} from "
+                     f"{time.strftime('%H:%M', time.localtime(lg['start'] / 1000))}")
+    return "; ".join(parts) + "."
 
 
 def answer(store: Store, question: str, window: tuple[int, int, str] | None,

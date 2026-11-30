@@ -75,10 +75,11 @@ For each request pick exactly one tool for the next step. Rules:
   if one fits clearly, else ask_user. App names are often misheard: "room", "Roam",
   "Rome" -> Chrome; "cloud", "clod", "Plot" -> Claude. Match a heard app name by
   sound to the apps in <open>. Never search history for gibberish.
-- If it's unclear what they mean, or a needed detail is missing, `ask_user` one
-  short question, at most once per request: after that, act on your best guess (the
-  user still confirms). Never ask_user "do you want me to <action>?": propose the
-  action itself, which already asks for a yes. Never guess an id. Type only words the
+- `ask_user` only when you can't act at all: a needed detail is missing (what to type)
+  or two readings are equally likely. When one reading is most likely, act on it: the
+  user sees it first and can say stop. Never ask to confirm or to check you heard right.
+  Never ask_user "do you want me to <action>?": propose the action itself, which
+  already asks for a yes when it must. At most once per request. Never guess an id. Type only words the
   user said: if they didn't say what to type, ask_user.
 - Never tick or press a CAPTCHA or bot check ("I'm not a robot", "verify you are
   human"): reply that the user should tick it themselves. Never identify people from
@@ -100,8 +101,9 @@ _S, _I, _B, _N = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {
 # Jimmy's own features: (name, what it does, {arg: schema}, required). Each is its own
 # tool: as one "jimmy(action)" tool the model answered "show me my reminders" in words.
 JIMMY = [
-    ("open_view", "Open Jimmy's timeline, insights or memory window (memory = reminders, goals, memories).",
-     {"view": {"type": "string", "enum": ["timeline", "insights", "memory"]}}, ["view"]),
+    ("open_view", "Open Jimmy's timeline, insights or memory window (memory = reminders, goals, memories),"
+     " or help (what Jimmy can do, things to say).",
+     {"view": {"type": "string", "enum": ["timeline", "insights", "memory", "help"]}}, ["view"]),
     ("goto", "Open Jimmy's timeline at a time (\"yesterday at 3pm\").", {"when": _S}, ["when"]),
     ("close_ui", "Hide all of Jimmy's own panels, cards, suggestions and windows.", {}, []),
     ("scroll", "Scroll what's in front (Jimmy's panel, else the window).",
@@ -149,6 +151,8 @@ JIMMY = [
     ("release_camera", "Let go of the webcam so another app can use it (a call, OBS, the Camera app):"
      " \"let go of the camera\", \"I need my camera\". minutes: how long (default 30).", {"minutes": _I}, []),
     ("take_camera", "Take the webcam back after letting go of it.", {}, []),
+    ("camera_use", "Switch Jimmy's webcam off (on=false) or back on, until changed: \"stop using the camera\","
+     " \"turn your camera off\". Not the curtain; release_camera is only for a while.", {"on": _B}, ["on"]),
     ("fix_problem", "Repair the camera: the user says Jimmy may use the camera, is allowed, or to fix it."
      " Jimmy turns its webcam back on, restarts it, finds the right camera, or opens Windows' privacy page.",
      {}, []),
@@ -161,7 +165,8 @@ TOOLS = [_fn(n, d, p, r) for n, d, p, r in JIMMY] + [
         {"kind": {"type": "string", "enum": ["history", "screen", "time", "chat"]}, "question": _S}, ["kind", "question"]),
     _fn("reply", "Say one or two short sentences directly (about Jimmy itself, greetings, a quick fact).",
         {"text": _S, "ui": _ui.REPLY_UI}, ["text"]),          # D56: a card, rarely
-    _fn("ask_user", "Ask the user one short question and wait for the answer.", {"question": _S}, ["question"]),
+    _fn("ask_user", "Ask the user one short question and wait for the answer. Only when a needed detail is"
+        " missing or two readings are equally likely; never to confirm.", {"question": _S}, ["question"]),
     _fn("plan", "Before a multi-step screen task: the short steps you'll take. The user approves once. "
         "actions (optional): the first steps as concrete calls on <screen>'s numbers; after the yes they run "
         "one by one, without asking you again, while each control still matches and each check passes.",
@@ -210,7 +215,8 @@ CORE = ["answer", "reply", "ask_user", "plan", "click", "type_text", "submit", "
         "list_windows", "focus_window", "window_state", "open_app", "close_app", "open_url", "search_history",
         "read_wiki", "done", "more_tools"]
 GROUPS: list[tuple[re.Pattern, list[str]]] = [(re.compile(rx, re.I), names) for rx, names in (
-    (r"timeline|insight|dashboard|day map|memory (?:tab|window)|show me .*(?:yesterday|today|ago|at \d)|go to",
+    (r"timeline|insight|dashboard|day map|memory (?:tab|window)|show me .*(?:yesterday|today|ago|at \d)|go to|"
+     r"\bhelp\b|what can you",
      ["open_view", "goto"]),
     (r"\b(?:close|hide|clear|dismiss|scroll|next|previous|back|panel|ui|uae|ua|overlay|card|suggestion)s?\b",
      ["close_ui", "scroll", "step", "close"]),
@@ -225,7 +231,7 @@ GROUPS: list[tuple[re.Pattern, list[str]]] = [(re.compile(rx, re.I), names) for 
      ["remember", "list_memories", "memory_update", "memory_delete"]),
     (r"\b(?:delete|erase|wipe|forget|purge)\b", ["forget_data", "reminder_delete", "goal_delete", "memory_delete"]),
     (r"\bface\b|\beyes?\b|calibrat|\bsee me\b|camera|webcam|looking at", ["remember_face", "forget_face",
-     "calibrate_eyes", "presence", "diagnose", "fix_problem", "release_camera", "take_camera"]),
+     "calibrate_eyes", "presence", "diagnose", "fix_problem", "release_camera", "take_camera", "camera_use"]),
     (r"\bfix\b|repair|wrong|issue|problem|not working|broken|allowed|permission|diagnos", ["diagnose", "fix_problem"]),
     (r"status|\bram\b|memory us|\bcpu\b|processor|updat|version|how (?:much|heavy)|are you (?:listening|on)", ["show_status"]),
     (r"report|diagnos|\blogs?\b|feedback|\bbug\b|developer", ["make_report", "send_report"]),

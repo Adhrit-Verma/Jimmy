@@ -116,7 +116,10 @@ MATRIX = [
     ("Jimmy what was that form on Friday", "recall", None, None),
     ("Jimmy what was I doing an hour ago", "recall", None, None),
     ("Jimmy how does OAuth work", "chat", None, None), ("Jimmy thanks", "chat", None, None),
-    ("Jimmy who are you", "chat", None, None), ("Jimmy what can you do", "chat", None, None),
+    ("Jimmy who are you", "chat", None, None), ("Jimmy what can you do", "command", "help", None),
+    # D71: the Help view, and the camera off for good (never the curtain)
+    ("Jimmy help", "command", "help", None), ("Jimmy stop using the camera", "command", "camera_use", "stop using the camera"),
+    ("Jimmy turn your camera off", "command", "camera_use", "turn your camera off"),
     # D39: timers, forgetting a span, talking without the name; and the wake word mid-sentence
     ("Jimmy set a timer for 5 minutes", "command", "timer", "set a timer for 5 minutes"),
     ("Jimmy 10 minute timer", "command", "timer", "10 minute timer"),

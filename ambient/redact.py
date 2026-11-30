@@ -57,9 +57,11 @@ EXCLUDED_URL_PATTERNS = [
 def is_own_window(app: str | None, title: str | None) -> bool:
     """Jimmy's overlay and timeline windows. Jimmy must never capture itself: with
     the timeline open, it re-captured your old text from Jimmy's own screen, and
-    search then ranked that copy above the original moment (D25)."""
-    return bool(app and title and Path(app).name.lower() == "electron.exe"
-                and title.strip().lower().startswith("jimmy"))
+    search then ranked that copy above the original moment (D25). D71: the installed
+    overlay runs as Jimmy.exe, so every window of that process is Jimmy's own."""
+    exe = Path(app).name.lower() if app else ""
+    return exe == "jimmy.exe" or bool(exe == "electron.exe" and title
+                                      and title.strip().lower().startswith("jimmy"))
 
 
 class Exclusions:

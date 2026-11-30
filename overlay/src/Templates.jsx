@@ -13,9 +13,9 @@ const hover = {
   onMouseEnter: () => bridge?.pointerOverUi(true),
   onMouseLeave: () => bridge?.pointerOverUi(false),
 };
-const box = "mt-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10";
-const primary = "rounded-lg bg-sky-500/80 px-3 py-1.5 text-[13px] text-white hover:bg-sky-500 disabled:opacity-60";
-const quiet = "rounded-lg px-3 py-1.5 text-[13px] text-neutral-400 hover:bg-white/10 disabled:opacity-60";
+const box = "mt-3 rounded-xl bg-white/[0.05] p-3";
+const primary = "btn btn-primary px-3 py-1.5 text-[13px]";
+const quiet = "btn btn-ghost px-3 py-1.5 text-[13px]";
 const fadeIn = { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 } };
 
 function Title({ children }) {
@@ -74,8 +74,8 @@ export function Choice({ data }) {
       {data.options.map((o, i) => (
         <motion.button key={i} whileTap={{ scale: 0.95 }} disabled={picked !== null}
           onClick={() => { setPicked(i); say(o); }}
-          className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] ${
-            picked === i ? "bg-sky-500/80 text-white" : "bg-white/10 text-neutral-100 hover:bg-white/15"} disabled:opacity-70`}>
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] ${
+            picked === i ? "bg-sky-500 text-white" : "bg-white/[0.06] text-neutral-100 hover:bg-white/10"} transition-colors duration-150 disabled:opacity-70`}>
           <span className="text-neutral-400">{i + 1}</span> {o}
         </motion.button>
       ))}
@@ -128,7 +128,7 @@ export function Table({ data }) {
         </thead>
         <tbody>
           {data.rows.map((r, i) => (
-            <tr key={i} className="border-t border-white/[0.06] text-neutral-200">
+            <tr key={i} className="text-neutral-200 odd:bg-white/[0.03]">
               {r.map((c, j) => <td key={j} className={`px-3 py-1.5 align-top ${j === 0 ? "text-neutral-100" : ""}`}>{c}</td>)}
             </tr>
           ))}
@@ -201,7 +201,7 @@ export function StepsFloat({ ui }) {
       {ui && (
         <motion.section key="steps" {...hover}
           initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
-          className="pointer-events-auto absolute right-4 top-14 w-[340px] rounded-2xl bg-neutral-950/92 px-3 pb-3 ring-1 ring-white/10 shadow-[0_18px_60px_-15px_rgba(0,0,0,0.7)]">
+          className="glass pointer-events-auto absolute right-4 top-14 w-[340px] rounded-[20px] px-3.5 pb-3.5">
           <Steps data={ui.data} flat />
         </motion.section>
       )}

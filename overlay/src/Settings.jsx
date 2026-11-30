@@ -1,17 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Check, Database, FolderOpen, Gauge, HardDrive, Loader2, Power, RotateCcw, Sparkles, Trash2, Zap } from "lucide-react";
+import { Camera, CameraOff, Check, Database, FolderOpen, Gauge, HardDrive, Loader2, Power, RotateCcw, Sparkles, Trash2, Zap } from "lucide-react";
 
 // D60: Settings → Storage & performance, in the timeline window. What Jimmy uses, the
 // limits (applied at once), the profile (at the next start), the caches, start with Windows.
 const bridge = window.jimmy;
 const GB = 1e9;
 const size = (b) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
-const card = "rounded-2xl bg-white/[0.035] p-5 ring-1 ring-white/[0.08]";
+const card = "rounded-2xl bg-white/[0.035] p-5";   // 1.0.7: a tone lighter, no outline
 const PARTS = [["captures", "Captures", "#38bdf8"], ["thumbnails", "Screenshots", "#818cf8"], ["models", "Models", "#34d399"],
   ["runtime", "Jimmy's Python", "#fbbf24"], ["memory", "Memory", "#f472b6"], ["cache", "Downloads cache", "#a3a3a3"], ["logs", "Logs", "#737373"]];
 const PROFILES = [["lite", "Lite", Gauge, "Lighter speech on the processor, no webcam"],
   ["balanced", "Balanced", Sparkles, "Best speech, GPU if there is one"], ["full", "Full", Zap, "+ local AI: recall by meaning"]];
+
+// 1.0.7: a switch row (index.css `.switch`, a real checkbox underneath).
+function Toggle({ label, hint, checked, onChange, disabled }) {
+  return (
+    <label className={`flex items-start gap-3 text-[13px] ${disabled ? "opacity-45" : "cursor-pointer"}`}>
+      <input type="checkbox" role="switch" className="switch mt-px" checked={checked} disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)} />
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-neutral-200">{label}</span>
+        {hint && <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">{hint}</span>}
+      </span>
+    </label>
+  );
+}
 
 function Section({ title, children, right }) {
   return (
@@ -53,7 +67,7 @@ export default function Settings() {
   const total = parts.reduce((a, [k]) => a + s.bytes[k], 0) || 1;
 
   return (
-    <div data-scroll className="h-full overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
+    <div data-scroll className="h-full min-w-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
       <div className="mx-auto grid max-w-[860px] gap-4">
         <Section title="Storage" right={<span className="text-[13px] text-neutral-300">{size(s.bytes.total)} in all</span>}>
           <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -70,7 +84,7 @@ export default function Settings() {
               </div>
             ))}
           </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-black/30 px-3.5 py-2.5 text-[12.5px] text-neutral-400 ring-1 ring-white/[0.06]">
+          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-neutral-400">
             <HardDrive size={14} className="text-sky-300" /> <span className="truncate">{s.data_dir}</span>
             <button onClick={() => bridge?.openData(s.data_dir)} className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"><FolderOpen size={13} /> Open</button>
           </div>
@@ -96,11 +110,23 @@ export default function Settings() {
           <div className="mt-2 text-[12px] text-neutral-500">Applied now. The oldest days go first; today is always kept.</div>
         </Section>
 
+        {/* 1.0.7: the camera, by hand. Both switches apply at once (no restart). */}
+        <Section title="Camera" right={<span className={`flex items-center gap-1.5 text-[12.5px] ${st.webcam ? "text-emerald-300" : "text-neutral-500"}`}>
+          {st.webcam ? <Camera size={13} /> : <CameraOff size={13} />} {st.webcam ? (st.camera_mode === "always" ? "Always on" : "Only when you're away") : "Off"}</span>}>
+          <div className="grid gap-3">
+            <Toggle checked={!!st.webcam} onChange={(on) => change({ webcam: on })}
+              label="Use the camera" hint="For the privacy curtain: it notices when you leave, or when someone else sits down. Off means nothing watches." />
+            <Toggle checked={st.camera_mode !== "always"} disabled={!st.webcam} onChange={(on) => change({ camera_mode: on ? "idle" : "always" })}
+              label="Only when I'm away from the keyboard"
+              hint="While you type or move the mouse, the camera stays off. After 90 s idle Jimmy looks for a few seconds, then lets go." />
+          </div>
+        </Section>
+
         <Section title="Performance">
           <div className="grid grid-cols-3 gap-3">
             {PROFILES.map(([k, label, Icon, t]) => (
               <button key={k} onClick={() => change({ profile: k, local_ai: k === "full", ...(k === "lite" ? { whisper_model: "small", whisper_device: "cpu", webcam: false } : { whisper_model: "", whisper_device: "" }) })}
-                className={`rounded-xl p-3.5 text-left ring-1 transition ${st.profile === k ? "bg-sky-500/[0.12] ring-sky-400/60" : "bg-white/[0.03] ring-white/[0.08] hover:bg-white/[0.06]"}`}>
+                className={`rounded-xl p-3.5 text-left transition-colors duration-150 ${st.profile === k ? "bg-sky-500/[0.14] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.45)]" : "bg-white/[0.04] hover:bg-white/[0.07]"}`}>
                 <Icon size={16} className={st.profile === k ? "text-sky-300" : "text-neutral-400"} />
                 <div className="mt-2 text-[14px] text-neutral-100">{label}</div>
                 <div className="mt-0.5 text-[12px] text-neutral-500">{t}</div>
@@ -108,31 +134,25 @@ export default function Settings() {
             ))}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
-            {[["webcam", "Privacy curtain (webcam)"], ["local_ai", "Local AI (needs the Full setup's models)"],
-              ["auto_update", "Update Jimmy automatically"]].map(([k, label]) => (
-              <label key={k} className="flex cursor-pointer items-center gap-2.5 text-[13px] text-neutral-300">
-                <input type="checkbox" checked={k === "auto_update" ? st[k] !== false : !!st[k]} onChange={(e) => change({ [k]: e.target.checked })} className="size-4 accent-sky-400" /> {label}
-              </label>
+            {[["local_ai", "Local AI (needs the Full setup's models)"], ["auto_update", "Update Jimmy automatically"]].map(([k, label]) => (
+              <Toggle key={k} label={label} checked={k === "auto_update" ? st[k] !== false : !!st[k]} onChange={(on) => change({ [k]: on })} />
             ))}
-            <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-neutral-300">
-              <input type="checkbox" checked={st.gpu_release_away_s > 0} onChange={(e) => change({ gpu_release_away_s: e.target.checked ? 600 : 0 })} className="size-4 accent-sky-400" />
-              Free GPU memory when I'm away
-            </label>
+            <Toggle label="Free GPU memory when I'm away" checked={st.gpu_release_away_s > 0}
+              onChange={(on) => change({ gpu_release_away_s: on ? 600 : 0 })} />
             {login !== null && (
-              <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-neutral-300">
-                <input type="checkbox" checked={!!login} onChange={async (e) => setLogin(await bridge?.loginItem(e.target.checked))} className="size-4 accent-sky-400" />
-                <Power size={13} className="text-neutral-500" /> Start with Windows
-              </label>
+              <Toggle label={<><Power size={13} className="text-neutral-500" /> Start with Windows</>} checked={!!login}
+                onChange={async (on) => setLogin(await bridge?.loginItem(on))} />
             )}
           </div>
         </Section>
+
 
         <Section title="Clean up">
           <div className="grid grid-cols-3 gap-3">
             {[["cache", "Downloads cache", "Installers and partial downloads"], ["logs", "Old logs", "Keeps today's log"],
               ["index", "Meaning-search index", "Rebuilt while Jimmy runs"]].map(([k, label, t]) => (
               <button key={k} onClick={() => clear(k)} disabled={!!busy}
-                className="flex items-start gap-3 rounded-xl bg-white/[0.03] p-3.5 text-left ring-1 ring-white/[0.08] hover:bg-white/[0.06] disabled:opacity-50">
+                className="flex items-start gap-3 rounded-xl bg-white/[0.04] p-3.5 text-left transition-colors duration-150 hover:bg-white/[0.07] disabled:opacity-50">
                 {busy === k ? <Loader2 size={15} className="mt-0.5 animate-spin text-sky-300" /> : <Trash2 size={15} className="mt-0.5 text-neutral-400" />}
                 <div><div className="text-[13.5px] text-neutral-100">{label}</div><div className="text-[12px] text-neutral-500">{t}</div></div>
               </button>

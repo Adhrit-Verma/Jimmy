@@ -142,7 +142,8 @@ def test_p0_2a_windows_count_from_when_you_started_speaking():
 
 def test_p0_2b_the_call_rule_says_so_once_a_minute():
     clock = [NOW]
-    a, say, events, spoken, traces = asker(clock=clock, eye_contact=lambda x, y: True, call=lambda: ["Discord"])
+    a, say, events, spoken, traces = asker(clock=clock, eye_contact=lambda x, y: True, spoke=lambda x, y: True,
+                                           call=lambda: ["Discord"])
     assert not say("what's on my screen")
     heard = [e for e in events if e["type"] == "heard"]
     assert heard and "call" in heard[0]["skip"] and "not on a call" in heard[0]["hint"], events

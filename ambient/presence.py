@@ -22,6 +22,11 @@ looking at the screen (head pose and irises against where you usually look,
 learnt as you work) and whether your lips are moving. Kept as per-frame yes/no
 values for two minutes, in RAM, so a spoken line can be checked against them.
 
+D71, CAMERA_MODE "idle" (the default): no camera while you're using the PC. Idle for
+PRESENCE_IDLE_AFTER_S -> one look (at most PRESENCE_CHECK_S), then the camera is let go;
+seen -> the next look after PRESENCE_RECHECK_S; nobody -> away (the curtain) until your
+next input, which gets one look: someone else keeps the curtain, you or nobody lift it.
+
 States: present / away / watched (you and someone else) / stranger / off.
 Nothing here is ever serialised; no frame outlives its tick.
 """
@@ -539,6 +544,12 @@ class Presence:
         self.owner = owner or OwnerFace()
         self.info = {"state": "starting", "faces": 0, "facing": False, "contact": False, "why": ""}
         self.released_until = 0.0            # D70: "let go of the camera"
+        self.mode = config.CAMERA_MODE       # D71: "idle" (look only while you're away) or "always"
+        self.holding = False                 # D71: the camera is open right now
+        self.next_check = 0.0                # D71 (monotonic): the next idle look, once you're idle
+        self._check_until = self._check_end = 0.0
+        self._check_input = False            # this look was started by your input, after the curtain
+        self._look: str | None = None        # what the look in progress sees
         self.track: Follow | None = None
         self.last_match = 1.0
         self.gaze = Gaze(cal=cal)          # D40: your saved eye calibration, if any
@@ -574,6 +585,63 @@ class Presence:
         """D70: "let go of the camera" (minutes=0: take it back now)."""
         m = config.CAMERA_RELEASE_MIN if minutes is None else minutes
         self.released_until = time.time() + 60 * m if m else 0.0
+
+    def next_check_s(self) -> int | None:
+        """D71: seconds to the next idle look (None: always looking, looking now, or curtained)."""
+        if self.mode != "idle" or self._check_until or self.info.get("state") in ("away", "stranger"):
+            return None
+        return max(0, int(max(self.next_check - time.monotonic(),
+                              config.PRESENCE_IDLE_AFTER_S - power.user_idle_s())))
+
+    def _elsewhere(self) -> str:
+        """Why the camera is someone else's right now ("" = it's Jimmy's)."""
+        from .audio import other_app_using
+        return ("you asked me to let go of it" if time.time() < self.released_until
+                else "another app is using the camera" if other_app_using("webcam")
+                else wanted_elsewhere())                     # D70
+
+    def _idle_gate(self, t0: float) -> str:
+        """D71, idle mode: "look" (a look is on: use the camera), "end" (the look is over: decide),
+        or "rest" (hold no camera)."""
+        if self._check_until:
+            return "end" if t0 >= self._check_until else "look"
+        idle, st = power.user_idle_s(), self.info.get("state")
+        gone = st in ("away", "stranger")
+        if gone and idle < t0 - self._check_end:     # input since the curtain: one quick look
+            start = True
+        elif not gone and idle >= config.PRESENCE_IDLE_AFTER_S and t0 >= self.next_check:
+            start = True
+        else:
+            if not gone and idle < config.PRESENCE_IDLE_AFTER_S:
+                self.next_check = 0.0                # active again: look as soon as you're idle
+                self._set(state="present", faces=0, facing=False, contact=False, why="you're using the PC")
+            return "rest"
+        why = self._elsewhere()
+        if why:                                      # D70: the camera is wanted elsewhere: skip this look
+            self._check_end, self.next_check = t0, t0 + config.PRESENCE_RECHECK_S
+            if gone:
+                print(f"[presence] curtain lifted on your input: no look ({why})")
+                self._set(state="present", why=f"not looking: {why}")
+            return "rest"
+        self._check_until, self._check_input, self._look = t0 + config.PRESENCE_CHECK_S, gone, None
+        return "start"
+
+    def _end_check(self, t0: float) -> None:
+        """D71: the look is over. Seen (or no face after your input): present, next look in
+        PRESENCE_RECHECK_S. Someone else: the curtain stays. Nobody, while idle: the curtain."""
+        st, self._look = self._look or self.info.get("state"), None
+        if st == "off":                            # no camera, or it stopped: the why says so
+            self._check_until, self._check_end, self.next_check = 0.0, t0, t0 + config.PRESENCE_RECHECK_S
+            return
+        final = "stranger" if st == "stranger" else "away" if st == "away" and not self._check_input else "present"
+        if self._check_input and final == "present" and st != "present":
+            print(f"[presence] curtain lifted on your input ({st} at the look; you're never locked out)")
+        self._check_until, self._check_end = 0.0, t0
+        self.next_check = t0 + config.PRESENCE_RECHECK_S
+        self.track = None
+        self._set(state=final, faces=0, facing=False, contact=False,
+                  why={"away": "nobody at the screen at the last look", "stranger": "someone else at the screen",
+                       "present": "you were here at the last look"}[final])
 
     def stop(self, wait: bool = False) -> None:
         """wait: until the thread has let go of the camera (D65: a repair reopens it next)."""
@@ -787,7 +855,6 @@ class Presence:
         return tracker.update(t, mine, others, dark, stranger=alive and known and tr.owner is False)
 
     def _run(self) -> None:
-        from .audio import other_app_using
         det = cv2.FaceDetectorYN.create(str(config.MODELS_DIR / YUNET), "", (640, 480),
                                         config.PRESENCE_KEEP_SCORE, config.FACE_NMS_THRESHOLD, 10)
         rec = None                                   # SFace: loaded only for your remembered face
@@ -797,11 +864,22 @@ class Presence:
         try:
             while not self._stop.is_set():
                 t0 = time.monotonic()
+                self.holding = cap is not None
+                gate = self._idle_gate(t0) if self.mode == "idle" and not self.enrolling else "always"
+                if gate in ("end", "rest"):         # D71: idle mode holds no camera between looks
+                    if cap is not None:
+                        cap.release()
+                        cap = None
+                    self.holding = False
+                    if gate == "end":
+                        self._end_check(t0)
+                    self._stop.wait(1)
+                    continue
+                if gate == "start":                 # a fresh look: nothing carried from minutes ago
+                    tracker, self.track, looked, probe, check_at = Tracker(), None, -1e9, None, 0.0
                 if t0 >= check_at:          # someone else wants the camera: let go of it
                     check_at = t0 + 2
-                    why = ("you asked me to let go of it" if time.time() < self.released_until
-                           else "another app is using the camera" if other_app_using("webcam")
-                           else wanted_elsewhere())                     # D70
+                    why = self._elsewhere()
                     if why:
                         free_at = t0 + config.CAMERA_RETAKE_S           # and a moment after it ends
                     busy = bool(why) or t0 < free_at
@@ -845,7 +923,8 @@ class Presence:
                 small = cv2.resize(frame, (640, int(640 * H / W)), interpolation=cv2.INTER_AREA) if W > 640 else frame
                 del frame                              # the full frame dies here, every tick
                 gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
-                resting = tracker.state == "away" and self.track is None and not self.enrolling
+                resting = (tracker.state == "away" and self.track is None and not self.enrolling
+                           and not self._check_until)          # D71: a short look looks every frame
                 if resting:
                     # D39: you left and the curtain is down. Look properly every
                     # AWAY_CHECK_S, or at once when the picture moves (you sitting down).
@@ -899,12 +978,18 @@ class Presence:
                     self.contact_on = True
                 elif self.contact_on and sum(hits) <= 1:
                     self.contact_on = False
-                self._set(state=state, faces=len(faces), facing=bool(recent and recent[-1][3]),
-                          contact=self.contact_on, owner=self.owner.known,
-                          why="lens covered or dark" if state == "off" else
-                          f"out of the picture; last match {self.last_match:.2f}, FOLLOW_MIN {config.FOLLOW_MIN}"
-                          if state == "away" else "")
-                wait = 1.0 if state == "away" and self.track is None else 1 / config.PRESENCE_FPS
+                if self._check_until:                # D71: a look decides once, at its end (no flicker)
+                    self._look = state
+                    if state == "present" and self.track is not None:
+                        self._check_until = t0       # seen you: the look ends now
+                else:
+                    self._set(state=state, faces=len(faces), facing=bool(recent and recent[-1][3]),
+                              contact=self.contact_on, owner=self.owner.known,
+                              why="lens covered or dark" if state == "off" else
+                              f"out of the picture; last match {self.last_match:.2f}, FOLLOW_MIN {config.FOLLOW_MIN}"
+                              if state == "away" else "")
+                wait = (1.0 if state == "away" and self.track is None and not self._check_until
+                        else 1 / config.PRESENCE_FPS)
                 if power.constrained():
                     wait *= 2                        # D47: on battery or a busy PC: half as often
                 self._stop.wait(max(0.0, wait - (time.monotonic() - t0)))
@@ -914,3 +999,4 @@ class Presence:
         finally:
             if cap is not None:
                 cap.release()
+            self.holding = False

@@ -1,11 +1,12 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AppWindow, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Keyboard, Lightbulb, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Target, Timer, Trash2, X,
+  AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
 } from "lucide-react";
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
-import { Dock, Signals } from "./Dock.jsx";
+import { Dock, Signals, spot } from "./Dock.jsx";
+import { KINDS, TRY } from "./Help.jsx";   // 1.0.7: each card kind in words, with its own colour
 
 const CARD_MS = 12_000;      // a card fades on its own; × is the only real dismissal
 const ANSWER_MS = 30_000;    // D35: an answer fades after 30 s unless hovered (was a minute: clutter)
@@ -19,8 +20,7 @@ const hover = {
   onMouseLeave: () => bridge?.pointerOverUi(false),
 };
 
-const surface =
-  "bg-neutral-950/90 ring-1 ring-white/10 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6)]";
+const surface = "glass";     // 1.0.7: index.css, near-black with a lit edge
 
 // What typing offers before you've typed anything (D31). Filtered as you type.
 const SUGGEST = [
@@ -41,18 +41,29 @@ const FLASH_ICON = {
   reminder_update: Bell, reminder_delete: Bell, goal_add: Target, list_goals: Target, goal_done: Target,
   goal_update: Target, goal_delete: Target, remember: Brain, list_memories: Brain, memory_update: Brain,
   memory_delete: Brain,
+  slow: Hourglass,                            // 1.0.7: "Still working: <model> is slow…"
 };
+const FLASH_WARN = new Set(["slow", "skip"]);
 
-// D32: every kind of card, and how long it stays if you don't touch it.
-const KINDS = {
-  RECALL: { icon: History, label: "Recall", tone: "bg-white/[0.06] text-neutral-300" },
-  FOCUS: { icon: Target, label: "Focus", tone: "bg-violet-400/15 text-violet-200" },
-  RESUME: { icon: RotateCcw, label: "Welcome back", tone: "bg-sky-400/15 text-sky-200" },
-  REMIND: { icon: Bell, label: "Reminder", tone: "bg-amber-400/15 text-amber-200", ms: 60_000 },
-  DEADLINE: { icon: CalendarClock, label: "Deadline", tone: "bg-rose-400/15 text-rose-200", ms: 30_000 },
-  SUGGEST: { icon: Lightbulb, label: "Suggestion", tone: "bg-violet-400/15 text-violet-200", ms: 20_000 },
-  RECAP: { icon: BarChart3, label: "Your day", tone: "bg-emerald-400/15 text-emerald-200", ms: 20_000 },
-};
+// "today 15:02", "yesterday 09:10", "Tue 15:02", "12 Nov": when the card's evidence is from.
+function whenSeen(ts) {
+  const d = new Date(ts), now = new Date();
+  const t = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 864e5);
+  if (days === 0) return `today ${t}`;
+  if (days === 1) return `yesterday ${t}`;
+  if (days > 1 && days < 7) return `${d.toLocaleDateString([], { weekday: "short" })} ${t}`;
+  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
+// "Thinking…" with a wave of light through it: each letter's opacity, nothing else.
+function Shine({ text }) {
+  return (
+    <span className="shine" aria-label={text}>
+      {[...text].map((c, i) => <span key={i} aria-hidden style={{ animationDelay: `${i * 0.06}s` }}>{c}</span>)}
+    </span>
+  );
+}
 
 // A render error in one panel must never blank the whole overlay (D26: one did,
 // taking the pill with it). The panel is dropped, the error logged to the
@@ -76,8 +87,7 @@ function PillButton({ onClick, label, children, danger }) {
       initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: "auto" }} exit={{ opacity: 0, width: 0 }}
       whileTap={{ scale: 0.94 }}
       onClick={onClick} aria-label={label} title={label}
-      className={`flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-full px-2 py-0.5 transition-colors
-        ${danger ? "bg-rose-500/80 text-white" : "bg-white/10 text-neutral-100 hover:bg-white/20"}`}
+      className={`btn overflow-hidden px-2.5 py-[3px] ${danger ? "bg-rose-500/85 text-white" : ""}`}
     >
       {children}
     </motion.button>
@@ -168,8 +178,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const status = curtain ? <span className="text-neutral-300">Curtain down</span>
     : paused ? <span className="text-amber-300/90">Paused · {span(state.paused_until - Date.now())} left</span>
     : mood === "listening" ? <span className="text-sky-200">{prompt || "Listening… ask away"}</span>
-    : mood === "thinking" ? <span className="shimmer">Thinking…</span>
-    : mood === "answering" ? <span className="shimmer">Answering…</span>
+    : mood === "thinking" ? <Shine text="Thinking…" />
+    : mood === "answering" ? <Shine text="Answering…" />
     : <span className="text-neutral-400">Listening</span>;
   const dot = curtain ? "bg-neutral-500" : paused ? "bg-amber-400" : mood ? "bg-sky-400" : "bg-emerald-400";
   // D35: idle, the pill is just a dot, so it doesn't sit on other apps' tab bars and
@@ -180,14 +190,21 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-2 flex flex-col items-center gap-2">
+      {/* The pill and its "Try saying" row hold the hover together, so moving down to a chip keeps it open. */}
+      <div className="pointer-events-auto flex flex-col items-center"
+        onMouseEnter={() => { hover.onMouseEnter(); setOpen(true); }}
+        onMouseLeave={() => { if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); }}>
       <motion.div
         layout
-        onMouseEnter={() => { hover.onMouseEnter(); setOpen(true); }}
-        onMouseLeave={() => { if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); }}
         transition={{ type: "spring", stiffness: 500, damping: 38 }}
-        className={`pointer-events-auto flex items-center gap-2 rounded-full text-[12px] ${surface}
-          ${compact ? "h-4 px-1.5 opacity-70" : "h-8 px-3"} ${mood === "listening" ? "ring-sky-400/40" : ""}`}
+        className={`relative flex items-center gap-2 rounded-full text-[12px] ${surface}
+          ${compact ? "h-4 px-1.5 opacity-70" : "h-8 px-3"}`}
       >
+        {mood === "listening" && (
+          // Listening: a soft sky edge, faded in (opacity only).
+          <motion.span aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgba(56,189,248,0.45),0_0_18px_-2px_rgba(56,189,248,0.45)]" />
+        )}
         <span className="flex h-3 w-[14px] shrink-0 items-center justify-center">
           {mood === "listening" ? <Equalizer /> : contact && !curtain && !paused ? (
             // D39: Jimmy sees you looking at the screen: just ask, no name needed
@@ -218,7 +235,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               onClick={() => !flash && !paused && startTyping()}
               className={`flex items-center gap-1.5 whitespace-nowrap ${flash || paused ? "" : "cursor-text"}`}
             >
-              {flash ? <><FlashIcon size={12} className="text-emerald-300" /><span className="text-neutral-50">{flash.text}</span></> : status}
+              {flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
+                <span className="text-neutral-50">{flash.text}</span></> : status}
             </motion.span>
           </AnimatePresence>
         )}
@@ -280,6 +298,25 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           )}
         </AnimatePresence>
       </motion.div>
+      <AnimatePresence initial={false}>
+        {open && !typing && !dock && !curtain && (
+          // 1.0.7: users didn't know what Jimmy can do. A few things to say, one click each.
+          <motion.div key="try" className="flex items-center gap-1.5 pt-2"
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15, ease: [0.165, 0.84, 0.44, 1] }}>
+            <span className={`flex items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1 text-[11px] text-neutral-400 ${surface}`}>
+              <Sparkles size={11} className="text-sky-300" /> Try saying
+              {TRY.slice(0, 3).map((q) => (
+                <button key={q} type="button" onClick={() => onAsk(q)} className="btn py-[3px]">&ldquo;{q}&rdquo;</button>
+              ))}
+              <button type="button" onClick={() => bridge?.openTimeline("help")} className="btn btn-ghost py-[3px]">
+                Everything <ArrowRight size={11} />
+              </button>
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      </div>
       <AnimatePresence>
         {dock && !typing && (
           <Dock key="dock" surface={surface} hoverProps={hover}
@@ -292,7 +329,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             key="suggest"
             initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }}
             transition={{ type: "spring", stiffness: 520, damping: 36 }}
-            className={`pointer-events-auto w-[440px] overflow-hidden rounded-xl p-1 ${surface}`}
+            className={`pointer-events-auto w-[440px] overflow-hidden rounded-2xl p-1.5 ${surface}`}
           >
             {items.map((s, i) => {
               const Icon = s.icon;
@@ -301,16 +338,16 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                   key={s.label} type="button"
                   onMouseDown={(e) => { e.preventDefault(); choose(s); }}    // before the input blurs
                   onMouseEnter={() => setSel(i)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors
-                    ${sel === i ? "bg-white/10 text-neutral-50" : "text-neutral-300"}`}
+                  className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[12.5px] transition-colors duration-100
+                    ${sel === i ? "bg-white/[0.08] text-neutral-50" : "text-neutral-300"}`}
                 >
-                  <Icon size={13} className="shrink-0 text-neutral-500" />
+                  <span className="disc size-6"><Icon size={12} className={sel === i ? "text-sky-300" : "text-neutral-400"} /></span>
                   <span className="truncate">{s.label}</span>
                   {s.recent && <span className="ml-auto text-[10.5px] text-neutral-600">recent</span>}
                 </button>
               );
             })}
-            <div className="mt-1 flex gap-3 border-t border-white/[0.06] px-2.5 pb-1 pt-1.5 text-[10.5px] text-neutral-500">
+            <div className="mt-1 flex gap-3 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] text-neutral-500">
               <span>↑↓ choose</span><span>Tab fill</span><span>Enter ask</span><span>Esc close</span>
             </div>
           </motion.div>
@@ -320,13 +357,18 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   );
 }
 
-function CardAction({ onClick, children }) {
-  return (
-    <motion.button whileTap={{ scale: 0.95 }} onClick={onClick}
-      className="flex items-center gap-1 rounded-md bg-white/[0.07] px-2 py-1 text-[11.5px] text-neutral-200 transition-colors hover:bg-white/15">
-      {children}
-    </motion.button>
-  );
+// 1.0.7: one primary action per card, picked from its kind, its moment (`at`) and its page (`url`).
+function primaryAction(card) {
+  const open = (ts) => () => bridge?.openTimeline("timeline", { ts });
+  switch (card.kind) {
+    case "SUGGEST": return card.focus ? [Check, "Yes, focus on it", () => bridge?.api("focus", { text: card.focus })] : null;
+    case "FOCUS": return [Target, "I'm done with that", () => bridge?.api("focus", { text: "" })];
+    case "REMIND": return [Check, "Done", null];
+    case "RECAP": return [BarChart3, "See my day", () => bridge?.openTimeline("insights")];
+    case "DEADLINE": return card.at ? [ExternalLink, "Where I saw it", open(card.at)] : card.url ? [Globe, "Open the page", () => bridge?.openUrl(card.url)] : null;
+    case "RESUME": return card.url ? [Globe, "Pick up there", () => bridge?.openUrl(card.url)] : card.at ? [RotateCcw, "Show where I was", open(card.at)] : null;
+    default: return card.url ? [Globe, "Open the page", () => bridge?.openUrl(card.url)] : card.at ? [History, "Show me then", open(card.at)] : null;
+  }
 }
 
 function Card({ card, onGone, onDismiss, away }) {
@@ -343,29 +385,12 @@ function Card({ card, onGone, onDismiss, away }) {
   }, [held]);
 
   const Icon = kind.icon;
-  const when = new Date(card.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  // The header says when the card's evidence is from (`at`), else when the card came.
+  const seen = card.at && Math.abs(card.at - card.ts) > 60_000 ? `from ${whenSeen(card.at)}` : whenSeen(card.ts);
   const used = (fn) => () => { bridge?.api("card_used", { id: card.id }); fn?.(); onGone(); };
-  const acts = [];
-  if (card.at && card.kind !== "FOCUS") {
-    acts.push(<CardAction key="at" onClick={used(() => bridge?.openTimeline("timeline", { ts: card.at }))}>
-      <ExternalLink size={11} /> {card.kind === "DEADLINE" ? "Where I saw it" : "Show me then"}</CardAction>);
-  }
-  if (card.url) {
-    acts.push(<CardAction key="url" onClick={used(() => bridge?.openUrl(card.url))}><Globe size={11} /> Open page</CardAction>);
-  }
-  if (card.kind === "SUGGEST") {
-    acts.push(<CardAction key="yes" onClick={used(() => bridge?.api("focus", { text: card.focus }))}><Check size={11} /> Yes, focus</CardAction>);
-    acts.push(<CardAction key="no" onClick={onDismiss}>Not now</CardAction>);
-  }
-  if (card.kind === "RECAP") {
-    acts.push(<CardAction key="ins" onClick={used(() => bridge?.openTimeline("insights"))}><BarChart3 size={11} /> Open insights</CardAction>);
-  }
-  if (card.kind === "FOCUS") {
-    acts.push(<CardAction key="done" onClick={used(() => bridge?.api("focus", { text: "" }))}><Target size={11} /> I'm done with that</CardAction>);
-  }
-  if (card.kind === "REMIND") {
-    acts.push(<CardAction key="ok" onClick={used()}><Check size={11} /> Done</CardAction>);
-  }
+  const act = primaryAction(card);
+  const ActIcon = act?.[0];
+  const detail = card.detail || card.why;     // `detail`: one line written by code (1.0.7); older Pythons send only `why`
 
   return (
     <motion.div
@@ -376,31 +401,42 @@ function Card({ card, onGone, onDismiss, away }) {
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
       onMouseEnter={() => { bridge?.pointerOverUi(true); setHover(true); }}
       onMouseLeave={() => { bridge?.pointerOverUi(false); setHover(false); }}
-      className={`group pointer-events-auto relative w-80 overflow-hidden rounded-2xl p-3.5 ${surface}`}
+      onMouseMove={spot}
+      className={`spot group pointer-events-auto relative w-[340px] overflow-hidden rounded-[20px] p-4 ${surface}`}
     >
-      <div className="flex items-center gap-2 text-[11px] text-neutral-400">
-        <span className={`flex size-5 items-center justify-center rounded-md ${kind.tone}`}>
-          <Icon size={12} />
+      {/* The kind's colour, as a soft glow from the corner: which card this is, before reading it. */}
+      <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 size-56 rounded-full opacity-[0.16] blur-2xl"
+        style={{ background: kind.color }} />
+      <div className="relative flex items-center gap-2.5">
+        <span className="disc size-7" style={{ background: `${kind.color}24`, color: kind.color }}>
+          <Icon size={14} />
         </span>
-        <span className="uppercase tracking-wider">{kind.label}</span>
-        <span className="ml-auto text-neutral-500">{when}</span>
+        <div className="min-w-0 leading-tight">
+          <div className="text-[12px] font-semibold" style={{ color: kind.color }}>{kind.label}</div>
+          <div className="text-[11px] tabular-nums text-neutral-500">{seen}</div>
+        </div>
         <button
           onClick={onDismiss}
           aria-label="Dismiss" title="Not now (quiets cards for a while)"
-          className="flex size-5 items-center justify-center rounded-md text-neutral-500 opacity-0 transition group-hover:opacity-100 hover:bg-white/10 hover:text-neutral-200"
+          className="ml-auto flex size-6 items-center justify-center rounded-full text-neutral-500 transition duration-150 hover:bg-white/10 hover:text-neutral-100"
         >
-          <X size={12} />
+          <X size={13} />
         </button>
       </div>
-      <p className="mt-2 text-[15px] font-medium leading-snug text-neutral-50">{card.line}</p>
-      {card.why && <p className="mt-1 line-clamp-1 text-[11.5px] text-neutral-500" title={card.why}>{card.why}</p>}
-      {acts.length > 0 && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5 opacity-70 transition group-hover:opacity-100">{acts}</div>
+      <p className="relative mt-3 text-[15.5px] font-semibold leading-snug tracking-[-0.005em] text-neutral-50">{card.line}</p>
+      {detail && <p className="relative mt-1 line-clamp-2 text-[12.5px] leading-snug text-neutral-400" title={detail}>{detail}</p>}
+      {act && (
+        <div className="relative mt-3.5 flex items-center">
+          <button type="button" onClick={used(act[2])} className="btn btn-primary px-3 py-[5px] text-[12px]">
+<ActIcon size={12} /> {act[1]}
+          </button>
+        </div>
       )}
       {/* Time left: frozen while hovered, then runs out from where it stopped. */}
       <motion.div
         key={held ? "held" : `run-${left.current}`}
-        className="absolute bottom-0 left-0 h-[2px] bg-white/25"
+        style={{ background: kind.color }}
+        className="absolute bottom-0 left-0 h-[2px] opacity-60"
         initial={{ width: `${(100 * left.current) / total}%` }}
         animate={{ width: held ? `${(100 * left.current) / total}%` : "0%" }}
         transition={{ duration: held ? 0 : left.current / 1000, ease: "linear" }}
@@ -629,7 +665,10 @@ export default function App() {
         prev.current = ev;
         setState(ev);
       }
-      if (ev.type === "toast") { waiting.current = 0; unthink(); say(ev.text, ev.icon); }
+      if (ev.type === "toast") {
+        if (ev.icon !== "slow") { waiting.current = 0; unthink(); }   // "still working" isn't the end of the request
+        say(ev.text, ev.icon);
+      }
       if (ev.type === "ui") onUi(ev);
       if (ev.type === "copy") say(ev.label || "Copied", "copy");
       if (ev.type === "close_all") { setOpenIndex(null); closeAnswer(); setCards([]); }   // "Jimmy, close your UI"

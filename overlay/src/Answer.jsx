@@ -15,7 +15,7 @@ import Template from "./Templates.jsx";
 //            big) beside the reply;
 //   stats  — where the time went, drawn, beside a one-line answer.
 const bridge = window.jimmy;
-const surface = "bg-neutral-950/92 ring-1 ring-white/10 shadow-[0_18px_60px_-15px_rgba(0,0,0,0.7)]";
+const surface = "glass";   // 1.0.7: index.css
 const hover = {
   onMouseEnter: () => bridge?.pointerOverUi(true),
   onMouseLeave: () => bridge?.pointerOverUi(false),
@@ -94,7 +94,7 @@ function Evidence({ answer, onOpen }) {
             key={e.ref} ref={i === 0 ? best : null}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring, delay: i * 0.06 }}
-            className={`group rounded-xl p-2.5 transition-colors ${i === 0 ? "bg-emerald-400/[0.06] ring-1 ring-emerald-400/40" : "bg-white/[0.03] ring-1 ring-white/[0.06] hover:bg-white/[0.05]"}`}
+            className={`group rounded-xl p-2.5 transition-colors ${i === 0 ? "bg-emerald-400/[0.07] shadow-[inset_0_0_0_1px_rgba(52,211,153,0.3)]" : "bg-white/[0.04] hover:bg-white/[0.07]"}`}
           >
             {e.thumb && (
               <div className="relative">
@@ -207,7 +207,7 @@ function StatsPanel({ answer }) {
           <div className="mt-3">
             <AppBars apps={s.apps} total={s.active_ms} max={5} highlight={dim} />
           </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2.5 text-[11.5px] text-neutral-500">
+          <div className="mt-3 flex items-center justify-between rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[11.5px] text-neutral-500">
             <span>{s.switches} app switches · longest {short(s.longest?.ms || 0)}</span>
             <button onClick={() => bridge?.openTimeline("insights")}
               className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-neutral-300 hover:bg-white/10">
@@ -227,7 +227,7 @@ function EventCard({ ev }) {
   const day = new Date(`${ev.date}T00:00`).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      className="mt-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
+      className="mt-3 rounded-xl bg-white/[0.05] p-3">
       <div className="text-[14px] font-medium text-neutral-100">{ev.title}</div>
       <div className="mt-0.5 text-[12.5px] text-neutral-400">
         {day}{ev.start ? ` · ${ev.start}${ev.end ? `–${ev.end}` : ""}` : " · all day"}{ev.where ? ` · ${ev.where}` : ""}
@@ -235,12 +235,12 @@ function EventCard({ ev }) {
       <div className="mt-2.5 flex gap-2">
         <motion.button whileTap={{ scale: 0.95 }} disabled={sent}
           onClick={() => { setSent(true); bridge?.api("accept"); }}
-          className="flex items-center gap-1.5 rounded-lg bg-sky-500/80 px-3 py-1.5 text-[13px] text-white hover:bg-sky-500 disabled:opacity-60">
+          className="btn btn-primary px-3 py-1.5 text-[13px]">
           {sent ? <Check size={13} /> : <CalendarPlus size={13} />} {sent ? "Sent to your calendar" : "Add to calendar"}
         </motion.button>
         {!sent && (
           <button onClick={() => bridge?.api("ask", { q: "no" })}
-            className="rounded-lg px-3 py-1.5 text-[13px] text-neutral-400 hover:bg-white/10">Skip</button>
+            className="btn btn-ghost px-3 py-1.5 text-[13px]">Skip</button>
         )}
       </div>
     </motion.div>
@@ -250,7 +250,7 @@ function EventCard({ ev }) {
 function FootButton({ onClick, children, title }) {
   return (
     <motion.button whileTap={{ scale: 0.94 }} onClick={onClick} title={title}
-      className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100">
+      className="btn btn-ghost px-2 py-0.5 text-[11.5px]">
       {children}
     </motion.button>
   );
@@ -288,13 +288,13 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
       </div>
       <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 [scrollbar-width:thin]">
         {answer.history?.map((t, i) => (
-          <div key={i} className="mb-3 border-b border-white/[0.06] pb-3 opacity-60">
+          <div key={i} className="mb-3 rounded-xl bg-white/[0.03] px-3 py-2 opacity-70">
             <div className="text-[12.5px] text-neutral-400">{t.q}</div>
             <div className="mt-0.5 line-clamp-2 text-[13px] text-neutral-300">{t.a}</div>
           </div>
         ))}
         <div className="flex items-start gap-2">
-          <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-white/[0.06] text-neutral-300">
+          <span className="disc mt-0.5 size-7 bg-sky-400/12 text-sky-300">
             {answer.source === "voice" ? <Mic size={13} /> : <Sparkles size={13} />}
           </span>
           <div className="min-w-0 flex-1">
@@ -329,18 +329,18 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
               className="mt-3 flex flex-wrap gap-2">
               <motion.button whileTap={{ scale: 0.95 }} onClick={() => bridge?.api("clarify", { choice: "now" })}
-                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-neutral-100 hover:bg-white/15">
+                className="btn px-3 py-1.5 text-[13px]">
                 <MonitorSmartphone size={13} /> On my screen now
               </motion.button>
               <motion.button whileTap={{ scale: 0.95 }} onClick={() => bridge?.api("clarify", { choice: "earlier" })}
-                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-[13px] text-neutral-100 hover:bg-white/15">
+                className="btn px-3 py-1.5 text-[13px]">
                 <History size={13} /> Something from earlier
               </motion.button>
             </motion.div>
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1 border-t border-white/[0.06] px-3 py-2 text-[11.5px] text-neutral-500">
+      <div className="flex items-center gap-1 bg-white/[0.025] px-3 py-2 text-[11.5px] text-neutral-500">
         <span className="mr-auto truncate pl-1">{foot}</span>
         {answer.source === "voice" && busy && <Volume2 size={12} className="mr-1 animate-pulse" />}
         {answer.source === "voice" && !busy && (

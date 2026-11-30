@@ -78,6 +78,18 @@ def for_jimmy(text: str) -> bool:
     if _HINDI.search(t):
         return bool(_HI_ASK.search(t))
     return bool(_ASKS.match(t))
+
+
+# D71: a line taken without the name that rambles or repeats itself is the room (a video,
+# a call through the speakers, Whisper looping), not a request to Jimmy.
+UNNAMED_MAX_WORDS = 25
+SLOW_TOAST_S = 8.0          # D71: a request still running this long shows "Still working: <model> is slow…"
+
+
+def _jumbled(words: list[str]) -> bool:
+    w = [x.strip(".,!?;:").lower() for x in words]
+    tri = [tuple(w[i:i + 3]) for i in range(len(w) - 2)]
+    return len(w) > UNNAMED_MAX_WORDS or len(tri) != len(set(tri))
 # D35: the few command words Whisper writes in Hindi/Urdu script, mapped back.
 _TRANSLIT = {"सकरोल": "scroll", "स्क्रॉल": "scroll", "स्क्रोल": "scroll", "سکرول": "scroll", "اسکرول": "scroll",
              "अप": "up", "اپ": "up", "डाउन": "down", "ڈاؤن": "down", "ڈاون": "down", "नेक्स्ट": "next",
@@ -157,7 +169,14 @@ _STATS_FOLLOW = re.compile(r"(?:and|also|what about|how about|and what about)\b"
 _NUMS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ten": 10,
          "fifteen": 15, "twenty": 20, "thirty": 30, "half an": 0.5, "half a": 0.5}
 _CMD = (
-    ("open", re.compile(r"^(?:please\s+)?(?:open|show|launch|bring up|navigate to|go to|switch to|take me to)"
+    # D71: what Jimmy can do, as a page of things to say (the Help view).
+    ("help", re.compile(r"^(?:help|help me|what (?:all |else )?can you do|what can i (?:say|ask)(?: you)?|"
+                        r"what are your (?:commands|features)|(?:open|show)(?: me)? (?:the )?help)\W*$", re.I)),
+    # D71: the webcam on or off for good (not D70's "let go for a while"). Not the curtain.
+    ("camera_use", re.compile(r"^(?:(?:stop|start|don'?t|resume) us(?:e|ing)|(?:turn|switch) (?:off|on)|disable|enable)"
+                              r"\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\W*$|"
+                              r"^(?:turn|switch)\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\s+(?:off|on)\W*$", re.I)),
+    ("open",re.compile(r"^(?:please\s+)?(?:open|show|launch|bring up|navigate to|go to|switch to|take me to)"
                         r"(?: me)?(?: my| the| your)?\s+(timelines?|insights|dashboard|stats|day map|memory|memories|"
                         r"reminders? (?:list|page|window)|goals?(?: list)?)(?:\s+(?:tab|window|page))?\W*$", re.I)),
     ("pause", re.compile(r"^(?:please\s+)?(?:pause|stop (?:listening|recording|capturing|watching)|go private)"
@@ -498,7 +517,7 @@ def command(text: str) -> tuple[str, object] | None:
             return kind, _volume_word(t)
         if kind == "click" and re.fullmatch(r"(?:on|the|on the|it|this|that)?", (m[1] or "").strip(), re.I):
             return kind, None                   # D42: "click on…": on what? (asked back)
-        if kind in ("timer", "eyes"):
+        if kind in ("timer", "eyes", "camera_use"):
             return kind, t                      # the whole phrase: _do reads it
         if kind == "forget":
             if not _forget_ok(m[1]):
@@ -1095,7 +1114,8 @@ class Asker:
         - eye contact: you were looking at the screen as you began, it's phrased as a
           request, nobody else has been talking near the mic, and you're not on a call.
         Never when the camera saw your lips still while it was said (D40: only once
-        the lips are calibrated)."""
+        the lips are calibrated). D71: eye contact only when the camera saw your lips move
+        (so never before calibration), and never a jumbled line: the room, not you."""
         act = self.actions
         words = text.split()
         spoke = act.get("spoke", lambda a, b: None)(t0, t1)    # None until the lips are calibrated (D40)
@@ -1104,7 +1124,9 @@ class Asker:
             return None, None
         if spoke is False:
             return None, ("your lips didn't move: someone else?" if looking else None)
-        if looking and (command(text) or ("",))[0] == "notcall":
+        if _jumbled(words):
+            return None, ("too long or jumbled: the room?" if looking else None)
+        if looking and spoke is True and (command(text) or ("",))[0] == "notcall":
             return "eye contact", None             # D42: turning the call rule off can't need the name
         if _CLOSER.match(polite(text)):
             self.followup_until = 0             # "okay, thanks": the conversation's over
@@ -1119,6 +1141,8 @@ class Asker:
             return None, "someone else is talking"
         if not for_jimmy(text):
             return None, "didn't sound like a request"
+        if spoke is not True:
+            return None, "say “Jimmy” first: the camera can't tell it was you"
         holders = act.get("call", lambda: [])()
         if holders:
             # D40: on a call, what you say is for the call: the name is needed.
@@ -1273,11 +1297,8 @@ class Asker:
         now = self.screen_now()
         if not now:
             return []
-        raw = now["text"]
-        kept = "\n".join(ln for ln in raw.split("\n") if ln.strip() not in furniture(self.store))
-        # A page you keep coming back to repeats across windows just like a sidebar
-        # does. If "furniture" is most of the window, it was the content (D30).
-        text = kept if len(kept) >= len(raw) / 2 else raw
+        # D71: the whole screen, furniture included: what stays on screen is still on it.
+        text = now["text"]
         item = _item(-20_000_000 - now["frame"]["id"], now["frame"]["ts"], "now",
                      text or now["frame"]["title"], now["frame"], "now", [])
         # The newest text, not the oldest: this is about the screen now.
@@ -1307,6 +1328,14 @@ class Asker:
             self.publish(ev)
             self.nav_until = now_ms() + config.NAV_WINDOW_S * 1000
             return f"Opening {view}."
+        if kind == "help":
+            self.publish({"type": "open_view", "view": "help"})          # D71: what Jimmy can do
+            self.nav_until = now_ms() + config.NAV_WINDOW_S * 1000
+            return "Here's what you can ask me."
+        if kind == "camera_use":
+            if "camera_use" not in act:
+                return "I can't do that from here."
+            return act["camera_use"](not re.search(r"\b(?:stop|off|don'?t|disable)\b", arg, re.I))
         if kind == "yes":
             return self.accept()
         if kind == "no" and (self.offer or {}).get("kind") == "agent":
@@ -1808,6 +1837,8 @@ class Asker:
             said = self.actions["vitals"]()
         elif said is None and tool in ("release_camera", "take_camera") and "camera_release" in self.actions:   # D70
             said = self.actions["camera_release"](0 if tool == "take_camera" else (args.get("minutes") or None))
+        elif said is None and tool == "camera_use" and "camera_use" in self.actions:              # D71
+            said = self.actions["camera_use"](args.get("on") is not False)
         elif said is None and tool in ("diagnose", "fix_problem") and "diagnose" in self.actions:   # D65
             said = self.actions["diagnose" if tool == "diagnose" else "repair"]()
         elif said is None and tool == "open" and args.get("view") == "memory":
@@ -1838,7 +1869,8 @@ class Asker:
                "pause": ("pause", float(args["minutes"]) if str(args.get("minutes", "")).replace(".", "", 1).isdigit()
                          else None),
                "focus": ("focus", str(args.get("text", "")).strip() or None),
-               "open": ("open", "insights" if args.get("view") == "insights" else "timeline"),
+               "open": ("help", None) if args.get("view") == "help" else
+                       ("open", "insights" if args.get("view") == "insights" else "timeline"),
                "volume": ("volume", args.get("level") if args.get("level") in ("softer", "louder", "mute", "unmute")
                           else "softer")}.get(tool)
         if tool == "remind" and (args.get("text") or args.get("english")):
@@ -1984,10 +2016,21 @@ class Asker:
         with self._lock:                                # one answer at a time
             self._trace["_work_at"] = time.monotonic()
             self._running = (question, time.monotonic())
+            slow = threading.Timer(SLOW_TOAST_S, self._slow_toast)
+            slow.daemon = True
+            slow.start()
             try:
                 self._answer_locked(question, source, force)
             finally:
+                slow.cancel()
                 self._running = None
+
+    def _slow_toast(self) -> None:
+        """D71: a request still running after SLOW_TOAST_S says why, once: the model is slow."""
+        llm = getattr(self._jimmy, "llm", None)
+        model = getattr(llm, "tools_model", None) or getattr(llm, "model", None) or "the model"
+        # _publish_raw: this is the timer's thread, not the request's, so its trace stays as it is (D45).
+        self._publish_raw({"type": "toast", "icon": "slow", "text": f"Still working: {model.split('/')[-1]} is slow…"})
 
     def _answer_locked(self, question: str, source: str, force: tuple[str, str] | None) -> None:
         self._n += 1
