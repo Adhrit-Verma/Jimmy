@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["installer/**", "overlay/**", "ambient/**", "jimmy/**", "requirements.txt", ".github/workflows/installer.yml"]
+    paths: ["installer/**", "overlay/**", "ambient/**", "jimmy/**", "tests/**", "requirements.txt", ".github/workflows/installer.yml"]
 
 jobs:
   # D68: no build, and so no release, with a failing suite.
