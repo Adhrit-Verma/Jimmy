@@ -1,0 +1,13 @@
+# D72: Jimmy's opt-in stats Worker. Deploy: cd server; npx wrangler deploy
+name = "jimmy-stats"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[triggers]
+crons = ["30 2 * * *"]     # nightly rollup (02:30 UTC)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jimmy-stats"
+database_id = "65f7906c-f449-469f-808f-d6a2e08fbf0e"

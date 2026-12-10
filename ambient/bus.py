@@ -1054,6 +1054,9 @@ class ContextBus:
                     self._api.publish(v)
                 if n % 10 == 0:                     # D67: for a report made outside Jimmy (CLI, Claude)
                     report.write_status(v)
+                if n % 1800 == 30:                  # D72: opt-in daily numbers (a minute in, then hourly)
+                    from . import telemetry
+                    telemetry.tick(report.plain_version())
                 n += 1
             except Exception as exc:
                 print(f"[vitals] {type(exc).__name__}: {exc}")

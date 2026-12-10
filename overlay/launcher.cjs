@@ -332,15 +332,28 @@ async function updatePackages() {
 }
 
 // --- start Jimmy ------------------------------------------------------------------------------
+// D72: one setting into <data>\settings.json (merged; the Python side owns the rest of the file).
+function saveSetting(key, value) {
+  const f = path.join(pointer() || "", "settings.json");
+  try {
+    let s = {};
+    try { s = readJson(f); } catch { /* new */ }
+    fs.writeFileSync(f, JSON.stringify({ ...s, [key]: value }, null, 1));
+  } catch (e) { log(`couldn't save ${key}: ${e.message}`); }
+}
+
 function startJimmy() {
   const data = pointer();
   let settings = {};
   try { settings = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8")); } catch { /* defaults */ }
   // D65: Jimmy's Python starts Ollama (a hidden console its helpers share). Started from here,
   // detached, it had no console, and each GPU check and model runner it started flashed one up.
-  if (!DEV && settings.start_with_windows) {        // D71: sign-in start, re-applied and logged each start
-    app.setLoginItemSettings({ openAtLogin: true, path: process.execPath });
-    log(`start with Windows: openAtLogin ${app.getLoginItemSettings({ path: process.execPath }).openAtLogin}`);
+  if (!DEV) {                                       // D72: settings.json decides, both ways, every start
+    // D71 re-applied only "on", while the Settings switch and the onboarding box never saved
+    // "off" there: turning it off came undone at the next start.
+    const want = settings.start_with_windows !== false;
+    app.setLoginItemSettings({ openAtLogin: want, path: process.execPath });
+    log(`start with Windows: ${want} (openAtLogin ${app.getLoginItemSettings({ path: process.execPath }).openAtLogin})`);
   }
   const ollama = path.join(OLLAMA_DIR, "ollama.exe");
   const local = settings.local_ai && fs.existsSync(ollama)
@@ -380,6 +393,7 @@ function onboarding() {
     catch (e) { return { ok: false, error: String(e.message || e), log: logFile }; }
   });
   ipcMain.handle("setup:finish", (_e, o) => {
+    saveSetting("start_with_windows", !!o?.startWithWindows);      // D72: the launcher reads it at every start
     app.setLoginItemSettings({ openAtLogin: !!o?.startWithWindows, path: process.execPath });
     startJimmy();
     setTimeout(() => app.quit(), 600);

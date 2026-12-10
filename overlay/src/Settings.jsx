@@ -122,6 +122,19 @@ export default function Settings() {
           </div>
         </Section>
 
+        {/* D72: opt-in, off by default; the user can read every file before it goes */}
+        <Section title="Help improve Jimmy">
+          <Toggle checked={!!st.share_stats} onChange={(on) => change({ share_stats: on })}
+            label="Send a daily summary of numbers"
+            hint="Once a day: how many requests of each kind, how long they took, which failed or were slow, crashes. Never what you said, what was on screen, window titles or your name. Off means Jimmy never connects for this." />
+          {st.share_stats && (
+            <button type="button" onClick={() => bridge?.openData(`${s.data_dir}\\telemetry`)}
+              className="mt-3 rounded-full px-3 py-1.5 text-[12.5px] text-neutral-300 hover:bg-white/[0.08]">
+              See what's sent
+            </button>
+          )}
+        </Section>
+
         <Section title="Performance">
           <div className="grid grid-cols-3 gap-3">
             {PROFILES.map(([k, label, Icon, t]) => (

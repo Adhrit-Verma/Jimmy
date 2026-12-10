@@ -57,6 +57,12 @@ def _version() -> str:
         return "?"
 
 
+def plain_version() -> str:
+    """"1.0.8" for an installed copy, "dev" otherwise (D72)."""
+    v = _version()
+    return v.split(" ")[0] if v.endswith("(installed)") else "dev"
+
+
 def _tail(path: Path, n: int) -> str:
     try:
         return "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[-n:])

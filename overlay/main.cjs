@@ -422,7 +422,11 @@ app.whenReady().then(() => {
   // and the onboarding again (change the profile, repair).
   ipcMain.handle("login-item", (_e, on) => {
     if (!app.isPackaged) return null;
-    if (typeof on === "boolean") app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
+    if (typeof on === "boolean") {
+      app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
+      // D72: saved where the launcher reads it at every start, or it switched itself back on
+      call("settings", { changes: { start_with_windows: on } }).catch(() => {});
+    }
     return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
   });
   ipcMain.on("open-data", (_e, dir) => { if (typeof dir === "string" && fs.existsSync(dir)) shell.openPath(dir); });
@@ -523,6 +527,41 @@ if (app.isPackaged && API) {
   });
 }
 ipcMain.handle("update-state", () => ({ type: "update", ...update }));
+
+// D72: "Help improve Jimmy". If the user opted in (settings share_stats), the daily summaries the
+// Python side wrote (<data>\telemetry\*.json, numbers only, readable first) go to Jimmy's stats
+// Worker in ONE request a day, then move to telemetry\sent\. Nothing is sent otherwise.
+const STATS_URL = "https://jimmy-stats.kafy-lookout-962026.workers.dev/v1/report";
+function sendStats() {
+  try {
+    const data = require("./updater.cjs").dataDir();
+    if (!data) return;
+    const s = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8").replace(/^\uFEFF/, ""));
+    if (!s.share_stats) return;
+    const dir = path.join(data, "telemetry");
+    const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).slice(0, 14);
+    if (!files.length) return;
+    const reports = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
+    const body = JSON.stringify({ reports });
+    const req = require("https").request(STATS_URL, { method: "POST", timeout: 20000,
+      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "User-Agent": "Jimmy" } }, (res) => {
+      res.resume();
+      if (res.statusCode !== 200) return console.log(`[stats] not sent: HTTP ${res.statusCode}`);
+      fs.mkdirSync(path.join(dir, "sent"), { recursive: true });
+      for (const f of files) fs.renameSync(path.join(dir, f), path.join(dir, "sent", f));
+      console.log(`[stats] sent ${files.length} day(s)`);
+    });
+    req.on("error", (e) => console.log(`[stats] not sent: ${e.message}`));
+    req.on("timeout", () => req.destroy(new Error("timed out")));
+    req.end(body);
+  } catch { /* no folder yet, no settings: nothing to send */ }
+}
+if (app.isPackaged && API) {
+  app.whenReady().then(() => {
+    setTimeout(sendStats, 5 * 60 * 1000);           // after Python has written yesterday's (1 min in)
+    setInterval(sendStats, 24 * 60 * 60 * 1000);
+  });
+}
 
 app.on("will-quit", () => globalShortcut.unregisterAll());
 app.on("window-all-closed", () => app.quit());

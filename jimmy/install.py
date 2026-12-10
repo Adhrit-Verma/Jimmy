@@ -74,7 +74,8 @@ DEFAULTS = {"profile": "balanced", "retention_days": 30, "storage_cap_gb": 20, "
             "local_ai": False, "voice": "sapi", "start_with_windows": True, "gpu_release_away_s": 600,
             "provider": "", "whisper_model": "", "whisper_device": "",   # "" = the code's default
             "auto_update": True, "camera_index": 0,                    # D64: the overlay's updater reads it
-            "camera_mode": "idle"}                                     # D71: "idle" or "always"
+            "camera_mode": "idle",
+            "share_stats": False, "install_id": ""}                    # D72: opt-in daily numbers                                     # D71: "idle" or "always"
 
 
 def settings() -> dict:
