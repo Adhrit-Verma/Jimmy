@@ -214,6 +214,14 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## No more JavaScript error boxes · **built 2026-12-10, v1.0.9**
+
+The owner saw Electron's "A JavaScript error occurred" box on their other PC. Any error the main
+process (overlay or launcher) doesn't catch is now written to `<data>\logs\crash.log` (the
+diagnostic report shows it, the opt-in stats count it) and Jimmy keeps running; a `--snapshot` run
+exits 1 instead. The stats upload's file move could throw outside its `try`: guarded.
+**Open:** the crash.log from that PC, to fix the error itself.
+
 ## Opt-in stats on Cloudflare; start-with-Windows fixed · **built 2026-12-10 (D72), v1.0.8**
 
 "Help improve Jimmy" (off by default) sends a numbers-only summary once a day to the `jimmy-stats`

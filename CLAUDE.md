@@ -134,7 +134,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage21.py  # 3 checks: D71 idle-only camera, live webcam switch
 .\.venv\Scripts\python.exe tests\test_stage22.py  # 6 checks: D71 own windows, desktop, no eye contact before calibration, jumbled lines, camera/help by voice, LLM.health, card detail, takeaway
 .\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|slow
-.\.venv\Scripts\python.exe tests\test_stage23.py  # 3 checks: D72 opt-in stats carry no text, start-with-Windows both ways
+.\.venv\Scripts\python.exe tests\test_stage23.py  # 4 checks: D72 opt-in stats carry no text, start-with-Windows both ways, main-process errors logged
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
 .\.venv\Scripts\python.exe installer\build.py     # D61: installer\out\Jimmy-Setup-<v>.exe (+ .sha256); needs Node + internet
@@ -249,7 +249,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `overlay/src/Help.jsx` | D71: the Help tab ("try saying" chips that run on a click, card types, shortcuts); `TRY` and `KINDS` are shared with App. |
 | `ambient/telemetry.py` | D72: the opt-in daily summary (numbers from `traces`, `clean()` is the boundary), written to `<data>\telemetry`; the overlay uploads it once a day. `python -m ambient.telemetry <day>` previews. |
 | `server/` | D72: the `jimmy-stats` Cloudflare Worker (`src/worker.js`, `schema.sql`, `wrangler.toml`; deploy with `npx wrangler deploy` in `server/`) and `pull.py` (download the rollup to `data/stats/`, print a digest; token in `data/stats/.token`). |
-| `tests/test_stage23.py` | D72 check: no captured text in a summary, off by default, start-with-Windows saved and applied both ways. |
+| `tests/test_stage23.py` | D72 check: no captured text in a summary, off by default, start-with-Windows saved and applied both ways, main-process errors go to crash.log. |
 | `tests/test_stage21.py` / `test_stage22.py` | D71 checks: the idle-only camera and live switch; own windows, desktop, room speech, camera/help by voice, health, card detail, takeaway. |
 | `overlay/src/Onboarding.jsx` | D61/D62: the first run, eight steps, in Jimmy's design. |
 | `overlay/src/Logo.jsx` | D62: Jimmy's mark, animated (the pill and its listening bars). |
