@@ -11,6 +11,20 @@ const { app, BrowserWindow, clipboard, screen, shell, ipcMain, globalShortcut } 
 const fs = require("fs");
 const path = require("path");
 
+// 1.0.9: an error nobody caught used to show Electron's "A JavaScript error occurred in the
+// main process" box. Log it to <data>\logs\crash.log (the report and the stats count it) and go on.
+function logCrash(kind, e) {
+  const line = `${new Date().toISOString()} [electron ${kind}] ${(e && e.stack) || e}\n`;
+  console.log(line.trim());
+  try {
+    const data = require("./updater.cjs").dataDir();
+    if (data) { fs.mkdirSync(path.join(data, "logs"), { recursive: true }); fs.appendFileSync(path.join(data, "logs", "crash.log"), line); }
+  } catch { /* nowhere to write: the console has it */ }
+  if (process.argv.includes("--snapshot")) process.exit(1);   // a test run fails instead of hanging
+}
+process.on("uncaughtException", (e) => logCrash("uncaught", e));
+process.on("unhandledRejection", (e) => logCrash("unhandled promise", e));
+
 // D61: an installed Jimmy keeps Chromium's caches beside itself (the drive the user chose),
 // in both modes (launcher and overlay), never in %APPDATA% on C:.
 if (app.isPackaged) app.setPath("userData", path.join(path.dirname(process.execPath), "userdata"));
@@ -547,9 +561,11 @@ function sendStats() {
       headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "User-Agent": "Jimmy" } }, (res) => {
       res.resume();
       if (res.statusCode !== 200) return console.log(`[stats] not sent: HTTP ${res.statusCode}`);
-      fs.mkdirSync(path.join(dir, "sent"), { recursive: true });
-      for (const f of files) fs.renameSync(path.join(dir, f), path.join(dir, "sent", f));
-      console.log(`[stats] sent ${files.length} day(s)`);
+      try {
+        fs.mkdirSync(path.join(dir, "sent"), { recursive: true });
+        for (const f of files) fs.renameSync(path.join(dir, f), path.join(dir, "sent", f));
+        console.log(`[stats] sent ${files.length} day(s)`);
+      } catch (e) { console.log(`[stats] sent, not moved: ${e.message}`); }
     });
     req.on("error", (e) => console.log(`[stats] not sent: ${e.message}`));
     req.on("timeout", () => req.destroy(new Error("timed out")));

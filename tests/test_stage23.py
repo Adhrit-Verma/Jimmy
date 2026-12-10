@@ -60,6 +60,13 @@ def test_start_with_windows_is_saved_and_applied_both_ways():
     assert 'changes: { start_with_windows: on }' in main, "the Settings switch saves the choice"
 
 
+def test_main_process_errors_are_logged_not_shown():
+    main = (ROOT / "overlay" / "main.cjs").read_text(encoding="utf-8")
+    hook = main.index('process.on("uncaughtException"')
+    assert hook < main.index('require("./launcher.cjs")'), "the launcher is covered too"
+    assert 'process.on("unhandledRejection"' in main and '"crash.log"' in main
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:
