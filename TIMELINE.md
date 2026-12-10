@@ -214,6 +214,12 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Opt-in stats on Cloudflare; start-with-Windows fixed · **built 2026-12-10 (D72), v1.0.8**
+
+"Help improve Jimmy" (off by default) sends a numbers-only summary once a day to the `jimmy-stats`
+Worker; a nightly job sorts it; `server/pull.py` downloads and digests it locally. Start with
+Windows now stays off when switched off. **Open:** the first real reports.
+
 ## The camera only while you're away; a redesign · **built 2026-11-30 (D71), v1.0.7**
 
 By critic, planner, three developers in parallel and a tester (agents). The camera opens only after

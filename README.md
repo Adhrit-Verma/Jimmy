@@ -320,6 +320,10 @@ tab (Ctrl+Alt+T, then 5) to see everything Jimmy can do.
 Windows' Camera app, Jimmy lets go of the webcam and takes it back ten seconds after. Or say
 "Jimmy, let go of the camera" (30 minutes) and "take the camera back"; Status has the buttons.
 
+**Help improve Jimmy (optional).** Settings → *Help improve Jimmy* sends one summary of numbers a
+day: how many requests, how long they took, which failed. Never what you said or saw. It's off
+until you turn it on, and "See what's sent" opens the files first.
+
 **Something wrong? Make a diagnostic report.** "Jimmy, make a diagnostic report" (or Status →
 **Report**) writes one file of facts, with no captured screens or speech, and your user name
 hidden. "Send it to the developer" opens a GitHub issue for you to check, attach the file and

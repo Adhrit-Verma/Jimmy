@@ -2880,3 +2880,40 @@ Jimmy's own identity; React Bits' spotlight idea for cards. Shared styles in `in
 **Found on the way:** suites that catch each failure, print `FAIL` and exit 0 (stage 13 since
 1.0.3) passed `tests/run_all.py`, so CI could release with a failing check. `run_all` now counts a
 printed FAIL line as a failure. Stage 13's MCP check now expects D67's two read-only tools.
+
+### D72 — Opt-in daily numbers to a Cloudflare Worker; start-with-Windows that stays off (1.0.8)
+
+**2026-12-10.** The owner: use their Cloudflare account to learn how Jimmy does on users' PCs,
+keep Jimmy's connections to servers minimal, download the data locally, let users choose; and
+"start with Windows" kept starting Jimmy after they turned it off.
+
+**Start with Windows.** The Settings switch and the onboarding checkbox changed only Windows' login
+item, never `start_with_windows` in settings.json, which stayed `true`; D71's launcher re-applied
+"on" at every start from that setting. Now both save the choice (`main.cjs` through the API,
+`launcher.saveSetting` at the end of onboarding) and the launcher applies it both ways.
+
+**Help improve Jimmy** (Settings, off by default, `share_stats`):
+- `ambient/telemetry.py` builds a summary of the previous day from the `traces` table: requests
+  per route, p50/p90 time, ways in, tools and how often they were slow, models used, fall-throughs,
+  asked-backs, crashes. Fixed vocabulary and numbers only; `clean()` drops everything else (a test
+  puts a password in every text field of a trace and checks it never comes out). It is written to
+  `<data>\telemetry\<day>.json`, which the user can open ("See what's sent").
+- The overlay uploads pending days **once a day** to the Worker and moves them to `sent\`. No other
+  connection. The install id is random (16 hex), made on the first summary; no account.
+- `server/` (Cloudflare, the owner's account): `jimmy-stats` Worker at
+  `https://jimmy-stats.kafy-lookout-962026.workers.dev` with D1 `jimmy-stats`. `POST /v1/report`
+  re-validates the shape (its own `clean`), stores one row per install and day (a resend replaces),
+  never an IP or header. A nightly cron (02:30 UTC) sorts the last three days into `rollup` (day,
+  version, metric, key, value) and drops raw reports older than 60 days. `GET /v1/rollup?since=`
+  needs the export token (a Worker secret; a copy in git-ignored `data/stats/.token`).
+- `python server/pull.py` downloads only new days into `data/stats/rollup.jsonl` (one request) and
+  prints a digest: per version, installs, requests, fall-through and asked-back rates, slowest
+  routes, models and how often they were slow, the most used tools.
+- Verified end to end: a real summary accepted, a malformed one refused, no token refused, rollup
+  and pull worked (the dev log's 5 October: 38 % of requests asked back). Test rows deleted.
+
+**Rust, considered and not taken.** The time goes to network models (1.5-6 s) and model loading,
+not Python; the ML stack (faster-whisper, onnxruntime, OpenCV) and UI Automation are native
+already. A rewrite would cost months, change every file, and still be shipped by the same updater
+(a full setup once, since it changes `base_id`). Worth it only for a small hot loop, if a profile
+ever finds one. Released as 1.0.8.
