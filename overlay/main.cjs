@@ -552,17 +552,26 @@ ipcMain.handle("update-state", () => ({ type: "update", ...update }));
 // Python side wrote (<data>\telemetry\*.json, numbers only, readable first) go to Jimmy's stats
 // Worker in ONE request a day, then move to telemetry\sent\. Nothing is sent otherwise.
 const STATS = "https://jimmy-stats.kafy-lookout-962026.workers.dev";
-function post(url, body) {
-  return new Promise((resolve) => {
-    const req = require("https").request(url, { method: "POST", timeout: 30000,
-      headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "User-Agent": "Jimmy" } }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200 ? "" : `HTTP ${res.statusCode}`);
-    });
-    req.on("error", (e) => resolve(e.message));
-    req.on("timeout", () => req.destroy(new Error("timed out")));
-    req.end(body);
-  });
+// 1.0.11: through Chromium's network stack (net.fetch), like a browser: Windows' proxy settings,
+// its certificate store (an antivirus or company proxy that inspects HTTPS), IPv4/IPv6. Node's own
+// https ignored all that and a send from the owner's PC ended in "socket hang up". Three tries.
+async function post(url, body) {
+  const { net } = require("electron");
+  let last = "";
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await net.fetch(url, { method: "POST", body, signal: AbortSignal.timeout(30000),
+        headers: { "Content-Type": "application/json", "User-Agent": "Jimmy" } });
+      if (r.ok) return "";
+      last = `HTTP ${r.status} ${(await r.text().catch(() => "")).slice(0, 60)}`.trim();
+      if (r.status < 500 && r.status !== 429) break;     // refused: trying again won't change it
+    } catch (e) {
+      last = [e.name === "TimeoutError" ? "timed out" : e.message, e.cause?.code].filter(Boolean).join(" ");
+    }
+    console.log(`[stats] ${url.split("/").pop()} try ${i + 1}: ${last}`);
+    await new Promise((ok) => setTimeout(ok, 2000 * (i + 1)));
+  }
+  return last;
 }
 // 1.0.10: what was sent last, for Settings ("Sent 3 days, 14:02" or why it failed).
 function remember(data, what) {
@@ -615,8 +624,9 @@ ipcMain.handle("stats-send", async (_e, withReport) => {
   if (withReport && prep?.report) {
     const err = await post(`${STATS}/v1/diag`, JSON.stringify({ install: prep.install, version: prep.version, text: prep.report }));
     out.report = err ? `not sent: ${err}` : "sent";
+    out.report_file = prep.report_file || "";        // 1.0.11: kept on disk either way
     const data = require("./updater.cjs").dataDir();
-    if (data) remember(data, err ? { report_error: err } : { report_at: Date.now(), report_error: "" });
+    if (data) remember(data, err ? { report_error: err, report_error_at: Date.now() } : { report_at: Date.now(), report_error: "" });
   }
   return out;
 });

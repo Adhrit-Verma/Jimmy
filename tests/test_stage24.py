@@ -132,6 +132,10 @@ def test_send_now_writes_today_and_a_whole_day_still_goes():
             config.DATA_DIR, install.SETTINGS, jc.MEMORY_DB = saved
     main = (ROOT / "overlay" / "main.cjs").read_text(encoding="utf-8")
     assert "/v1/diag" in main and 'remember(data, { stats_at' in main
+    # 1.0.11: Chromium's network stack (proxy, Windows certificates), retried; never Node's https
+    assert "net.fetch(url" in main and 'require("https").request' not in main
+    bus = (ROOT / "ambient" / "bus.py").read_text(encoding="utf-8")
+    assert 'out["report_file"] = str(f)' in bus, "a failed upload still leaves the report on disk"
     worker = (ROOT / "server" / "src" / "worker.js").read_text(encoding="utf-8")
     assert 'pathname === "/v1/diag"' in worker and "DELETE FROM diag" in worker and "CF-Connecting-IP" not in worker
 

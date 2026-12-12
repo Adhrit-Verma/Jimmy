@@ -55,8 +55,10 @@ export default function Settings() {
     const r = (await bridge?.statsSend?.(withReport)) || { error: "not available here" };
     setSending("");
     bridge?.statsLast?.().then((l) => setLast(l || {}));
-    setNote(r.error ? `Not sent: ${r.error}` : withReport ? `Report ${r.report}; numbers for ${r.days} day(s) sent.`
-      : `Sent the numbers for ${r.days} day(s).`);
+    const failed = r.error || (withReport && r.report !== "sent");
+    setNote(failed ? `Not sent: ${r.error || r.report.replace(/^not sent: /, "")}${r.report_file ? ". The report is saved in its folder (now open)." : ""}`
+      : withReport ? `Report sent; numbers for ${r.days} day(s) sent.` : `Sent the numbers for ${r.days} day(s).`);
+    if (failed && r.report_file) bridge?.openData(r.report_file.replace(/[\\/][^\\/]+$/, ""));
   };
 
   const change = async (changes) => {
@@ -144,6 +146,7 @@ export default function Settings() {
           <div className="mt-3 text-[12px] text-neutral-500">
             {last.stats_at ? `Last sent ${ago(last.stats_at)} (${last.stats_days} day${last.stats_days === 1 ? "" : "s"})` : "Nothing sent yet"}
             {last.stats_error && last.stats_error_at > (last.stats_at || 0) ? ` \u00b7 last try failed: ${last.stats_error}` : ""}
+            {last.report_error && last.report_error_at > (last.report_at || 0) ? ` \u00b7 report failed: ${last.report_error}` : ""}
             {last.report_at ? ` \u00b7 report sent ${ago(last.report_at)}` : ""}
           </div>
           <div className="mt-2 flex flex-wrap gap-2">

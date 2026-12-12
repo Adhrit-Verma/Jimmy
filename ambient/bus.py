@@ -1007,6 +1007,12 @@ class ContextBus:
         out = telemetry.now(report.plain_version())
         if with_report:
             out["report"] = report.with_requests(self)
+            # 1.0.11: kept on disk too, so a failed upload still leaves the report to send by hand
+            d = config.DATA_DIR / "reports"
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / f"jimmy-report-{time.strftime('%Y%m%d-%H%M%S')}.md"
+            f.write_text(out["report"], encoding="utf-8")
+            out["report_file"] = str(f)
         return out
 
     def _make_report(self) -> str:
