@@ -39,6 +39,12 @@ console.log(JSON.stringify({ a, b, c, reg, named: calls.every((o) => o.name && o
                          capture_output=True, text=True, timeout=30)
     r = json.loads(out.stdout)
     assert r == {"a": False, "b": True, "c": True, "reg": {"Jimmy": True}, "named": True}, (r, out.stderr)
+    up = (ROOT / "overlay" / "updater.cjs").read_text(encoding="utf-8")
+    assert 'args: LOGIN_ARGS' in up and 'LOGIN_ARGS = ["--autostart"]' in up, "1.0.12: the entry says it's the entry"
+    la = (ROOT / "overlay" / "launcher.cjs").read_text(encoding="utf-8")
+    assert 'if (has("--autostart")) return "started by the startup entry"' in la
+    assert "age > 120" in la and "autostart-skipped" in la, "Windows reopening it at sign-in, with the switch off: quit"
+    assert la.index("unwantedAutostart()") < la.index("updater.pending("), "decided before anything starts"
     for f in ("main.cjs", "launcher.cjs"):
         code = (ROOT / "overlay" / f).read_text(encoding="utf-8")
         assert "LoginItemSettings" not in code, f"{f}: only updater.loginItem touches the startup entry"

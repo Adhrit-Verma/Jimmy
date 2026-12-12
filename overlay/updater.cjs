@@ -175,14 +175,15 @@ function apply(p, data, install) {
 // for toasts, read and removed "dev.jimmy.ambient", which never existed. So the switch always
 // showed off while Jimmy kept starting. Now one name, and both old ones are removed.
 const LOGIN_NAME = "Jimmy";
+const LOGIN_ARGS = ["--autostart"];      // 1.0.12: the launcher knows a start came from this entry
 const OLD_LOGIN_NAMES = ["electron.app.Jimmy", "dev.jimmy.ambient"];
 function loginItem(app, on) {
   const path = process.execPath;
   if (typeof on === "boolean") {
     for (const name of OLD_LOGIN_NAMES) app.setLoginItemSettings({ openAtLogin: false, path, name });
-    app.setLoginItemSettings({ openAtLogin: on, path, name: LOGIN_NAME });
+    app.setLoginItemSettings({ openAtLogin: on, path, args: LOGIN_ARGS, name: LOGIN_NAME });
   }
-  return app.getLoginItemSettings({ path, name: LOGIN_NAME }).openAtLogin;
+  return app.getLoginItemSettings({ path, args: LOGIN_ARGS, name: LOGIN_NAME }).openAtLogin;
 }
 
 module.exports = { newer, enabled, pending, check, apply, download, dataDir, loginItem, REPO };

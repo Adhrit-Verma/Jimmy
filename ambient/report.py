@@ -118,6 +118,17 @@ def build(bus=None) -> str:
             add(f"- {k}: {json.dumps(live.get(k))}")
 
     add("")
+    add("## Starting with Windows")              # 1.0.12: everything that can start Jimmy at sign-in
+    add("```")
+    add(_ps("$r='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion';"
+            "foreach($k in 'Run','Explorer\\StartupApproved\\Run'){$p=Get-ItemProperty \"$r\\$k\" -EA 0;"
+            "if($p){$p.PSObject.Properties|?{$_.Name -match 'jimmy'}|%{\"$k : $($_.Name) = $($_.Value)\"}}};"
+            "Get-ChildItem \"$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\" -EA 0|?{$_.Name -match 'jimmy'}|%{\"Startup folder: $($_.Name)\"};"
+            "Get-ScheduledTask -EA 0|?{$_.TaskName -match 'jimmy'}|%{\"Task: $($_.TaskName)\"};"
+            "$w=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' -EA 0).RestartApps;"
+            "\"Windows restarts apps at sign-in: $(if($w -eq 1){'on'}elseif($w -eq 0){'off'}else{'default'})\"") or "(nothing)")
+    add("```")
+    add("")
     add("## Camera")
 
     class _NoBus:

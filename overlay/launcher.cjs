@@ -462,6 +462,37 @@ async function headless() {
   }
 }
 
+// 1.0.12: with Start with Windows off, Jimmy still opened at sign-in on the owner's PC. Two ways
+// that can happen besides our own entry: a leftover entry, and Windows 11 reopening apps that were
+// running at shutdown ("restart apps", which Chromium signs up for). Neither asks the switch. So
+// the launcher asks it: off, and started by the entry (--autostart) or with no arguments within
+// two minutes of sign-in, it quits. Starting it yourself in that window works on the second try.
+function logonAgeS() {
+  try {
+    const out = cp.spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "((Get-Date) - (Get-Process explorer | Sort-Object StartTime | Select-Object -First 1).StartTime).TotalSeconds"],
+    { encoding: "utf8", windowsHide: true, timeout: 8000 });
+    const n = parseFloat(out.stdout);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  } catch { return null; }
+}
+function unwantedAutostart() {
+  let s;
+  try { s = readJson(path.join(pointer(), "settings.json")); } catch { return ""; }
+  if (s.start_with_windows !== false) return "";
+  if (has("--autostart")) return "started by the startup entry";
+  if (process.argv.slice(1).some((a) => a && !a.startsWith("--inspect"))) return "";   // a flag: a person or the setup
+  const age = logonAgeS();
+  log(`start: no arguments, ${age === null ? "?" : age} s after sign-in`);
+  if (age === null || age > 120) return "";
+  const mark = path.join(pointer(), "cache", "autostart-skipped");
+  try {
+    if (Date.now() - fs.statSync(mark).mtimeMs < 3 * 60 * 1000) { fs.rmSync(mark, { force: true }); return ""; }   // asked twice: a person
+  } catch { /* no mark */ }
+  try { fs.mkdirSync(path.dirname(mark), { recursive: true }); fs.writeFileSync(mark, ""); } catch { /* best effort */ }
+  return `opened ${age} s after sign-in (Windows reopening apps)`;
+}
+
 module.exports = function launch() {
   if (!app.requestSingleInstanceLock()) {
     // Another Jimmy.exe is open. A headless run must say so: quitting quietly with 0 looked
@@ -477,7 +508,13 @@ module.exports = function launch() {
     if (has("--provision") || has("--self-test")) return headless();
     logFile = path.join(INSTALL, "setup.log");
     try { repairPointer(); } catch (e) { log(`pointer repair failed: ${e.message}`); }
-    log(`start: pointer ${POINTER} -> ${pointer()}; runtime ${RUNTIME}; ready.at ${readyInfo().at || "none"}`);
+    log(`start: pointer ${POINTER} -> ${pointer()}; runtime ${RUNTIME}; ready.at ${readyInfo().at || "none"}; args ${JSON.stringify(process.argv.slice(1))}`);
+    const unwanted = DEV || has("--onboarding") ? "" : unwantedAutostart();
+    if (unwanted) {                                   // 1.0.12: Start with Windows is off
+      log(`start with Windows is off: not starting (${unwanted}); startup entry -> ${updater.loginItem(app, false)}`);
+      setTimeout(() => app.quit(), 200);
+      return;
+    }
     // D64: an update the overlay downloaded and verified installs now, before Jimmy starts;
     // the setup starts Jimmy again when it's done.
     const update = DEV ? null : updater.pending(pointer(), app.getVersion());
