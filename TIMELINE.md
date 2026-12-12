@@ -214,6 +214,16 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Start with Windows for real; a curtain that hears you; quiet in games; Send now · **built 2026-12-12 (D73), v1.0.10**
+
+From the owner's report on their second PC. The startup entry had two names (the switch read the
+wrong one): one now, old ones removed. With the curtain down for "away" the mic hears the name only
+instead of nothing; without a remembered face your input lifts it at once, with one it says
+"Checking it's you…". A game or full-screen video in front hides the pill and Jimmy's own cards.
+Settings → *Send now* and *Send a diagnostic report* (with the last requests), to the Worker's new
+`/v1/diag`, downloaded by `pull.py`. Gemini 3.5 Flash-Lite first (0.6-1.0 s; 3.8 timed out cold).
+**Open:** the owner's diagnostic report, then fix the commands it got wrong.
+
 ## No more JavaScript error boxes · **built 2026-12-10, v1.0.9**
 
 The owner saw Electron's "A JavaScript error occurred" box on their other PC. Any error the main

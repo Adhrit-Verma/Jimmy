@@ -2917,3 +2917,62 @@ not Python; the ML stack (faster-whisper, onnxruntime, OpenCV) and UI Automation
 already. A rewrite would cost months, change every file, and still be shipped by the same updater
 (a full setup once, since it changes `base_id`). Worth it only for a small hot loop, if a profile
 ever finds one. Released as 1.0.8.
+
+---
+
+## D73 — The owner's report of 2026-12-12: start-with-Windows for real, a curtain that hears you, quiet in games, "Send now", a faster first model (1.0.10)
+
+The owner's second PC, on 1.0.9: the stats arrived (three days, one install) but nothing showed
+it; Jimmy still started with Windows with the switch off; the curtain was slow and looked stuck;
+"Jimmy" sometimes did nothing; in Rocket League the hidden cursor drifted onto the pill and threw
+it open, and cards kept coming. Each, with its cause:
+
+**Start with Windows (the cause, measured).** Electron names the startup entry after the app id.
+The launcher never sets one, so it wrote `electron.app.Jimmy`; the overlay sets
+`dev.jimmy.ambient` (for toasts) before Settings asks, so the switch read and removed an entry that
+never existed. It always showed off; the real one stayed. Reproduced here with a throwaway entry:
+after `setAppUserModelId`, `getLoginItemSettings` says false and clearing leaves the entry.
+`updater.loginItem(app, on)` is now the only code that touches it, under the name `Jimmy`, and it
+removes both old names; the launcher (every start, from settings.json) and the switch use it.
+
+**The curtain.** In idle mode a return meant: up to 1 s to notice, opening the webcam (seconds on
+some), a look of up to 6 s, all behind "Look at the screen to lift it". Without the owner's face
+remembered a look can't tell anyone from the owner and always ended "present", so input now lifts
+it at once. With the face remembered the look stays (it is what catches someone else) and the
+curtain says "Checking it's you…" with a spinner. **The mic no longer goes deaf** while the curtain
+is down for "away": it hears the name only and stores nothing, as when paused (D46), and the name
+counts as input (`Presence.poke`). That was the likeliest "Jimmy did nothing": an idle look that
+missed the owner curtained the screen and switched the mic off. With someone else at the screen
+("stranger") Jimmy still hears nothing.
+
+**Games.** `power.fullscreen()`: Windows' own answer (`SHQueryUserNotificationState`: a D3D
+full-screen game, presentation mode, busy) or a foreground window covering its monitor. It rides on
+the vitals (every 2 s) as `quiet`; the overlay then shows no pill until something happens (a
+listening, an answer, a timer), lets go of the mouse, and drops cards other than REMIND and
+DEADLINE. The pill also opens only after the pointer rests 250 ms, not as one passes over it.
+
+**"Send now" and the diagnostic report** (Settings → Help improve Jimmy). The click is the consent:
+both work with the daily switch off. "Send now" writes today's numbers so far (and yesterday's if it
+hasn't gone whole; a day sent part-way is sent again whole the next day) and uploads them. "Send a
+diagnostic report" adds the D67 report and the last 80 requests from the decision log (what the
+user said to Jimmy, what it did and said back), to study the commands it gets wrong; still nothing
+from the screen or the room. The Worker gained `POST /v1/diag` (600 KB cap, 20 a day per install,
+kept 60 days, no IP) and a token-gated `GET`; `pull.py` saves them to `data/stats/diag/*.md`. The
+section shows when it last sent and why a send failed; the daily check is now hourly (it sends
+only when a day is waiting). Python still has no network (invariant 7): it prepares, Electron sends.
+
+**Settings that did nothing:** "Free GPU memory when I'm away" applied only after a restart (now
+live); "See what's sent" opened nothing until the first summary made its folder (now made).
+
+**The first model.** Measured today on the free tier: `gemini-3.8-flash` 26 s (a timeout) on its
+first call, then 0.6 s; `gemini-3.5-flash-lite` 0.6-1.0 s on every call; `gemini-3.6-flash`
+1.8-3.1 s. The owner's one logged request waited 9.6 s for 3.8 to give way. 3.5 Flash-Lite, which
+ran every Gemini eval (D58: 122/130, 8/8 tasks), is now first, 3.6 Flash the fallback, NVIDIA the
+backup.
+
+**The name.** Whisper also writes "Jim", "Jamie", "Gym": like "Timmy" (D45) they count only
+before something shaped like a request.
+
+**Main-process errors** (1.0.9) go to `crash.log`, not a dialog. **Not done here:** the commands it
+"can't pull off": none are in the numbers; the owner will send a diagnostic report, and the misses
+go into a new eval file (D42). Released as 1.0.10.

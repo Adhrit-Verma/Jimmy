@@ -322,7 +322,13 @@ Windows' Camera app, Jimmy lets go of the webcam and takes it back ten seconds a
 
 **Help improve Jimmy (optional).** Settings → *Help improve Jimmy* sends one summary of numbers a
 day: how many requests, how long they took, which failed. Never what you said or saw. It's off
-until you turn it on, and "See what's sent" opens the files first.
+until you turn it on, and "See what's sent" opens the files first. **Send now** sends today's
+numbers at once; **Send a diagnostic report** also sends the report below plus your last 80
+requests to Jimmy (what you said to it and what it answered), so a command it got wrong can be
+fixed. Both happen only when you click them. The section shows when something was last sent.
+
+**Playing a game?** With a game or a full-screen video in front, Jimmy keeps out of the way: no
+pill and no suggestions until you say "Jimmy" or a reminder rings.
 
 **Something wrong? Make a diagnostic report.** "Jimmy, make a diagnostic report" (or Status →
 **Report**) writes one file of facts, with no captured screens or speech, and your user name

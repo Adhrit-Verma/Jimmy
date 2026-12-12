@@ -135,7 +135,8 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage22.py  # 6 checks: D71 own windows, desktop, no eye contact before calibration, jumbled lines, camera/help by voice, LLM.health, card detail, takeaway
 .\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|slow
 .\.venv\Scripts\python.exe tests\test_stage23.py  # 4 checks: D72 opt-in stats carry no text, start-with-Windows both ways, main-process errors logged
-.\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix
+.\.venv\Scripts\python.exe tests\test_stage24.py  # 6 checks: D73 startup entry name, name-only while curtained, quiet in games, Send now, report, Jim/Gym
+.\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
 .\.venv\Scripts\python.exe installer\build.py     # D61: installer\out\Jimmy-Setup-<v>.exe (+ .sha256); needs Node + internet
 .\.venv\Scripts\python.exe installer\art.py       # D62: the icon and the installer's images from Jimmy's mark
@@ -248,8 +249,9 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage20.py` | D70 check: who gets the camera, let go / take back, the patch applier (and a hostile zip), what ships. |
 | `overlay/src/Help.jsx` | D71: the Help tab ("try saying" chips that run on a click, card types, shortcuts); `TRY` and `KINDS` are shared with App. |
 | `ambient/telemetry.py` | D72: the opt-in daily summary (numbers from `traces`, `clean()` is the boundary), written to `<data>\telemetry`; the overlay uploads it once a day. `python -m ambient.telemetry <day>` previews. |
-| `server/` | D72: the `jimmy-stats` Cloudflare Worker (`src/worker.js`, `schema.sql`, `wrangler.toml`; deploy with `npx wrangler deploy` in `server/`) and `pull.py` (download the rollup to `data/stats/`, print a digest; token in `data/stats/.token`). |
+| `server/` | D72: the `jimmy-stats` Cloudflare Worker (`src/worker.js`, `schema.sql`, `wrangler.toml`; deploy with `npx wrangler deploy` in `server/`) and `pull.py` (download the rollup to `data/stats/`, print a digest; token in `data/stats/.token`). D73: `/v1/diag` takes the diagnostic reports users send by hand; `pull.py` saves them to `data/stats/diag/`; apply `schema.sql` (idempotent) before deploying. |
 | `tests/test_stage23.py` | D72 check: no captured text in a summary, off by default, start-with-Windows saved and applied both ways, main-process errors go to crash.log. |
+| `tests/test_stage24.py` | D73 check: one startup entry name (a fake Electron app in Node), the name heard while curtained, quiet in games, Send now's whole-day rule, the report's requests, Jim/Gym/Jamie. |
 | `tests/test_stage21.py` / `test_stage22.py` | D71 checks: the idle-only camera and live switch; own windows, desktop, room speech, camera/help by voice, health, card detail, takeaway. |
 | `overlay/src/Onboarding.jsx` | D61/D62: the first run, eight steps, in Jimmy's design. |
 | `overlay/src/Logo.jsx` | D62: Jimmy's mark, animated (the pill and its listening bars). |
@@ -420,6 +422,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   120/130 real commands, median 1.4 s (terse as a chat voice). `nemotron-3.5-lightning`
   took 45–66 s and wrote garbage (in D17: 159 s). A 404/410 now moves the client to
   the next model (`MODEL_FALLBACKS`) and prints it. Don't switch models without measuring.
+- **Gemini, 2026-12-12 (D73):** 3.8 Flash 26 s (timeout) cold, then 0.6 s; **3.5 Flash-Lite 0.6-1.0 s**
+  every call (now first); 3.6 Flash 1.8-3.1 s (the fallback).
 - **Startup, 2026-11-12 (D69):** overlay 1.9 s, first capture 2.8 s, mic 11.1 s (the speech model
   loads on its own thread: 12.7 s on the main thread before). `gemini-3.8-flash` failed 5 of 5
   again; 3.5 Flash-Lite 1.5-3.4 s. A failing model's rest doubles, a minute up to an hour.
@@ -668,6 +672,13 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   `contextlib.closing`, or a temp folder can't be deleted and a daily task leaks a handle.
 - **settings.json is the truth for start-with-Windows** (D72): anything that changes the login
   item must save `start_with_windows` too; the launcher applies it at every start.
+- **Only `updater.loginItem` touches the startup entry** (D73). Electron names it after the app id,
+  and the overlay sets one (`dev.jimmy.ambient`) that the launcher doesn't: two names, and the
+  Settings switch read the one that didn't exist. Never call `setLoginItemSettings` elsewhere.
+- **Curtained for "away" is not deaf** (D73): `bus._on_audio` hears the name only and stores nothing,
+  and the name pokes presence. With a "stranger" it hears nothing. Don't pause the mic for "away" again.
+- **`vitals.quiet`** (D73, `power.fullscreen()`): a game in front. The overlay hides the pill and drops
+  cards but REMIND/DEADLINE; anything new that pops up on its own must check it too.
 - **Run `tests\run_all.py`, not a hand loop** (D68): it reads exit codes and output; CI runs it
   before every build. A `print` of non-Latin text on a piped stdout used to kill its thread.
 - **A test's `OverlayAPI` must be `.start()`ed and `.stop()`ped**: `server.shutdown()` on one
