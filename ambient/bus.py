@@ -181,7 +181,8 @@ class ContextBus:
             # D34: the curtain covers the screen, so a capture would store the curtain.
             # D39: and if it's down because you left, Jimmy rests: the mic pauses too
             # (unless a call is on). A curtain you drew yourself keeps listening.
-            self._apply_audio_policy(sensitive=self.dormant(), why="you're away")
+            # 1.0.10: away, the mic stays on for the name only (_on_audio stores nothing then)
+            self._apply_audio_policy(sensitive=False)
             return "curtained"
         status = self._tick()
         sensitive = status == "excluded"
@@ -418,6 +419,17 @@ class ContextBus:
             if config.LISTEN_WHILE_PAUSED and self._asker:
                 self._asker.hear(ts_end, source, text, ts_start, name_only=True)
             return
+        if self.dormant():
+            if (self._presence or {}).get("state") == "stranger":
+                return                         # someone else at the screen: Jimmy doesn't answer them
+            # 1.0.10: the curtain is down because Jimmy thinks you left. The mic used to go deaf
+            # then, so "Jimmy" did nothing when a look had missed you. Now, as when paused, only
+            # the name is heard, nothing is stored, and the name counts as you being back.
+            if self._asker and self._asker.hear(ts_end, source, text, ts_start, name_only=True):
+                po = getattr(self, "_presence_obj", None)
+                if po is not None and hasattr(po, "poke"):
+                    po.poke()
+            return
         command = bool(self._asker and self._asker.hear(ts_end, source, text, ts_start))
         self.store.add_audio(ts_start, ts_end, "command" if command else source, text,
                              window_id=self.window_id)
@@ -490,8 +502,9 @@ class ContextBus:
         if old.get("state") != info.get("state"):
             print(f"[presence] {info['state']}{' (' + info['why'] + ')' if info.get('why') else ''}")
             self._refresh_curtain(force=True)
-        elif old.get("contact") != info.get("contact"):
-            self._publish_presence()           # D39: the pill shows when Jimmy sees you looking
+        elif old.get("contact") != info.get("contact") or (self._curtain and old.get("why") != info.get("why")):
+            self._publish_presence()           # D39: the pill shows when Jimmy sees you looking;
+                                               # 1.0.10: the curtain shows "checking it's you"
 
     def dormant(self) -> bool:
         """D39: the curtain is down because you left (or someone else sat down), so
@@ -896,6 +909,8 @@ class ContextBus:
             config.STORAGE_CAP_GB = float(saved["storage_cap_gb"])
         if {"retention_days", "storage_cap_gb"} & set(changes):
             threading.Thread(target=self._enforce_storage, daemon=True, name="storage").start()
+        if "gpu_release_away_s" in changes:       # 1.0.10: the switch said "Saved." and did nothing
+            config.GPU_RELEASE_AWAY_S = float(saved["gpu_release_away_s"])
         if "camera_mode" in changes:
             self.set_camera_mode(saved["camera_mode"])
         if "webcam" in changes:
@@ -953,6 +968,7 @@ class ContextBus:
         health = dict(getattr(llm, "health", None) or {})      # D71: B's LLM.health
         paused = now_ms() < self.paused_until
         v = {"type": "vitals", "cpu": round(max(0.0, cpu), 1), "ram_mb": round(ram / 1e6),
+             "quiet": power.fullscreen(),              # 1.0.10: a game in front: the overlay keeps out of it
              "listen_until": max(getattr(a, "followup_until", 0), getattr(a, "listen_until", 0)) if a else 0,
              "nav_until": getattr(a, "nav_until", 0) if a else 0,
              "mic": {"on": self._audio is not None, "paused": paused,
@@ -983,6 +999,15 @@ class ContextBus:
         return (f"I'm using {v['cpu']:.0f}% of the processor and {v['ram_mb'] / 1000:.1f} gigabytes of memory, "
                 f"plus my window on screen. The camera is "
                 f"{(cam.get('state') or 'starting') if cam['on'] else 'off'}. It's all on screen now.")
+
+    def _send_prep(self, with_report: bool) -> dict:
+        """1.0.10: today's numbers so far (and yesterday's), and if asked the diagnostic report
+        with the last requests, for the overlay to send to the stats server."""
+        from . import report, telemetry
+        out = telemetry.now(report.plain_version())
+        if with_report:
+            out["report"] = report.with_requests(self)
+        return out
 
     def _make_report(self) -> str:
         """D67: "make a diagnostic report": the file, shown in Explorer, its path remembered."""
@@ -1156,6 +1181,8 @@ class ContextBus:
                                 "post_settings": lambda b: self._change_settings(b),
                                 "post_storage_clear": lambda b: self._storage_clear(str(b.get("what", ""))),
                                 "post_memory": lambda b: self._edit_memory(mem, b),
+                                # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)
+                                "post_settings_send": lambda b: self._send_prep(bool(b.get("report"))),
                                 **timeline_hooks(self.store)}).start()
         self._asker = Asker(self.store, self._api.publish,
                             speak=self._voice.say if self._voice else None,

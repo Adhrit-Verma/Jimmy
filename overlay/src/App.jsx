@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
+  AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
 } from "lucide-react";
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
@@ -127,8 +127,11 @@ function Timers({ timers }) {
   });
 }
 
-function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, watched, curtain, contact }) {
+function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, watched, curtain, contact, quiet }) {
   const [open, setOpen] = useState(false);
+  // 1.0.10: the pill opens after the pointer rests on it, not as one passes over it (a game's
+  // hidden cursor drifting to the top used to throw it open).
+  const openTimer = useRef(null);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
@@ -186,14 +189,17 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // title bars. Anything happening (or your pointer) brings the whole pill back.
   const timers = (state.timers || []).filter((t) => t.due - Date.now() > -5000);
   const compact = !open && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
+  // 1.0.10: a game or a full-screen video in front: no pill until something happens (you say
+  // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
+  if (quiet && compact) return null;
   const FlashIcon = flash ? FLASH_ICON[flash.icon] || Check : null;
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-2 flex flex-col items-center gap-2">
       {/* The pill and its "Try saying" row hold the hover together, so moving down to a chip keeps it open. */}
       <div className="pointer-events-auto flex flex-col items-center"
-        onMouseEnter={() => { hover.onMouseEnter(); setOpen(true); }}
-        onMouseLeave={() => { if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); }}>
+        onMouseEnter={() => { hover.onMouseEnter(); clearTimeout(openTimer.current); openTimer.current = setTimeout(() => setOpen(true), 250); }}
+        onMouseLeave={() => { clearTimeout(openTimer.current); if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); }}>
       <motion.div
         layout
         transition={{ type: "spring", stiffness: 500, damping: 38 }}
@@ -553,7 +559,7 @@ function VirtualCursor({ c }) {
 
 // D34: the privacy curtain. Opaque, over everything Jimmy can cover (the main
 // process grows the window to the whole display while it's down).
-function Curtain({ why }) {
+function Curtain({ why, busy }) {
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}
@@ -565,7 +571,8 @@ function Curtain({ why }) {
         className="relative text-center">
         <EyeOff size={30} className="mx-auto text-neutral-500" />
         <div className="mt-3 text-[16px] font-medium text-neutral-200">Privacy curtain</div>
-        <div className="mt-1 text-[13px] text-neutral-500">{why}</div>
+        <div className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-neutral-500">
+          {busy && <Loader2 size={13} className="animate-spin text-sky-300" />}{why}</div>
       </motion.div>
     </motion.div>
   );
@@ -582,6 +589,10 @@ export default function App() {
   const [flash, setFlash] = useState(null);    // D31: a moment of feedback in the pill
   const [recent, setRecent] = useState([]);    // this session's typed questions; never saved
   const [presence, setPresence] = useState({ state: "off", curtain: false });   // D34
+  const [quiet, setQuiet] = useState("");      // 1.0.10: why Jimmy keeps out of the way (a game in front)
+  const quietRef = useRef("");
+  // a game took the screen: never keep catching its mouse (the pill may have gone from under it)
+  useEffect(() => { if (quiet) bridge?.pointerOverUi(false); }, [quiet]);
   const [enrol, setEnrol] = useState(null);                                    // D37
   const [steps, setSteps] = useState(null);                                    // D57: a plan, live
   const stepsTimer = useRef(null);
@@ -707,7 +718,10 @@ export default function App() {
       }
       if (ev.type === "state" && "curtain" in ev) setPresence((p) => ({ ...p, curtain: ev.curtain, state: ev.presence }));
       if (ev.type === "answer_close") closeAnswer();
-      if (ev.type === "card") setCards((cs) => [ev, ...cs.filter((c) => c.id !== ev.id)].slice(0, MAX_CARDS));
+      if (ev.type === "vitals" && (ev.quiet || "") !== quietRef.current) { quietRef.current = ev.quiet || ""; setQuiet(quietRef.current); }
+      // 1.0.10: in a game, only what you asked to be told (reminders, deadlines) interrupts
+      if (ev.type === "card" && (!quietRef.current || ["REMIND", "DEADLINE"].includes(ev.kind)))
+        setCards((cs) => [ev, ...cs.filter((c) => c.id !== ev.id)].slice(0, MAX_CARDS));
       if (ev.type === "focus-ask") setTyping(true);
       if (ev.type === "listening") {
         setMood("listening");
@@ -758,15 +772,16 @@ export default function App() {
   const curtainWhy = presence.manual ? "Ctrl+Alt+L, or say \u201cJimmy, lift the curtain\u201d"
     : presence.state === "watched" ? "Someone else is looking at a private page"
     : presence.state === "stranger" ? "Someone else is at the screen"
-    : "Look at the screen to lift it";
+    : presence.why === "checking it's you" ? "Checking it's you\u2026"
+    : "Move the mouse, or say \u201cJimmy\u201d";
 
   return (
     <>
-      <AnimatePresence>{presence.curtain && <Curtain key="curtain" why={curtainWhy} />}</AnimatePresence>
+      <AnimatePresence>{presence.curtain && <Curtain key="curtain" why={curtainWhy} busy={presence.why === "checking it's you"} />}</AnimatePresence>
       <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key={cursor.id} c={cursor} />}</AnimatePresence>
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">
-        <Pill state={state} mood={mood} prompt={prompt} typing={typing} setTyping={setTyping}
+        <Pill quiet={quiet} state={state} mood={mood} prompt={prompt} typing={typing} setTyping={setTyping}
           flash={flash} recent={recent} onAsk={ask} answerOpen={!!answer} watched={watched} curtain={presence.curtain}
           contact={!!presence.contact} />
       </div>

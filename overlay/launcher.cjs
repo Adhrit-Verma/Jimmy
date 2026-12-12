@@ -352,8 +352,7 @@ function startJimmy() {
     // D71 re-applied only "on", while the Settings switch and the onboarding box never saved
     // "off" there: turning it off came undone at the next start.
     const want = settings.start_with_windows !== false;
-    app.setLoginItemSettings({ openAtLogin: want, path: process.execPath });
-    log(`start with Windows: ${want} (openAtLogin ${app.getLoginItemSettings({ path: process.execPath }).openAtLogin})`);
+    log(`start with Windows: ${want} (openAtLogin ${updater.loginItem(app, want)})`);
   }
   const ollama = path.join(OLLAMA_DIR, "ollama.exe");
   const local = settings.local_ai && fs.existsSync(ollama)
@@ -394,7 +393,7 @@ function onboarding() {
   });
   ipcMain.handle("setup:finish", (_e, o) => {
     saveSetting("start_with_windows", !!o?.startWithWindows);      // D72: the launcher reads it at every start
-    app.setLoginItemSettings({ openAtLogin: !!o?.startWithWindows, path: process.execPath });
+    updater.loginItem(app, !!o?.startWithWindows);
     startJimmy();
     setTimeout(() => app.quit(), 600);
   });

@@ -1,6 +1,8 @@
 // D72: Jimmy's opt-in stats Worker.
 //   POST /v1/report   {reports: [...]}  from Jimmy, once a day per install that opted in
 //   GET  /v1/rollup?since=YYYY-MM-DD    the sorted rollup, for `python server/pull.py` (needs the token)
+//   POST /v1/diag     {install, version, text}  a diagnostic report the user sent by hand (1.0.10)
+//   GET  /v1/diag?since=<unix s>        those reports, for pull.py (needs the token)
 //   cron (nightly): yesterday's and today's reports -> rollup rows; raw reports older than 60 days go
 // It stores no IP address and no headers: only the validated report and when it arrived.
 
@@ -41,6 +43,31 @@ async function report(req, env) {
     "INSERT OR REPLACE INTO reports (install, day, version, received, body) VALUES (?1, ?2, ?3, ?4, ?5)")
     .bind(r.install, r.day, r.version, now, JSON.stringify(r))));
   return Response.json({ ok: true, stored: reports.length });
+}
+
+// 1.0.10: one report the user chose to send. Text, capped; at most 20 a day per install.
+async function diag(req, env) {
+  const raw = await req.text();
+  if (raw.length > 600_000) return new Response("too big", { status: 413 });
+  let b;
+  try { b = JSON.parse(raw); } catch { return new Response("bad json", { status: 400 }); }
+  if (!/^[0-9a-f]{16}$/.test(b?.install || "") || !NAME.test(b?.version || "") || typeof b?.text !== "string" || !b.text.trim())
+    return new Response("bad report", { status: 400 });
+  const now = Math.floor(Date.now() / 1000);
+  const { n } = await env.DB.prepare("SELECT count(*) AS n FROM diag WHERE install = ?1 AND received > ?2")
+    .bind(b.install, now - 86_400).first();
+  if (n >= 20) return new Response("enough for today", { status: 429 });
+  await env.DB.prepare("INSERT INTO diag (install, version, received, text) VALUES (?1, ?2, ?3, ?4)")
+    .bind(b.install, b.version, now, b.text.slice(0, 500_000)).run();
+  return Response.json({ ok: true });
+}
+
+async function readDiag(req, env) {
+  if (!env.EXPORT_TOKEN || req.headers.get("Authorization") !== `Bearer ${env.EXPORT_TOKEN}`) return new Response("no", { status: 401 });
+  const since = Number(new URL(req.url).searchParams.get("since") || 0) || 0;
+  const { results } = await env.DB.prepare(
+    "SELECT id, install, version, received, text FROM diag WHERE received > ?1 ORDER BY received LIMIT 50").bind(since).all();
+  return Response.json({ reports: results });
 }
 
 function median(xs) {
@@ -102,6 +129,8 @@ export default {
     const { pathname } = new URL(req.url);
     if (req.method === "POST" && pathname === "/v1/report") return report(req, env);
     if (req.method === "GET" && pathname === "/v1/rollup") return readRollup(req, env);
+    if (req.method === "POST" && pathname === "/v1/diag") return diag(req, env);
+    if (req.method === "GET" && pathname === "/v1/diag") return readDiag(req, env);
     if (req.method === "POST" && pathname === "/v1/rollup") {          // run it now (the token's owner only)
       if (!env.EXPORT_TOKEN || req.headers.get("Authorization") !== `Bearer ${env.EXPORT_TOKEN}`) return new Response("no", { status: 401 });
       await rollup(env, [day(2), day(1), day(0)]);
@@ -112,5 +141,6 @@ export default {
   async scheduled(_event, env) {
     await rollup(env, [day(2), day(1), day(0)]);
     await env.DB.prepare("DELETE FROM reports WHERE received < ?1").bind(Math.floor(Date.now() / 1000) - 60 * 86_400).run();
+    await env.DB.prepare("DELETE FROM diag WHERE received < ?1").bind(Math.floor(Date.now() / 1000) - 60 * 86_400).run();
   },
 };

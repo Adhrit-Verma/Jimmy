@@ -192,11 +192,11 @@ def test_d54_provider_switch_and_screenshot_choice():
     env = {**os.environ, "JIMMY_PROVIDER": "gemini", "GEMINI_API_KEY": "test-g", "NVIDIA_API_KEY": "test-n"}
     env.pop("JIMMY_GEMINI_SCREENSHOTS", None)
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(ROOT), env=env).stdout.split()
-    assert out == ["GEMINI_API_KEY", "gemini-3.8-flash", "gemini-3.8-flash",
+    assert out == ["GEMINI_API_KEY", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite",
                    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "True", "True"], out
     env["JIMMY_GEMINI_SCREENSHOTS"] = "1"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(ROOT), env=env).stdout.split()
-    assert out[3] == "gemini-3.8-flash", "screenshots to Gemini only when the human says so"
+    assert out[3] == "gemini-3.5-flash-lite", "screenshots to Gemini only when the human says so"
     env.pop("GEMINI_API_KEY")
     env["GOOGLE_API_KEY"] = "test-g2"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=str(ROOT), env=env).stdout.split()

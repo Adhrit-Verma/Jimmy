@@ -550,6 +550,7 @@ class Presence:
         self._check_until = self._check_end = 0.0
         self._check_input = False            # this look was started by your input, after the curtain
         self._look: str | None = None        # what the look in progress sees
+        self._poked = False                  # 1.0.10: "Jimmy" heard while the curtain is down
         self.track: Follow | None = None
         self.last_match = 1.0
         self.gaze = Gaze(cal=cal)          # D40: your saved eye calibration, if any
@@ -607,7 +608,14 @@ class Presence:
             return "end" if t0 >= self._check_until else "look"
         idle, st = power.user_idle_s(), self.info.get("state")
         gone = st in ("away", "stranger")
-        if gone and idle < t0 - self._check_end:     # input since the curtain: one quick look
+        poked, self._poked = self._poked, False
+        if gone and (idle < t0 - self._check_end or poked):     # input (or "Jimmy") since the curtain
+            if st == "away" and not self.owner.known:
+                # 1.0.10: without your face remembered a look can't tell anyone from you, and
+                # its result was always "present": lift at once instead of after seconds.
+                self._check_end, self.next_check = t0, t0 + config.PRESENCE_RECHECK_S
+                self._set(state="present", why="you're back")
+                return "rest"
             start = True
         elif not gone and idle >= config.PRESENCE_IDLE_AFTER_S and t0 >= self.next_check:
             start = True
@@ -624,7 +632,13 @@ class Presence:
                 self._set(state="present", why=f"not looking: {why}")
             return "rest"
         self._check_until, self._check_input, self._look = t0 + config.PRESENCE_CHECK_S, gone, None
+        if gone:                                     # 1.0.10: the curtain says it's looking, not stuck
+            self._set(why="checking it's you")
         return "start"
+
+    def poke(self) -> None:
+        """1.0.10: you said "Jimmy" while the curtain was down: as good as touching the mouse."""
+        self._poked = True
 
     def _end_check(self, t0: float) -> None:
         """D71: the look is over. Seen (or no face after your input): present, next look in

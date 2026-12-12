@@ -56,11 +56,14 @@ REASONING_EFFORT = os.environ.get("JIMMY_REASONING") or "low"
 # garbage. The endpoint's public model list is NOT what an account can use: several
 # listed models return 404 or time out. Measure before switching.
 NVIDIA_MODEL, NVIDIA_TOOLS_MODEL = "nvidia/nemotron-3-ultra-550b-a55b", "openai/gpt-oss-20b"
-MODEL = os.environ.get("JIMMY_MODEL") or {"openai": "gpt-6-luna", "gemini": "gemini-3.8-flash"}.get(
+# 1.0.10 (D73), measured 2026-12-12: gemini-3.8-flash 26 s (a timeout) on its first call, then
+# 0.6 s; 3.5-flash-lite 0.6-1.0 s every call; 3.6-flash 1.8-3.1 s. The owner's one request that
+# day waited 9.6 s for 3.8 to give way. 3.5 Flash-Lite already ran every Gemini eval (D58).
+MODEL = os.environ.get("JIMMY_MODEL") or {"openai": "gpt-6-luna", "gemini": "gemini-3.5-flash-lite"}.get(
     PROVIDER, NVIDIA_MODEL)
 TOOLS_MODEL = os.environ.get("JIMMY_TOOLS_MODEL") or (MODEL if OPENAI or GEMINI else NVIDIA_TOOLS_MODEL)
 # A retired model (404/410) moves the chat to the next of these instead of failing.
-MODEL_FALLBACKS = {"openai": ("gpt-5.4-nano",), "gemini": ("gemini-3.5-flash-lite",)}.get(PROVIDER, (NVIDIA_TOOLS_MODEL,))
+MODEL_FALLBACKS = {"openai": ("gpt-5.4-nano",), "gemini": ("gemini-3.6-flash",)}.get(PROVIDER, (NVIDIA_TOOLS_MODEL,))
 # D54: a free tier runs out, and Google's had an outage or two. With this provider's key
 # also set, a call Gemini can't answer (quota 429, 5xx, timeout, empty, a bad key) goes
 # to NVIDIA's models in the same call, and Jimmy stays there until the quota could be

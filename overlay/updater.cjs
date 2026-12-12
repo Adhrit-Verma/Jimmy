@@ -170,7 +170,22 @@ function apply(p, data, install) {
            { detached: true, stdio: "ignore", windowsVerbatimArguments: true, argv0: `"${p.file}"` }).unref();
 }
 
-module.exports = { newer, enabled, pending, check, apply, download, dataDir, REPO };
+// 1.0.10: Start with Windows, in one place for both processes. The launcher wrote the startup entry
+// under Electron's default name ("electron.app.Jimmy"); the overlay, which sets its own app id
+// for toasts, read and removed "dev.jimmy.ambient", which never existed. So the switch always
+// showed off while Jimmy kept starting. Now one name, and both old ones are removed.
+const LOGIN_NAME = "Jimmy";
+const OLD_LOGIN_NAMES = ["electron.app.Jimmy", "dev.jimmy.ambient"];
+function loginItem(app, on) {
+  const path = process.execPath;
+  if (typeof on === "boolean") {
+    for (const name of OLD_LOGIN_NAMES) app.setLoginItemSettings({ openAtLogin: false, path, name });
+    app.setLoginItemSettings({ openAtLogin: on, path, name: LOGIN_NAME });
+  }
+  return app.getLoginItemSettings({ path, name: LOGIN_NAME }).openAtLogin;
+}
+
+module.exports = { newer, enabled, pending, check, apply, download, dataDir, loginItem, REPO };
 
 if (require.main === module) {          // node overlay/updater.cjs: self-check of the comparison
   const assert = require("assert");

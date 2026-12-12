@@ -162,3 +162,47 @@ def user_idle_s() -> float:
         return max(0.0, ((ctypes.windll.kernel32.GetTickCount() & 0xFFFFFFFF) - li.dwTime) / 1000.0)
     except Exception:
         return 0.0
+
+
+# 1.0.10: a game or a full-screen video in front. Jimmy then keeps out of the way, like
+# Windows' own notifications do: no pill, no cards of its own; your voice still works.
+_QUNS = {2: "busy", 3: "a full-screen game", 4: "presenting"}   # QUERY_USER_NOTIFICATION_STATE
+_SHELL = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
+
+
+def fullscreen() -> str:
+    """Why Jimmy should keep quiet ("" if it shouldn't): Windows' own answer (a Direct3D
+    full-screen game, presentation mode, busy), or a window covering its whole monitor."""
+    if not _WIN:
+        return ""
+    from ctypes import wintypes
+    try:
+        state = ctypes.c_int(0)
+        if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in _QUNS:
+            return _QUNS[state.value]
+        u = ctypes.windll.user32
+        hwnd = u.GetForegroundWindow()
+        if not hwnd:
+            return ""
+        cls = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(hwnd, cls, 64)
+        title = ctypes.create_unicode_buffer(64)
+        u.GetWindowTextW(hwnd, title, 64)
+        if cls.value in _SHELL or title.value.lower().startswith("jimmy"):
+            return ""
+
+        class _MonInfo(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                        ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        r, mi = wintypes.RECT(), _MonInfo()
+        mi.cbSize = ctypes.sizeof(_MonInfo)
+        u.MonitorFromWindow.restype = ctypes.c_void_p
+        mon = u.MonitorFromWindow(hwnd, 2)                       # MONITOR_DEFAULTTONEAREST
+        if not (u.GetWindowRect(hwnd, ctypes.byref(r)) and u.GetMonitorInfoW(ctypes.c_void_p(mon), ctypes.byref(mi))):
+            return ""
+        m = mi.rcMonitor
+        if r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom:
+            return "a full-screen window"
+        return ""
+    except Exception:
+        return ""

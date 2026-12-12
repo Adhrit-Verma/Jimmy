@@ -3,7 +3,9 @@
     set JIMMY_STATS_TOKEN=<the Worker's EXPORT_TOKEN>      (or put it in .env)
     .venv\\Scripts\\python.exe server\\pull.py [--days 14]
 
-One request per run. The rows are kept locally in data/stats/rollup.jsonl, so reading them again
+1.0.10: also the diagnostic reports users sent by hand, to data/stats/diag/ (one .md each).
+
+One request per run (two with reports). The rows are kept locally in data/stats/rollup.jsonl, so reading them again
 costs nothing; the server only sees "give me what's new since <day>".
 """
 from __future__ import annotations
@@ -34,6 +36,39 @@ def token() -> str:
     return t
 
 
+def _get(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token()}", "User-Agent": "Jimmy-pull"})
+    for attempt in range(3):                       # this laptop's network drops a request now and then
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read())
+        except OSError:
+            if attempt == 2:
+                raise
+    return {}
+
+
+def pull_diag() -> list[Path]:
+    """New diagnostic reports, each saved as data/stats/diag/<when>-<install>-<version>.md."""
+    import time
+    d = OUT.parent / "diag"
+    d.mkdir(parents=True, exist_ok=True)
+    mark = d / ".since"
+    since = int(mark.read_text()) if mark.exists() else 0
+    got = []
+    while True:
+        reports = _get(f"{URL.rsplit('/', 1)[0]}/diag?since={since}").get("reports", [])
+        for r in reports:
+            when = time.strftime("%Y%m%d-%H%M%S", time.localtime(r["received"]))
+            f = d / f"{when}-{r['install']}-{r['version']}.md"
+            f.write_text(r["text"], encoding="utf-8")
+            got.append(f)
+            since = max(since, r["received"])
+        mark.write_text(str(since))
+        if len(reports) < 50:
+            return got
+
+
 def pull() -> list[dict]:
     rows = [json.loads(l) for l in OUT.read_text(encoding="utf-8").splitlines()] if OUT.exists() else []
     have = {r["day"] for r in rows}
@@ -42,8 +77,7 @@ def pull() -> list[dict]:
     since = min(since, (date.today() - timedelta(days=2)).isoformat())
     req = urllib.request.Request(f"{URL}?since={since}", headers={"Authorization": f"Bearer {token()}",
                                                                    "User-Agent": "Jimmy-pull"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        new = json.loads(r.read())["rows"]
+    new = _get(req.full_url)["rows"]
     days = {r["day"] for r in new}
     rows = [r for r in rows if r["day"] not in days] + new
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -67,7 +101,7 @@ def digest(rows: list[dict], days: int) -> str:
     out = [f"Last {days} days:"]
     for v in sorted({r["version"] for r in rows}):
         req = tot[(v, "requests")] or 1
-        out.append(f"\n== {v}: {int(tot[(v, 'installs')])} install-days, {int(req)} requests, "
+        out.append(f"\n== {v}: {int(tot[(v, 'installs')])} install-days, {int(tot[(v, 'requests')])} requests, "
                    f"{int(tot[(v, 'crashes')])} crash days, fell through {tot[(v, 'cannot')] / req:.1%}, "
                    f"asked back {tot[(v, 'asked_back')] / req:.1%}")
         slow = sorted(((max(x), k) for k, x in by[(v, "route_p90_ms")].items()), reverse=True)[:4]
@@ -85,3 +119,8 @@ if __name__ == "__main__":
     if not token():
         sys.exit("Set JIMMY_STATS_TOKEN (the Worker's EXPORT_TOKEN), in the environment or .env.")
     print(digest(pull(), n))
+    reports = pull_diag()
+    if reports:
+        print(f"\n{len(reports)} new diagnostic report(s):")
+        for f in reports:
+            print(f"  {f.relative_to(ROOT)}")

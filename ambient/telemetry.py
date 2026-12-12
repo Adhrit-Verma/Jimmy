@@ -111,25 +111,53 @@ def clean(s: dict) -> dict:
     return out
 
 
+def _write(day: str, version: str, s: dict) -> Path:
+    from jimmy import config as jc
+    crash = config.DATA_DIR / "logs" / "crash.log"
+    crashes = 1 if crash.exists() and time.strftime("%Y-%m-%d", time.localtime(crash.stat().st_mtime)) == day else 0
+    f = folder() / f"{day}.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(summarize(day, jc.MEMORY_DB, version, s, crashes), indent=1), encoding="utf-8")
+    return f
+
+
+def _sent_whole(day: str) -> bool:
+    """Sent after the day was over (1.0.10: "Send now" sends a day so far; the whole day still goes)."""
+    sent = folder() / "sent" / f"{day}.json"
+    y, m, d = map(int, day.split("-"))
+    return sent.exists() and sent.stat().st_mtime >= time.mktime((y, m, d + 1, 0, 0, 0, 0, 0, -1))
+
+
+def _with_id() -> dict:
+    from jimmy import install
+    s = install.settings()
+    if not s.get("install_id"):                     # random, made on the first summary; no account
+        s = install.save_settings({"install_id": uuid.uuid4().hex[:16]})
+    return s
+
+
 def tick(version: str) -> Path | None:
     """Called now and then by the running Jimmy: if the user opted in, write yesterday's summary
     once. Returns the file written, or None."""
     from jimmy import install
-    from jimmy import config as jc
     s = install.settings() if install.SETTINGS.exists() else {}
     if not s.get("share_stats"):
         return None
-    if not s.get("install_id"):                     # random, made on the first summary; no account
-        s = install.save_settings({"install_id": uuid.uuid4().hex[:16]})
     day = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86_400))
-    f = folder() / f"{day}.json"
-    if f.exists() or (folder() / "sent" / f.name).exists():
+    if (folder() / f"{day}.json").exists() or _sent_whole(day):
         return None
-    crash = config.DATA_DIR / "logs" / "crash.log"
-    crashes = 1 if crash.exists() and time.strftime("%Y-%m-%d", time.localtime(crash.stat().st_mtime)) == day else 0
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(summarize(day, jc.MEMORY_DB, version, s, crashes), indent=1), encoding="utf-8")
-    return f
+    return _write(day, version, _with_id())
+
+
+def now(version: str) -> dict:
+    """1.0.10, "Send now" in Settings (the user's click is the consent, the switch need not be on):
+    yesterday's summary if it hasn't gone whole, and today's so far. The overlay uploads them."""
+    s = _with_id()
+    yesterday = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86_400))
+    if not _sent_whole(yesterday):
+        _write(yesterday, version, s)
+    _write(time.strftime("%Y-%m-%d"), version, s)
+    return {"install": s["install_id"], "version": version}
 
 
 if __name__ == "__main__":                          # python -m ambient.telemetry [day]: print it, send nothing

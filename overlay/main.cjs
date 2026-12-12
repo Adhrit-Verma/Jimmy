@@ -436,14 +436,20 @@ app.whenReady().then(() => {
   // and the onboarding again (change the profile, repair).
   ipcMain.handle("login-item", (_e, on) => {
     if (!app.isPackaged) return null;
+    const upd = require("./updater.cjs");
     if (typeof on === "boolean") {
-      app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
       // D72: saved where the launcher reads it at every start, or it switched itself back on
       call("settings", { changes: { start_with_windows: on } }).catch(() => {});
     }
-    return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
+    return upd.loginItem(app, on);
   });
-  ipcMain.on("open-data", (_e, dir) => { if (typeof dir === "string" && fs.existsSync(dir)) shell.openPath(dir); });
+  ipcMain.on("open-data", (_e, dir) => {
+    if (typeof dir !== "string") return;
+    // 1.0.10: "See what's sent" did nothing until the first summary made its folder
+    const data = require("./updater.cjs").dataDir();
+    if (!fs.existsSync(dir) && data && path.resolve(dir).startsWith(path.resolve(data))) fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(dir)) shell.openPath(dir);
+  });
   ipcMain.on("run-setup", () => {
     if (!app.isPackaged) return;
     require("child_process").spawn(process.execPath, ["--onboarding"], { detached: true, stdio: "ignore",
@@ -545,37 +551,79 @@ ipcMain.handle("update-state", () => ({ type: "update", ...update }));
 // D72: "Help improve Jimmy". If the user opted in (settings share_stats), the daily summaries the
 // Python side wrote (<data>\telemetry\*.json, numbers only, readable first) go to Jimmy's stats
 // Worker in ONE request a day, then move to telemetry\sent\. Nothing is sent otherwise.
-const STATS_URL = "https://jimmy-stats.kafy-lookout-962026.workers.dev/v1/report";
-function sendStats() {
-  try {
-    const data = require("./updater.cjs").dataDir();
-    if (!data) return;
-    const s = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8").replace(/^\uFEFF/, ""));
-    if (!s.share_stats) return;
-    const dir = path.join(data, "telemetry");
-    const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).slice(0, 14);
-    if (!files.length) return;
-    const reports = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")));
-    const body = JSON.stringify({ reports });
-    const req = require("https").request(STATS_URL, { method: "POST", timeout: 20000,
+const STATS = "https://jimmy-stats.kafy-lookout-962026.workers.dev";
+function post(url, body) {
+  return new Promise((resolve) => {
+    const req = require("https").request(url, { method: "POST", timeout: 30000,
       headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), "User-Agent": "Jimmy" } }, (res) => {
       res.resume();
-      if (res.statusCode !== 200) return console.log(`[stats] not sent: HTTP ${res.statusCode}`);
-      try {
-        fs.mkdirSync(path.join(dir, "sent"), { recursive: true });
-        for (const f of files) fs.renameSync(path.join(dir, f), path.join(dir, "sent", f));
-        console.log(`[stats] sent ${files.length} day(s)`);
-      } catch (e) { console.log(`[stats] sent, not moved: ${e.message}`); }
+      resolve(res.statusCode === 200 ? "" : `HTTP ${res.statusCode}`);
     });
-    req.on("error", (e) => console.log(`[stats] not sent: ${e.message}`));
+    req.on("error", (e) => resolve(e.message));
     req.on("timeout", () => req.destroy(new Error("timed out")));
     req.end(body);
-  } catch { /* no folder yet, no settings: nothing to send */ }
+  });
 }
+// 1.0.10: what was sent last, for Settings ("Sent 3 days, 14:02" or why it failed).
+function remember(data, what) {
+  try {
+    const f = path.join(data, "telemetry", "last.json");
+    let cur = {};
+    try { cur = JSON.parse(fs.readFileSync(f, "utf8")); } catch { /* first */ }
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, JSON.stringify({ ...cur, ...what }, null, 1));
+  } catch { /* only a note */ }
+}
+// `force`: the user pressed "Send now" (their click is the consent; the switch need not be on).
+async function sendStats(force = false) {
+  const data = require("./updater.cjs").dataDir();
+  if (!data) return { error: "no data folder" };
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(path.join(data, "settings.json"), "utf8").replace(/^\uFEFF/, "")); } catch { /* defaults */ }
+  if (!s.share_stats && !force) return { error: "off" };
+  const dir = path.join(data, "telemetry");
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).slice(-14); } catch { /* none yet */ }
+  if (!files.length) return { days: 0 };
+  let reports;
+  try { reports = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"))); } catch (e) { return { error: e.message }; }
+  const err = await post(`${STATS}/v1/report`, JSON.stringify({ reports }));
+  if (err) {
+    console.log(`[stats] not sent: ${err}`);
+    remember(data, { stats_error: err, stats_error_at: Date.now() });
+    return { error: err };
+  }
+  try {
+    fs.mkdirSync(path.join(dir, "sent"), { recursive: true });
+    for (const f of files) fs.renameSync(path.join(dir, f), path.join(dir, "sent", f));
+  } catch (e) { console.log(`[stats] sent, not moved: ${e.message}`); }
+  console.log(`[stats] sent ${files.length} day(s)`);
+  remember(data, { stats_at: Date.now(), stats_days: files.length, stats_error: "" });
+  return { days: files.length };
+}
+ipcMain.handle("stats-last", () => {
+  try { return JSON.parse(fs.readFileSync(path.join(require("./updater.cjs").dataDir(), "telemetry", "last.json"), "utf8")); }
+  catch { return {}; }
+});
+// 1.0.10: Settings -> "Send now": Python writes today's numbers so far (and, if asked, the
+// diagnostic report with the last requests); this process sends them. Returns what happened.
+ipcMain.handle("stats-send", async (_e, withReport) => {
+  if (DEMO || !API) return { error: "Jimmy isn't running" };
+  let prep;
+  try { prep = await call("settings_send", { report: !!withReport }); } catch (e) { return { error: e.message }; }
+  const out = await sendStats(true);
+  if (withReport && prep?.report) {
+    const err = await post(`${STATS}/v1/diag`, JSON.stringify({ install: prep.install, version: prep.version, text: prep.report }));
+    out.report = err ? `not sent: ${err}` : "sent";
+    const data = require("./updater.cjs").dataDir();
+    if (data) remember(data, err ? { report_error: err } : { report_at: Date.now(), report_error: "" });
+  }
+  return out;
+});
 if (app.isPackaged && API) {
   app.whenReady().then(() => {
     setTimeout(sendStats, 5 * 60 * 1000);           // after Python has written yesterday's (1 min in)
-    setInterval(sendStats, 24 * 60 * 60 * 1000);
+    setInterval(sendStats, 60 * 60 * 1000);         // 1.0.10: hourly: sends only when a day is waiting
   });
 }
 

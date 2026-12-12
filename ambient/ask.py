@@ -44,7 +44,7 @@ from .redact import is_own_window
 # D45: Whisper also wrote it "Timmy" and "Jimmy's" (2026-10-05). Timmy is a real name,
 # so after "Timmy" only something shaped like a request counts (parse_wake).
 _WAKE = re.compile(r"^\W*((?:\S+\s+){0,3}?)"
-                   r"((?:jimmy'?s|jimmy|jimmie|jimi|jimmi|jimy|gimmy|jemmy|chime|timmy)\b|जिमी|जिम्मी|जीमी|جمی|جیمی|جمّی)"
+                   r"((?:jimmy'?s|jimmy|jimmie|jimi|jimmi|jimy|gimmy|jemmy|chime|timmy|jim|jamie|gym)\b|जिमी|जिम्मी|जीमी|جمی|جیمی|جمّی)"
                    r"\W*(.*)$", re.I | re.S)
 _FILLER = {"hey", "hi", "hello", "ok", "okay", "yo", "so", "um", "uh", "oh", "and", "wait", "listen",
            "one", "second", "sec", "हे", "ہے"}
@@ -536,6 +536,11 @@ def _volume_word(t: str) -> str:
     return "louder" if re.search(r"\b(?:louder|loudly|up|raise|increase)\b", low) else "softer"
 
 
+# 1.0.10: Whisper also hears the name as these, which are real words or names too: like
+# "Timmy" (D45), they count only before something shaped like a request.
+_REAL_NAMES = {"timmy", "jim", "jamie", "gym"}
+
+
 def parse_wake(text: str) -> str | None:
     """The question after the wake word, "" if only the name was said, else None."""
     m = _WAKE.match(text.strip())
@@ -544,7 +549,7 @@ def parse_wake(text: str) -> str | None:
     before, rest = m[1].split(), m[3].strip(" .,!?")
     if rest.split()[:1] and rest.split()[0].strip(",.") in _ABOUT:
         return None
-    if m[2].lower() == "timmy" and rest and not (_ASKS.match(rest) or _ACTIONISH.match(rest) or command(rest)
+    if m[2].lower() in _REAL_NAMES and rest and not (_ASKS.match(rest) or _ACTIONISH.match(rest) or command(rest)
                                                  or nav(rest) or m[3].rstrip().endswith("?")
                                                  or re.match(r"(?:remove|undo|cancel|forget|let|please)\b", rest, re.I)):
         return None                             # "Timmy said he'd come later": about Timmy

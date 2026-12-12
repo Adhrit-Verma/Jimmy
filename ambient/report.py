@@ -164,6 +164,18 @@ def build(bus=None) -> str:
     return _mask("\n".join(out)) + "\n"
 
 
+def with_requests(bus=None, n: int = 80) -> str:
+    """1.0.10, "Send a diagnostic report" in Settings: the report, plus the last `n` requests
+    from the decision log (what you said to Jimmy, what it did and said back), so a miss can be
+    studied. Still nothing captured from the screen or the room."""
+    from jimmy.__main__ import trace_text
+    try:
+        reqs = trace_text(n)
+    except Exception as exc:                        # an old or busy memory DB: the report still goes
+        reqs = f"(couldn't read the decision log: {type(exc).__name__})"
+    return build(bus) + "\n## Your last requests (python -m jimmy trace)\n```\n" + _mask(reqs) + "\n```\n"
+
+
 def save(bus=None) -> Path:
     d = config.DATA_DIR / "reports"
     d.mkdir(parents=True, exist_ok=True)

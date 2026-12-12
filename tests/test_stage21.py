@@ -24,7 +24,7 @@ from ambient.bus import ContextBus as Bus  # noqa: E402
 from test_stage9 import FACE, _Nobody, person, room  # noqa: E402
 
 
-def _thread(face: bool, idle: list, opens: list):
+def _thread(face: bool, idle: list, opens: list, owner=None):
     """A Presence in idle mode on a fake camera; `idle[0]` is the user's idle time."""
     frame = cv2.cvtColor(person(room()), cv2.COLOR_GRAY2BGR)
 
@@ -58,7 +58,7 @@ def _thread(face: bool, idle: list, opens: list):
     pres.open_camera = lambda i, first=None: (opens.append(time.monotonic()), (Cap(), cv2.CAP_MSMF))[1]
     pres.power.constrained, pres.power.user_idle_s = lambda: False, lambda: idle[0]
     config.PRESENCE_CHECK_S, config.PRESENCE_RECHECK_S, config.PRESENCE_IDLE_AFTER_S = 2, 3, 90
-    p = pres.Presence(lambda i: None, owner=_Nobody())
+    p = pres.Presence(lambda i: None, owner=owner or _Nobody())
     p.mode = "idle"
 
     def restore():
@@ -99,20 +99,46 @@ def test_no_camera_while_you_type_one_look_when_idle():
     print("ok  D71: no camera while you type; one short look when idle; the next after the interval")
 
 
+class _Known(_Nobody):
+    known = True
+
+
 def test_nobody_curtains_your_input_lifts_it():
     idle, opens = [1000.0], []
-    p, restore = _thread(False, idle, opens)
+    p, restore = _thread(False, idle, opens, owner=_Known())
     try:
         assert _until(lambda: p.info["state"] == "away", 5), p.info
         assert not p.holding and len(opens) == 1, "away: the camera is released"
         time.sleep(3.5)
         assert len(opens) == 1, "curtained: no more looks without your input"
         idle[0] = 0.0
+        assert _until(lambda: p.info["why"] == "checking it's you", 3), "1.0.10: the curtain says it's looking"
         assert _until(lambda: p.info["state"] == "present", 5), "no face after your input: lifted"
         assert len(opens) == 2 and _until(lambda: not p.holding, 2)
     finally:
         restore()
-    print("ok  D71: nobody at a look -> curtain; your input -> one look, never locked out")
+    print("ok  D71: nobody at a look -> curtain; your input -> one look (shown), never locked out")
+
+
+def test_no_face_remembered_input_lifts_at_once():
+    """1.0.10: without the owner's face a look can't tell anyone from you, and it always ended
+    "present": the curtain now lifts on your input (or "Jimmy") without opening the camera."""
+    idle, opens = [1000.0], []
+    p, restore = _thread(False, idle, opens)
+    try:
+        assert _until(lambda: p.info["state"] == "away", 5), p.info
+        t = time.monotonic()
+        idle[0] = 0.0
+        assert _until(lambda: p.info["state"] == "present", 3) and p.info["why"] == "you're back", p.info
+        assert time.monotonic() - t < 1.5 and len(opens) == 1, "no second look, no wait"
+        idle[0] = 1000.0
+        p._check_end = time.monotonic()          # as if the curtain fell again
+        p._set(state="away")
+        p.poke()                                 # "Jimmy" heard while curtained
+        assert _until(lambda: p.info["state"] == "present", 3), "the name lifts it too"
+    finally:
+        restore()
+    print("ok  1.0.10: no face remembered -> your input or your voice lifts the curtain at once")
 
 
 class _Path:

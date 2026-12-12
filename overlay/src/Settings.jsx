@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, CameraOff, Check, Database, FolderOpen, Gauge, HardDrive, Loader2, Power, RotateCcw, Sparkles, Trash2, Zap } from "lucide-react";
+import { Camera, CameraOff, Check, Database, FileText, FolderOpen, Gauge, HardDrive, Loader2, Power, RotateCcw, Send, Sparkles, Trash2, Zap } from "lucide-react";
 
 // D60: Settings → Storage & performance, in the timeline window. What Jimmy uses, the
 // limits (applied at once), the profile (at the next start), the caches, start with Windows.
@@ -10,6 +10,10 @@ const size = (b) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : 
 const card = "rounded-2xl bg-white/[0.035] p-5";   // 1.0.7: a tone lighter, no outline
 const PARTS = [["captures", "Captures", "#38bdf8"], ["thumbnails", "Screenshots", "#818cf8"], ["models", "Models", "#34d399"],
   ["runtime", "Jimmy's Python", "#fbbf24"], ["memory", "Memory", "#f472b6"], ["cache", "Downloads cache", "#a3a3a3"], ["logs", "Logs", "#737373"]];
+const ago = (ms) => {
+  const m = Math.round((Date.now() - ms) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
 const PROFILES = [["lite", "Lite", Gauge, "Lighter speech on the processor, no webcam"],
   ["balanced", "Balanced", Sparkles, "Best speech, GPU if there is one"], ["full", "Full", Zap, "+ local AI: recall by meaning"]];
 
@@ -41,9 +45,19 @@ export default function Settings() {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
   const [login, setLogin] = useState(null);
+  const [last, setLast] = useState({});        // 1.0.10: what was sent, and when
+  const [sending, setSending] = useState("");
 
   const load = useCallback(() => bridge?.get("storage").then(setS).catch(() => setS({ error: true })), []);
-  useEffect(() => { load(); bridge?.loginItem().then(setLogin); }, [load]);
+  useEffect(() => { load(); bridge?.loginItem().then(setLogin); bridge?.statsLast?.().then((l) => setLast(l || {})); }, [load]);
+  const send = async (withReport) => {
+    setSending(withReport ? "report" : "stats");
+    const r = (await bridge?.statsSend?.(withReport)) || { error: "not available here" };
+    setSending("");
+    bridge?.statsLast?.().then((l) => setLast(l || {}));
+    setNote(r.error ? `Not sent: ${r.error}` : withReport ? `Report ${r.report}; numbers for ${r.days} day(s) sent.`
+      : `Sent the numbers for ${r.days} day(s).`);
+  };
 
   const change = async (changes) => {
     setBusy("settings");
@@ -127,12 +141,30 @@ export default function Settings() {
           <Toggle checked={!!st.share_stats} onChange={(on) => change({ share_stats: on })}
             label="Send a daily summary of numbers"
             hint="Once a day: how many requests of each kind, how long they took, which failed or were slow, crashes. Never what you said, what was on screen, window titles or your name. Off means Jimmy never connects for this." />
-          {st.share_stats && (
+          <div className="mt-3 text-[12px] text-neutral-500">
+            {last.stats_at ? `Last sent ${ago(last.stats_at)} (${last.stats_days} day${last.stats_days === 1 ? "" : "s"})` : "Nothing sent yet"}
+            {last.stats_error && last.stats_error_at > (last.stats_at || 0) ? ` \u00b7 last try failed: ${last.stats_error}` : ""}
+            {last.report_at ? ` \u00b7 report sent ${ago(last.report_at)}` : ""}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {/* the click is the consent: these work with the switch off too */}
+            <button type="button" disabled={!!sending} onClick={() => send(false)}
+              className="flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] text-neutral-200 hover:bg-white/[0.09] disabled:opacity-50">
+              {sending === "stats" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send now
+            </button>
+            <button type="button" disabled={!!sending} onClick={() => send(true)}
+              title="The report Jimmy makes for problems (this PC, its log, the camera), plus your last 80 requests to Jimmy: what you said to it, what it did and said back. Nothing from your screen or the room."
+              className="flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] text-neutral-200 hover:bg-white/[0.09] disabled:opacity-50">
+              {sending === "report" ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Send a diagnostic report
+            </button>
             <button type="button" onClick={() => bridge?.openData(`${s.data_dir}\\telemetry`)}
-              className="mt-3 rounded-full px-3 py-1.5 text-[12.5px] text-neutral-300 hover:bg-white/[0.08]">
+              className="rounded-full px-3 py-1.5 text-[12.5px] text-neutral-400 hover:bg-white/[0.08]">
               See what's sent
             </button>
-          )}
+          </div>
+          <div className="mt-2 text-[12px] leading-snug text-neutral-500">
+            A diagnostic report adds this PC's details, Jimmy's log and your last 80 requests to Jimmy (what you said to it and what it answered), to help fix what it got wrong. Nothing from your screen or the room.
+          </div>
         </Section>
 
         <Section title="Performance">
@@ -175,7 +207,7 @@ export default function Settings() {
         </Section>
 
         <div className="flex items-center justify-between pb-4">
-          <span className="flex items-center gap-1.5 text-[12.5px] text-emerald-300/90">{note && <><Check size={13} /> {note}</>}</span>
+          <span className={`flex items-center gap-1.5 text-[12.5px] ${note.startsWith("Not sent") ? "text-amber-300/90" : "text-emerald-300/90"}`}>{note && <><Check size={13} /> {note}</>}</span>
           {s.installed && (
             <button onClick={() => bridge?.runSetup()} className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-100">
               <RotateCcw size={13} /> Run setup again</button>

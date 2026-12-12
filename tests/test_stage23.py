@@ -47,15 +47,16 @@ def test_off_by_default_and_one_request_a_day():
     from jimmy import install
     assert install.DEFAULTS["share_stats"] is False and install.DEFAULTS["install_id"] == ""
     main = (ROOT / "overlay" / "main.cjs").read_text(encoding="utf-8")
-    assert "if (!s.share_stats) return;" in main and "setInterval(sendStats, 24 * 60 * 60 * 1000)" in main
+    assert "if (!s.share_stats && !force) return" in main and "setTimeout(sendStats, 5 * 60 * 1000)" in main
+    assert 'ipcMain.handle("stats-send"' in main, "1.0.10: Send now, by the user's click only"
     worker = (ROOT / "server" / "src" / "worker.js").read_text(encoding="utf-8")
     assert "function clean(" in worker and "CF-Connecting-IP" not in worker, "the server re-checks; stores no IP"
 
 
 def test_start_with_windows_is_saved_and_applied_both_ways():
     launcher = (ROOT / "overlay" / "launcher.cjs").read_text(encoding="utf-8")
-    assert "settings.start_with_windows !== false" in launcher and "openAtLogin: want" in launcher
-    assert 'saveSetting("start_with_windows", !!o?.startWithWindows)' in launcher
+    assert "settings.start_with_windows !== false" in launcher and "updater.loginItem(app, want)" in launcher
+    assert 'saveSetting("start_with_windows", !!o?.startWithWindows)' in launcher   # 1.0.10: names in stage 24
     main = (ROOT / "overlay" / "main.cjs").read_text(encoding="utf-8")
     assert 'changes: { start_with_windows: on }' in main, "the Settings switch saves the choice"
 

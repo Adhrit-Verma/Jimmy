@@ -135,25 +135,33 @@ def _doctor() -> int:
     return 1 if bad else 0
 
 
-def _trace(n: int) -> int:
-    """D42: the decision log, readable."""
+def trace_text(n: int) -> str:
+    """D42: the decision log, readable (1.0.10: also the diagnostic report's last part)."""
     import time as _t
 
     from .memory import Memory
-    mem = Memory(config.MEMORY_DB)
-    for r in reversed(mem.traces(n)):
+    mem, out = Memory(config.MEMORY_DB), []
+    try:
+        rows = mem.traces(n)
+    finally:
+        mem.close()
+    for r in reversed(rows):
         when = _t.strftime("%m-%d %H:%M:%S", _t.localtime(r["ts"] / 1000))
         waited = f", waited {r['wait_ms']} ms" if r.get("wait_ms") else ""          # D45
-        print(f"{when}  [{r['via'] or '?'}] {r['heard']!r}  -> {r['route']}  ({r['ms']} ms{waited})")
+        out.append(f"{when}  [{r['via'] or '?'}] {r['heard']!r}  -> {r['route']}  ({r['ms']} ms{waited})")
         for st in r["steps"]:
             res = f"  => {st['result']!r}" if st.get("result") else ""
             extra = (f" +{st['tool_ms']}ms tool" if st.get("tool_ms") else "") + \
                     (f" via {st['model']}" if st.get("model") else "") + (" SLOW" if st.get("slow") else "")
-            print(f"      {st['tool']}({json.dumps(st.get('args') or {}, ensure_ascii=False)[:100]}) "
-                  f"{st.get('ms', '')}ms model{extra}{res[:120]}")
+            out.append(f"      {st['tool']}({json.dumps(st.get('args') or {}, ensure_ascii=False)[:100]}) "
+                       f"{st.get('ms', '')}ms model{extra}{res[:120]}")
         if r["said"]:
-            print(f"      said: {r['said'][:160]!r}")
-    mem.close()
+            out.append(f"      said: {r['said'][:160]!r}")
+    return "\n".join(out)
+
+
+def _trace(n: int) -> int:
+    print(trace_text(n))
     return 0
 
 

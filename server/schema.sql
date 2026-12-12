@@ -19,3 +19,14 @@ CREATE TABLE IF NOT EXISTS rollup (
   value   REAL NOT NULL,
   PRIMARY KEY (day, version, metric, key)
 );
+
+-- 1.0.10: diagnostic reports the user sent by hand (Settings -> "Send a diagnostic report"):
+-- the report Jimmy makes for problems plus the user's last requests. Kept 60 days.
+CREATE TABLE IF NOT EXISTS diag (
+  id       INTEGER PRIMARY KEY,
+  install  TEXT NOT NULL,
+  version  TEXT NOT NULL,
+  received INTEGER NOT NULL,       -- unix seconds
+  text     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS diag_received ON diag (received);
