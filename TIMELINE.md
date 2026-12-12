@@ -214,6 +214,13 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Uploads that get through · **built 2026-12-12 (D74), v1.0.11**
+
+"Send a diagnostic report" failed on the owner's PC ("socket hang up") while the server answered
+this laptop fine. Uploads now use Chromium's network stack (proxy, Windows certificates), three
+tries, the exact error shown; the report is saved first and its folder opens if the upload fails.
+**Open:** the report itself.
+
 ## Start with Windows for real; a curtain that hears you; quiet in games; Send now · **built 2026-12-12 (D73), v1.0.10**
 
 From the owner's report on their second PC. The startup entry had two names (the switch read the

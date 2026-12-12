@@ -2976,3 +2976,19 @@ before something shaped like a request.
 **Main-process errors** (1.0.9) go to `crash.log`, not a dialog. **Not done here:** the commands it
 "can't pull off": none are in the numbers; the owner will send a diagnostic report, and the misses
 go into a new eval file (D42). Released as 1.0.10.
+
+---
+
+## D74 — Uploads through Chromium's network stack, retried; the report kept on disk (1.0.11)
+
+On the owner's PC, 1.0.10's "Send a diagnostic report" failed with "socket hang up", and nothing
+reached the server after the update (the 1.0.9 daily sends had). The server was fine: the app's
+exact request from this laptop got 200 for a summary, a small report and a 40 KB one (test rows
+deleted). So it was that PC's path to `workers.dev`, which Node's `https` handles worse than a
+browser: it ignores Windows' proxy settings and certificate store (an antivirus or proxy that
+inspects HTTPS), and gives up on the first reset. Uploads now go through Electron's `net.fetch`
+(Chromium, as the browser), three tries with a growing pause, a refusal (4xx) not retried, and the
+error recorded as Chromium names it (`net::ERR_CONNECTION_RESET`, …) in Settings and the log. The
+report is also written to `<data>\reports\` before the upload; if it fails, Settings says so and
+opens that folder, so it can be sent by hand. Server-side request logging stays off: Cloudflare's
+logs can hold the sender's IP, and D72 promised none.

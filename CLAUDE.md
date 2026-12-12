@@ -677,6 +677,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   Settings switch read the one that didn't exist. Never call `setLoginItemSettings` elsewhere.
 - **Curtained for "away" is not deaf** (D73): `bus._on_audio` hears the name only and stores nothing,
   and the name pokes presence. With a "stranger" it hears nothing. Don't pause the mic for "away" again.
+- **Electron uploads use `net.fetch`, not Node's `https`** (D74): Node ignores Windows' proxy and
+  certificate store, and the owner's PC got "socket hang up". `main.cjs`'s `post()` retries 3 times.
 - **`vitals.quiet`** (D73, `power.fullscreen()`): a game in front. The overlay hides the pill and drops
   cards but REMIND/DEADLINE; anything new that pops up on its own must check it too.
 - **Run `tests\run_all.py`, not a hand loop** (D68): it reads exit codes and output; CI runs it
