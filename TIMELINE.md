@@ -214,6 +214,12 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Start with Windows off means off · **built 2026-12-12 (D75), v1.0.12**
+
+The launcher checks the switch at every start: off, a start from the startup entry or one Windows
+makes right after sign-in quits. The report lists everything that can start Jimmy. **Open:** the
+owner's diagnostic report (still none on the server).
+
 ## Uploads that get through · **built 2026-12-12 (D74), v1.0.11**
 
 "Send a diagnostic report" failed on the owner's PC ("socket hang up") while the server answered

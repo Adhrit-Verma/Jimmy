@@ -675,6 +675,9 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **Only `updater.loginItem` touches the startup entry** (D73). Electron names it after the app id,
   and the overlay sets one (`dev.jimmy.ambient`) that the launcher doesn't: two names, and the
   Settings switch read the one that didn't exist. Never call `setLoginItemSettings` elsewhere.
+- **The launcher refuses unwanted sign-in starts** (D75): switch off + `--autostart` (the entry's
+  argument) or no arguments within 120 s of sign-in → quit. Test a start right after sign-in with
+  that in mind; a second start within 3 min always goes through.
 - **Curtained for "away" is not deaf** (D73): `bus._on_audio` hears the name only and stores nothing,
   and the name pokes presence. With a "stranger" it hears nothing. Don't pause the mic for "away" again.
 - **Electron uploads use `net.fetch`, not Node's `https`** (D74): Node ignores Windows' proxy and

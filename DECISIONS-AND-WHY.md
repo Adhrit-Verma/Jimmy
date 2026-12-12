@@ -2992,3 +2992,20 @@ error recorded as Chromium names it (`net::ERR_CONNECTION_RESET`, …) in Settin
 report is also written to `<data>\reports\` before the upload; if it fails, Settings says so and
 opens that folder, so it can be sent by hand. Server-side request logging stays off: Cloudflare's
 logs can hold the sender's IP, and D72 promised none.
+
+---
+
+## D75 — The switch decides at the launcher: no start at sign-in when it's off (1.0.12)
+
+After D73 the owner still saw Jimmy start with Windows and the switch "not working". The numbers
+got through on 1.0.11 (17:38 UTC); no diagnostic report yet, so the cause on that PC is unproven.
+Two ways besides our entry can start Jimmy at sign-in, and neither asks the switch: a leftover
+entry, and Windows 11 reopening apps that were running at shutdown ("restart apps"; Electron's
+binary carries Chromium's `RegisterApplicationRestart`). So the launcher now asks the switch itself,
+before anything starts: with `start_with_windows` off, a start from the entry (it now carries
+`--autostart`) or a start with no arguments within 120 s of sign-in (explorer's start time) quits
+and removes the entry. A person opening Jimmy in those two minutes gets it on the second try (a
+mark in `<data>\cache` lets the next start through). Every start logs its arguments and how long
+after sign-in it came, and the diagnostic report lists everything that can start Jimmy (Run and
+StartupApproved entries, the Startup folder, scheduled tasks, Windows' restart-apps setting), so the
+next report shows which one it was.
