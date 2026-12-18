@@ -2,19 +2,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Docs · Jimmy</title>
 <meta name="description" content="Install Jimmy on Windows 10 or 11 with its setup file or from source, add a model key or run offline, and learn what you can say to it.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#06070a">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body>
+</head><body data-tone="sky">
+<canvas id="dots" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <nav class="pill" aria-label="Primary">
     <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Listening</span>
+    <span class="pill-status" aria-hidden="true">Helping</span>
     <span class="pill-links"><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/docs/#install">Get started</a>
+    <a class="pill-cta" href="/#get">Get Jimmy</a>
   </nav>
 </header>
 
@@ -25,7 +26,7 @@
   <h1>Set up <i>Jimmy</i></h1>
   <p class="lede">Install Jimmy with its setup file on Windows 10 or 11, or build it from source. Choose a model provider or run offline, and start talking to it.</p>
   </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/install.mp4" poster="/video/install.jpg" preload="none" muted playsinline aria-label="A clip from the trailer: Jimmy installs itself, then updates itself"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the trailer</figcaption></figure>
+  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/dock.mp4" poster="/video/dock.jpg" preload="none" muted playsinline aria-label="From the film: "Jimmy, show status" opens the status dock"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 1.0.12 film</figcaption></figure>
 </div></div>
 
 <div class="wrap doc-layout">
@@ -80,6 +81,7 @@
   <h2>Storage and limits</h2>
   <p>Open the timeline (<strong>Ctrl + Alt + T</strong>) and choose the <strong>Settings</strong> tab. It shows what Jimmy uses, and lets you set how many days to keep (30 by default) and a size cap (20 GB by default). The oldest whole days go first, never today. You can also change the profile, clear caches and choose whether Jimmy starts with Windows.</p>
   <p><strong>Uninstalling</strong> (Windows Settings → Apps) removes Jimmy and its Python, and asks before deleting your data.</p>
+  <p>Settings also has the camera switch, <strong>Start with Windows</strong>, and <strong>Help improve Jimmy</strong> (off by default: daily numbers only, described on the <a href="/security/#leaves">security page</a>).</p>
 </section>
 
 <section id="needs">
@@ -90,7 +92,7 @@
     <tr><td><a href="https://www.python.org/downloads/" rel="noopener">Python 3.12</a></td><td>Not 3.13 or 3.14: the machine-learning packages Jimmy uses don't install there yet.</td></tr>
     <tr><td><a href="https://nodejs.org/" rel="noopener">Node.js</a> (LTS)</td><td>To build the overlay once.</td></tr>
     <tr><td><a href="https://ollama.com/" rel="noopener">Ollama</a></td><td>Runs two small local models: one decides cards, one powers search by meaning.</td></tr>
-    <tr><td>A mic, and optionally a webcam</td><td>The webcam is only for the privacy curtain (it draws itself when you walk away).</td></tr>
+    <tr><td>A mic, and optionally a webcam</td><td>The webcam is only for the privacy curtain, and by default is used only while you're away.</td></tr>
   </tbody></table>
   <p>The packages and models take several gigabytes. Captures then take roughly 30–85 MB per active hour.</p>
 </section>
@@ -152,7 +154,7 @@ JIMMY_PROVIDER=openai</pre></div>
 .\.venv\Scripts\python.exe -m ambient run</pre></div>
   <p><code>doctor</code> checks every part and asks you to speak for 3 seconds to prove the mic hears you. <code>run</code> starts capture and opens the overlay; quit with <strong>Ctrl + C</strong> or the pill's <strong>Quit</strong>. Only one <code>ambient run</code> can go at a time.</p>
   <p>Just want to see it first? <code>.\.venv\Scripts\python.exe -m ambient run --demo</code> plays a spoken, scripted tour of about 3 minutes that uses real capture, search, model and voice.</p>
-  <p>Two one-time steps make it work better for you: say <strong>"Jimmy, eye calibration"</strong> (about 20 seconds, guided on screen) so you can ask without the name by looking at the screen, and <strong>"Jimmy, remember my face"</strong> so the curtain knows you.</p>
+  <p>Two one-time steps make it work better for you: say <strong>"Jimmy, eye calibration"</strong> (about 20 seconds, guided on screen) so you can ask without the name by looking at the screen (this needs the camera set to "always"), and <strong>"Jimmy, remember my face"</strong> so the curtain knows you.</p>
 </section>
 
 <section id="talk">
@@ -183,7 +185,10 @@ JIMMY_PROVIDER=openai</pre></div>
     <tr><td>Pause and resume</td><td><strong>Ctrl + Alt + J</strong>, or hover the pill → <strong>Pause 2h</strong>. While paused nothing is stored, but <em>"Jimmy, resume"</em> still works</td></tr>
     <tr><td>Timeline</td><td><strong>Ctrl + Alt + T</strong>, or hover the pill → <strong>Timeline</strong></td></tr>
     <tr><td>Insights</td><td><strong>Ctrl + Alt + I</strong>, or hover the pill → <strong>Insights</strong></td></tr>
-    <tr><td>Privacy curtain</td><td>Draws itself when you walk away; by hand, <strong>Ctrl + Alt + L</strong></td></tr>
+    <tr><td>Privacy curtain</td><td>Draws itself after you've been away (90 seconds without input, then one camera look); any input lifts it. By hand: <strong>Ctrl + Alt + L</strong></td></tr>
+    <tr><td>Camera</td><td>Switch in the status dock or Settings, or <em>"Jimmy, stop using the camera"</em>. "Only when I'm away from the keyboard" is the default</td></tr>
+    <tr><td>Games and presentations</td><td>With a full-screen game in front, the pill hides and only reminders and deadlines show</td></tr>
+    <tr><td>Things to try</td><td><em>"Jimmy, what can you do?"</em> opens the Help tab; click any example to run it</td></tr>
     <tr><td>Dismiss a card</td><td>Hover it and click <strong>×</strong>. Jimmy then stays quiet for 30 minutes</td></tr>
     <tr><td>Quit</td><td>Hover the pill → <strong>Quit</strong>, or <strong>Ctrl + C</strong> in the terminal</td></tr>
   </tbody></table></div>
@@ -284,7 +289,7 @@ url:internal\.example\.com</pre></div>
   </div>
   <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
 </div>
-<div class="mega" aria-hidden="true">Jimmy</div></footer>
+<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
 
 <script src="/site.js" defer></script>
 </body></html>

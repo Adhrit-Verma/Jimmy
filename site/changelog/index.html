@@ -2,19 +2,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Changelog · Jimmy</title>
 <meta name="description" content="What changed in Jimmy and when, from the first capture loop in September 2026 to Gemini, autonomy when sure, and answer cards.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#06070a">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body>
+</head><body data-tone="violet">
+<canvas id="dots" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <nav class="pill" aria-label="Primary">
     <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Listening</span>
+    <span class="pill-status" aria-hidden="true">Updated</span>
     <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/" aria-current="page">Changelog</a></span>
-    <a class="pill-cta" href="/docs/#install">Get started</a>
+    <a class="pill-cta" href="/#get">Get Jimmy</a>
   </nav>
 </header>
 
@@ -23,14 +24,40 @@
   <div>
   <p class="eyebrow">Changelog</p>
   <h1>What changed, and <i>when</i></h1>
-  <p class="lede">Newest first, version 1.0.6 down to the first capture loop. The labels in brackets (D58 and so on) are the project's decision records, where each change is written up with the evidence behind it.</p>
+  <p class="lede">Newest first, version 1.0.12 down to the first capture loop. The labels in brackets (D58 and so on) are the project's decision records, where each change is written up with the evidence behind it.</p>
   </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/bursts.mp4" poster="/video/bursts.jpg" preload="none" muted playsinline aria-label="A clip from the trailer: reminders, Hindi, windows, drafts, calendar and focus"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the trailer</figcaption></figure>
+  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/repair.mp4" poster="/video/repair.jpg" preload="none" muted playsinline aria-label="From the film: Jimmy fixes the camera itself, and comes back after a crash"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 1.0.12 film</figcaption></figure>
 </div></div>
 
 <div class="wrap doc-layout single">
 <div class="prose" style="max-width:52rem">
 <ol class="log">
+  <li><time datetime="2026-12-12">2026-12-12</time><div>
+    <h3>Start with Windows means what it says (D74–D75)<span class="ver">1.0.11 · 1.0.12</span></h3>
+    <ul>
+      <li>With the switch off, Jimmy now refuses a start at sign-in, even one that Windows reopens on its own.</li>
+      <li>Reports and statistics go through the same network stack as a browser, so Windows' proxy and certificates work; a failed send says why and keeps the report on disk.</li>
+    </ul></div></li>
+  <li><time datetime="2026-12-12">2026-12-12</time><div>
+    <h3>Quiet in games, a curtain that hears you (D73)<span class="ver">1.0.10</span></h3>
+    <ul>
+      <li>With a full-screen game or presentation in front, the pill hides and only reminders and deadlines come through.</li>
+      <li>While the curtain is down because you left, "Jimmy" still wakes it. Input lifts it at once.</li>
+      <li>"Send now" and "Send a diagnostic report" in Settings; a faster first model (Gemini 3.5 Flash-Lite).</li>
+    </ul></div></li>
+  <li><time datetime="2026-12-10">2026-12-10</time><div>
+    <h3>Help improve Jimmy, off by default (D72)<span class="ver">1.0.8 · 1.0.9</span></h3>
+    <ul>
+      <li>An opt-in daily summary of numbers, readable before it goes. Nothing is sent unless you switch it on.</li>
+      <li>Errors are written to a log instead of shown in a box.</li>
+    </ul></div></li>
+  <li><time datetime="2026-11-30">2026-11-30</time><div>
+    <h3>The camera only while you're away, and a redesign (D71)<span class="ver">1.0.7</span></h3>
+    <ul>
+      <li>The camera stays off while you use the keyboard or mouse; after 90 seconds away it takes one short look.</li>
+      <li>Jimmy ignores its own windows and sees desktop icons; room chatter is no longer taken as a request.</li>
+      <li>Clearer cards, a status dock that lists what's wrong, "Today in a line" in Insights, and a Help tab.</li>
+    </ul></div></li>
   <li><time datetime="2026-11-13">2026-11-13</time><div>
     <h3>Your camera stays yours, and updates get tiny (D70)<span class="ver">1.0.6</span></h3>
     <ul>
@@ -168,6 +195,6 @@
   </div>
   <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
 </div>
-<div class="mega" aria-hidden="true">Jimmy</div></footer>
+<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
 <script src="/site.js" defer></script>
 </body></html>

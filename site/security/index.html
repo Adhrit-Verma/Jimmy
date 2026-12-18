@@ -2,19 +2,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Security · Jimmy</title>
 <meta name="description" content="What Jimmy stores, what it never stores, exactly what leaves your PC, how it decides what it may do on your screen, and what is not done yet.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#06070a">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body>
+</head><body data-tone="emerald">
+<canvas id="dots" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <nav class="pill" aria-label="Primary">
     <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Listening</span>
+    <span class="pill-status" aria-hidden="true">Private</span>
     <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/" aria-current="page">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/docs/#install">Get started</a>
+    <a class="pill-cta" href="/#get">Get Jimmy</a>
   </nav>
 </header>
 
@@ -25,7 +26,7 @@
   <h1>What Jimmy keeps, and what it <i>never</i> does</h1>
   <p class="lede">Software that watches your screen and listens to your room is a real decision. Here is exactly what it stores, what leaves your PC, how it decides what it may do, and what is not done yet.</p>
   </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/private.mp4" poster="/video/private.jpg" preload="none" muted playsinline aria-label="A clip from the trailer: banking and passwords skipped, face template and keys encrypted"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the trailer</figcaption></figure>
+  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/camera.mp4" poster="/video/camera.jpg" preload="none" muted playsinline aria-label="From the film: the camera is off while you work, takes one look when you leave, then the curtain"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 1.0.12 film</figcaption></figure>
 </div></div>
 
 <div class="wrap doc-layout">
@@ -70,8 +71,8 @@
 
 <section id="webcam">
   <h2>The webcam</h2>
-  <p>The webcam exists for the privacy curtain: when you leave, capture and listening stop. By default it only finds a face and follows where you sit. After you say <em>"remember my face"</em>, it compares a new face with your encrypted template once, not on every frame. Every other face's vector exists for one comparison and is dropped.</p>
-  <p>For your face only, it notes whether you're looking at the screen and whether your lips are moving, as yes/no values kept in memory for two minutes, so you can ask without saying the name. No webcam frame is ever kept. <em>"Forget my face"</em> deletes the template.</p>
+  <p>The webcam exists for the privacy curtain. By default it is <strong>off while you work</strong>: only after 90 seconds without keyboard or mouse does it open for one look of up to six seconds, then let go. If it sees you, the next look is five minutes later. If it sees nobody, the curtain comes down until your next input. Choose "always" in Settings for a continuous look, or switch the camera off in the status dock, in Settings, or by saying <em>"Jimmy, stop using the camera"</em>. A call, OBS or the Camera app get the camera first.</p>
+  <p>While the curtain is down because you left, the mic listens only for the name and stores nothing. After you say <em>"remember my face"</em>, a look compares a new face with your encrypted template; every other face's vector exists for one comparison and is dropped. During a look, for your face only, it notes whether you're looking at the screen and whether your lips are moving, as yes/no values kept in memory for two minutes. No webcam frame is ever kept. <em>"Forget my face"</em> deletes the template.</p>
 </section>
 
 <section id="leaves">
@@ -84,7 +85,13 @@
     <li><strong>The names of the window's buttons and boxes</strong> while Jimmy works out what you asked it to do.</li>
     <li><strong>Once a day, what it needs to keep your wiki</strong> (what Jimmy knows about you): your lists, your questions to it, and window titles.</li>
   </ul>
-  <p>Without a key, none of this is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. A diagnostic report is a file on your disk that you can read; sending it is a step you take yourself, and it holds no captured screens or speech. Jimmy has no telemetry and no account, and its author receives nothing.</p>
+  <p>Without a key, none of this is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. A diagnostic report is a file on your disk that you can read; sending it is a step you take yourself, and it holds no captured screens or speech. Jimmy has no account.</p>
+  <h3>What reaches Jimmy's author</h3>
+  <p>Nothing, unless you ask. Two things can, both handled by a small server the author runs on Cloudflare:</p>
+  <ul>
+    <li><strong>"Help improve Jimmy"</strong> is off by default. When on, once a day it sends numbers only: requests by kind and how long they took, which tools and models ran and which were slow, your profile and camera setting, crashes and a random install ID. Never words, screens, window titles, paths or names; you can read each file in your data folder first. The server keeps raw reports for 60 days.</li>
+    <li><strong>"Send a diagnostic report"</strong> (or "Send now") works only when you press it, even with the switch off. A diagnostic report includes facts about your install and your last 80 requests: what you said to Jimmy, what it did and said back. Your user name is hidden, and nothing captured from the screen or room is added, though an answer can quote what was on screen. A copy stays in <code>data\reports</code>.</li>
+  </ul>
   <div class="callout"><p>On Google's free tier, Google may let human reviewers read what is sent. That is why screenshots stay with NVIDIA unless you choose otherwise.</p></div>
 </section>
 
@@ -135,6 +142,6 @@
   </div>
   <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
 </div>
-<div class="mega" aria-hidden="true">Jimmy</div></footer>
+<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
 <script src="/site.js" defer></script>
 </body></html>
