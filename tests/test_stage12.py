@@ -28,6 +28,7 @@ NOW = int(datetime(2026, 10, 5, 2, 10).timestamp() * 1000)
 T = act.Target
 # No waiting for windows to react in a test, without touching the real time module.
 agent_mod.time = types.SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic)
+agent_mod.config.DIRECT_ACTIONS = False      # D77: these prove the model's path; code's own is in stage 25
 real_now = ask_mod.now_ms
 
 

@@ -18,6 +18,8 @@ import uuid
 from contextlib import closing
 from pathlib import Path
 
+from jimmy.memory import Memory
+
 from . import config
 
 SCHEMA = 1
@@ -67,7 +69,7 @@ def summarize(day: str, db: Path, version: str, settings: dict, crashes: int = 0
         v = via if via in VIAS else "other"
         vias[v] = vias.get(v, 0) + 1
         try:
-            st = json.loads(steps or "[]")
+            st = Memory._read_steps(steps)
         except ValueError:
             st = []
         for s in st if isinstance(st, list) else []:

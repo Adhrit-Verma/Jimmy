@@ -307,11 +307,40 @@ class Memory:
                 scored.append((hit, r["uses"], r["ts"], r))
         return [r for *_, r in sorted(scored, key=lambda x: x[:3], reverse=True)[:n]]
 
+    @staticmethod
+    def _steps_json(steps: list, limit: int = 16000) -> str:
+        """D78: whole steps, shortened if need be. Cutting the JSON text at 8,000 characters left a
+        long task's entry unreadable, and with it `jimmy trace`, the daily numbers and the report."""
+        import json
+        for cut in (10_000, 160, 60):
+            out = json.dumps([{k: (v[:cut] if isinstance(v, str) else json.dumps(v, ensure_ascii=False)[:cut]
+                                   if cut < 10_000 and isinstance(v, (dict, list)) and k != "args" else v)
+                               for k, v in s.items()} for s in steps], ensure_ascii=False)
+            if len(out) <= limit:
+                return out
+        return json.dumps([{"tool": s.get("tool"), "ms": s.get("ms")} for s in steps[:150]])
+
+    @staticmethod
+    def _read_steps(text: str | None) -> list:
+        """The steps of an entry; one cut off by an older version gives the steps before the cut."""
+        import json
+        try:
+            return json.loads(text or "[]")
+        except ValueError:
+            out, at, dec = [], 1, json.JSONDecoder()
+            try:
+                while True:
+                    step, at = dec.raw_decode(text, at)
+                    out.append(step)
+                    at += 2                       # ", "
+            except ValueError:
+                return out
+
     def add_trace(self, t: dict) -> None:
         import json
         self._write("INSERT INTO traces(ts, heard, via, route, steps, said, ms, wait_ms) VALUES (?,?,?,?,?,?,?,?)",
                     (int(t.get("ts") or time.time() * 1000), str(t.get("heard") or "")[:500], t.get("via") or "",
-                     t.get("route") or "", json.dumps(t.get("steps") or [], ensure_ascii=False)[:8000],
+                     t.get("route") or "", self._steps_json(t.get("steps") or []),
                      str(t.get("said") or "")[:500], int(t.get("ms") or 0), int(t.get("wait_ms") or 0)))
         from . import config
         if config.OTEL_FILE:                    # D51 (A10): the same request as OTel spans, locally
@@ -319,11 +348,10 @@ class Memory:
             export(t, config.OTEL_FILE)
 
     def traces(self, n: int = 20) -> list[dict]:
-        import json
         with self._lock:
             rows = [dict(r) for r in self.conn.execute("SELECT * FROM traces ORDER BY id DESC LIMIT ?", (n,))]
         for r in rows:
-            r["steps"] = json.loads(r["steps"] or "[]")
+            r["steps"] = self._read_steps(r["steps"])
         return rows
 
     def recent_turns(self, session: str, n: int) -> list[dict]:

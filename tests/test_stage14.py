@@ -222,6 +222,7 @@ from ambient.agent import Agent  # noqa: E402
 
 T = act.Target
 agent_mod.time = types.SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic)
+agent_mod.config.DIRECT_ACTIONS = False      # D77: these prove the model's path; code's own is in stage 25
 acfg.AUTO_GRACE_S = acfg.STEP_SHOW_S = 0
 
 

@@ -321,6 +321,10 @@ SPECULATIVE_ACTIONS = True
 # waits for a yes, as in D42-D53.
 AUTONOMY = "when_unsure"
 AUTO_GRACE_S = 1.2           # the cursor on the control, "Pressing “Search”… say stop", then it's done
+LOOK_UP_FACTS = False        # D79: "the newest one": a web search by itself before acting (D77). Off in the
+#                              release: run often, it met Google's bot check. Without it the answer says
+#                              "I couldn't confirm it's the newest." unless something read shows it.
+DIRECT_ACTIONS = True        # D77: plain instructions are matched to the window in code, without a model
 AUTO_MIN_FIT = 0.75          # sure only if the user's words hold at least this share of the control's name
 AUTO_MARGIN = 0.25           # ...and no other control fits within this of it (else: "which one?")
 STEP_SHOW_S = 0.6            # D57: the cursor holds on a control this long before each plan action

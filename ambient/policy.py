@@ -47,7 +47,7 @@ def check(name: str, args: dict, task, rejected: list[str], open_apps: list[str]
     targets); `rejected` the controls the user said no to; `open_apps` the window list."""
     from .agent import CAPTCHA, NO_CAPTCHA, RISKY_TOOLS, name_check, name_fits, said_by_user
     target = None
-    if name in ("click", "type_text", "submit"):
+    if name in ("click", "type_text", "submit", "set_control"):
         try:
             i = int(args.get("id"))
         except (TypeError, ValueError):
@@ -59,21 +59,41 @@ def check(name: str, args: dict, task, rejected: list[str], open_apps: list[str]
             # D45: after a maximize the numbers shifted and "click 4" (Maximize) proposed New Tab.
             return Verdict("refuse", say=f"Control {args.get('id')} is now “{target.name}”, not "
                                          f"“{args.get('name')}”: the screen changed. Use the new numbers.")
-        if name == "click":
+        from .agent import _JOINED
+        if name == "click" and not (_JOINED.search(task.question) or getattr(task, "did", None)
+                                    or getattr(task, "plan", None)):
+            # D77: only for a single instruction. In "pick a random playlist from my library" this
+            # swapped every playlist the model chose for the "Your Library" button.
             target = name_check(task.question, target, task.targets)
         if CAPTCHA.search(target.name):
             return Verdict("stop", target, NO_CAPTCHA)
         if target.name in rejected:
             return Verdict("refuse", target, f"The user said no to “{target.name}” a moment ago: pick "
                                              "another control, or look_at_screen.")
-        if target.password and name in ("type_text", "submit"):
+        if not target.enabled:                           # D76: said at once, not after a press that does nothing
+            return Verdict("refuse", target, f"“{target.name}” is greyed out (disabled) now: something else has "
+                                             "to be done first, or it can't be used.")
+        if target.password and name in ("type_text", "submit", "set_control"):
             return Verdict("refuse", target, "Never into a password box.")
-    if name == "type_text" and not said_by_user(str(args.get("text") or ""), task):
+    typed = str(args.get("text") or "").strip()
+    # D77: an address for a site the user named, into an address bar: the same as open_url's rule
+    site = bool(re.fullmatch(r"(?:https?://)?[\w.-]+\.[a-z]{2,}(?:/\S*)?", typed, re.I)) and target is not None \
+        and bool(SEARCHY.search(target.name)) and _host_said(typed if "//" in typed else "https://" + typed,
+                                                             " ".join([task.question, *task.answers]))
+    if name == "type_text" and not site and not said_by_user(typed, task):
         return Verdict("refuse", target, "Not typing that: words the user didn't say. Ask the user what to type.")
     if name in ("focus_window", "window_state", "close_app") and not str(args.get("name") or "").strip():
         return Verdict("refuse", say="Which app? Give its name.")
     if name == "window_state" and args.get("state") not in ("minimize", "maximize", "restore"):
         return Verdict("refuse", say="state is minimize, maximize or restore.")
+    if name == "window_state":
+        # D77: "open Chrome, ..., then minimize it" once proposed minimizing Claude: another app than
+        # the one the user named is never what they meant.
+        said = set(act._words(_said(task)))
+        mine = set(act._words(str(args.get("name"))))
+        named = [a for a in (getattr(task, "apps", None) or []) if set(act._words(a)) & said]
+        if not mine & said and named and not any(set(act._words(a)) & mine for a in named):
+            return Verdict("refuse", say=f"The user didn't name {args.get('name')}: they named {', '.join(named)}.")
     if name == "close_app" and open_apps is not None:
         want = re.sub(r"[^a-z0-9]", "", str(args.get("name")).lower()).replace("google", "")
         have = [re.sub(r"[^a-z0-9]", "", a.lower()).replace("google", "") for a in open_apps]
@@ -115,6 +135,11 @@ def fit(said: str, t: act.Target) -> float:
     return min(1.0, cover + (0.1 if hint and t.kind == hint else 0.0))
 
 
+# The user left the choice to Jimmy: a reversible press needs no "which one?" then.
+ANY_ONE = re.compile(r"\b(?:random|any ?one|any of|whichever|surprise me|your (?:own )?choice|(?:you|u) (?:like|choose|"
+                     r"pick|decide|want))\b", re.I)
+
+
 def _said(task) -> str:
     return " ".join([task.question, *getattr(task, "answers", [])])
 
@@ -129,16 +154,31 @@ def sure(name: str, args: dict, target, task) -> tuple[bool, list]:
         return named and (name == "focus_window" or args.get("state") in ("minimize", "maximize", "restore")), []
     if name == "open_url":
         return True, []                                  # policy.check already asks for a site they didn't name
-    if target is None or name not in ("click", "type_text", "submit"):
+    if target is None or name not in ("click", "type_text", "submit", "set_control"):
         return False, []
     if name in ("type_text", "submit"):
         boxes = [x for x in task.targets if "value" in x.can and SEARCHY.search(x.name)]
+        if re.search(r"\b(?:address|omnibox)\b", target.name, re.I):
+            return True, []                              # D77: a browser's address bar is open_url by another door
         if not SEARCHY.search(target.name):
             return False, []                             # Enter in a chat box sends; typing there asks
         return len(boxes) == 1 or fit(said, target) >= config.AUTO_MIN_FIT, boxes[:3]
+    if ANY_ONE.search(said):
+        return True, []                                  # D77: "any one you like": the choice is Jimmy's
     _MIN, AUTO_MARGIN = config.AUTO_MIN_FIT, config.AUTO_MARGIN
     mine = fit(said, target)
     ranked = sorted(task.targets, key=lambda x: -fit(said, x))   # a box too: "click" on it focuses it (D45)
     close = [x for x in ranked if fit(said, x) >= max(_MIN - AUTO_MARGIN, mine - AUTO_MARGIN)]
     twins = [x for x in close if x is not target and (x.name == target.name or fit(said, x) > mine - AUTO_MARGIN)]
+    from .agent import _JOINED
+    if name == "set_control" or _JOINED.search(said):
+        # D76: "dark mode on and the language to German" names both controls: they aren't rivals.
+        # Rivals share words ("Sign in", "Sign in with Google").
+        words = set(act._words(target.name))
+        twins = [x for x in twins if x.name == target.name or words & set(act._words(x.name))]
+    if name == "set_control":
+        want = str(args.get("value") or "").lower()
+        heard = set(re.findall(r"[\w']+", said.lower()))
+        if want not in ("on", "off") and not set(re.findall(r"[\w']+", want)) & heard:
+            return False, []                             # a value they didn't say
     return mine >= _MIN and not twins, (close or ranked)[:3]

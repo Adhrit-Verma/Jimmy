@@ -6,6 +6,7 @@ import {
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
 import { Dock, Signals, spot } from "./Dock.jsx";
+import { VirtualCursor } from "./Cursor.jsx";   // D78
 import { KINDS, TRY } from "./Help.jsx";   // 1.0.7: each card kind in words, with its own colour
 
 const CARD_MS = 12_000;      // a card fades on its own; × is the only real dismissal
@@ -531,32 +532,6 @@ function EnrolPanel({ e }) {
   );
 }
 
-// D41: Jimmy's own cursor. It glides from the pill to the control Jimmy means and
-// rings it, so you see exactly what a "yes" would press. It never moves your mouse.
-function VirtualCursor({ c }) {
-  const [x, y, w, h] = c.box;
-  return (
-    <motion.div className="pointer-events-none absolute inset-0 z-[105]"
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.3 } }}>
-      <motion.div className="absolute rounded-lg ring-2 ring-sky-400/90 shadow-[0_0_0_6px_rgba(56,189,248,0.15)]"
-        initial={{ opacity: 0, scale: 1.2 }} animate={{ opacity: 1, scale: c.pressed ? 0.92 : 1 }}
-        transition={{ type: "spring", stiffness: 380, damping: 26, delay: c.pressed ? 0 : 0.35 }}
-        style={{ left: x - 4, top: y - 4, width: w + 8, height: h + 8 }} />
-      <motion.div className="absolute flex items-start"
-        initial={{ left: window.innerWidth / 2, top: 10 }} animate={{ left: x + w / 2, top: y + h / 2 }}
-        transition={{ type: "spring", stiffness: 140, damping: 20 }}>
-        <motion.svg width="24" height="24" viewBox="0 0 24 24" animate={{ scale: c.pressed ? 0.8 : 1 }}
-          className="-ml-[3px] -mt-[2px] drop-shadow-[0_2px_8px_rgba(56,189,248,0.7)]">
-          <path d="M3 2l7.5 19 2.6-7.6L21 11z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.3" strokeLinejoin="round" />
-        </motion.svg>
-        <span className="mt-4 whitespace-nowrap rounded-full bg-sky-500/95 px-2 py-0.5 text-[11.5px] font-medium text-white shadow-lg">
-          {c.action === "type" ? "Type into" : "Jimmy"} · {c.label.length > 40 ? `${c.label.slice(0, 38)}…` : c.label}
-        </span>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 // D34: the privacy curtain. Opaque, over everything Jimmy can cover (the main
 // process grows the window to the whole display while it's down).
 function Curtain({ why, busy }) {
@@ -611,6 +586,7 @@ export default function App() {
   const [cursor, setCursor] = useState(null);                                  // D41: Jimmy's own pointer
   const cursorTimer = useRef(null);
   const cursorN = useRef(0);
+  const cursorAt = useRef(null);               // D78: where the pointer last was, across hides
   const enrolTimer = useRef(null);
   const hideTimer = useRef(null);
   const flashTimer = useRef(null);
@@ -688,10 +664,13 @@ export default function App() {
         clearTimeout(cursorTimer.current);
         if (ev.hide) setCursor(null);
         else if (ev.press) {
-          setCursor((c) => (c ? { ...c, pressed: true } : c));
-          cursorTimer.current = setTimeout(() => setCursor(null), 1400);
+          setCursor((c) => (c ? { ...c, pressed: (c.pressed || 0) + 1, typing: null } : c));
+          cursorTimer.current = setTimeout(() => setCursor(null), 4000);   // D78: stays for the next step of a task
+        } else if (ev.typing) {
+          setCursor((c) => (c ? { ...c, typing: ev.typing, typeMs: ev.ms } : c));
+          cursorTimer.current = setTimeout(() => setCursor(null), 4000 + (ev.ms || 0));
         } else if (ev.box) {
-          setCursor({ id: ++cursorN.current, box: ev.box, label: ev.label || "", action: ev.action });
+          setCursor({ id: ++cursorN.current, box: ev.box, label: ev.label || "", action: ev.action, ms: ev.ms, at: cursorAt });
           cursorTimer.current = setTimeout(() => setCursor(null), 30_000);    // the offer's wait (OFFER_WAIT_S)
         }
       }
@@ -778,7 +757,7 @@ export default function App() {
   return (
     <>
       <AnimatePresence>{presence.curtain && <Curtain key="curtain" why={curtainWhy} busy={presence.why === "checking it's you"} />}</AnimatePresence>
-      <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key={cursor.id} c={cursor} />}</AnimatePresence>
+      <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key="cursor" c={cursor} />}</AnimatePresence>
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">
         <Pill quiet={quiet} state={state} mood={mood} prompt={prompt} typing={typing} setTyping={setTyping}

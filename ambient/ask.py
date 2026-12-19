@@ -1205,6 +1205,7 @@ class Asker:
             return "Forgotten. I keep nothing you told me now."
         if o["kind"] == "agent":                                             # D42: go on with the task
             q, src, aid = getattr(self, "_agent_ctx", ("", "voice", "agent"))
+            self.publish({"type": "answer_close"})           # D78: answered: its card leaves the app it covered
             handoff = self._agent_out(self._agent().answer(True), q, src, aid)
             if handoff is not None:
                 self.ask(handoff[1], src, force=handoff)
@@ -1614,6 +1615,11 @@ class Asker:
                 "windows": act.get("windows", lambda: []), "open_apps": act.get("open_apps", lambda: []),
                 "focus_window": act.get("focus_window", nothing), "window_state": act.get("window_state", nothing),
                 "value_of": act.get("value_of", lambda t: None),          # D48: check a typing step
+                "set_control": act.get("set_control", nothing),           # D76: switches, sliders, dropdowns
+                "controls_all": act.get("agent_controls_all", lambda: []), "read_text": act.get("read_text", lambda: ""),
+                **({"now_playing": act["now_playing"]} if "now_playing" in act else {}),          # D77
+                "press_twin": act.get("press_twin", lambda t: ""),                                # D78
+                "find_in_lists": act.get("find_in_lists", lambda want: []),
                 "screen_text": act.get("screen_text", lambda: ""),        # D51: OCR, no controls
                 "recipes": act.get("recipes", lambda app, q: ""),         # D51: what worked before
                 "learned": act.get("learned", lambda app, q, steps: None),
@@ -2086,6 +2092,7 @@ class Asker:
                 # D45: Jimmy asked; this is the answer, even a plain "Yes." or "the first one"
                 # (they route as commands/navigation, and "Yes." got "Nothing to confirm.").
                 self._trace["route"] = "agent: your answer"
+                self.publish({"type": "answer_close"})       # D78: answered: its card leaves the app it covered
                 handoff = self._agent_out(ag.answer(None, question), question, source, aid)
                 if handoff is None:
                     return

@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, power, screen, selfcheck
+from . import config, media, power, screen, selfcheck
 from .db import Store, now_ms
 from .redact import Exclusions, FaceStage, is_own_window
 
@@ -648,15 +648,43 @@ class ContextBus:
             return app_name(aw.app) if aw.app else "", "(a window Jimmy doesn't read)", None
         r = wintypes.RECT()
         screen.user32.GetWindowRect(aw.hwnd, byref(r))
-        return app_name(aw.app), aw.title, (r.left, r.top, r.right, r.bottom)
+        return self._app_label(aw.app, aw.title), aw.title, (r.left, r.top, r.right, r.bottom)
 
-    def agent_controls(self) -> list:
+    def read_window_text(self) -> str:
+        """D76: what the window in front says, for the agent's read_window. Never an excluded one."""
+        from . import act
+        aw = self.agent_aw()
+        if not aw.hwnd or self.exclusions.check(app=aw.app, title=aw.title):
+            return ""
+        try:
+            try:
+                return act.read_text(aw.hwnd)
+            except Exception:                      # a page in the middle of loading: once more
+                time.sleep(0.4)
+                return act.read_text(aw.hwnd)
+        except Exception as exc:
+            print(f"[agent] read: {type(exc).__name__}: {exc}")
+            return ""
+
+    def find_in_lists(self, want: str) -> list:
+        """D76: a row of a long list that isn't on screen (nor, in a virtual list, made yet)."""
         from . import act
         aw = self.agent_aw()
         if not aw.hwnd or self.exclusions.check(app=aw.app, title=aw.title):
             return []
         try:
-            return act.controls(aw.hwnd)
+            return act.find_in_lists(aw.hwnd, want)
+        except Exception as exc:
+            print(f"[agent] lists: {type(exc).__name__}: {exc}")
+            return []
+
+    def agent_controls(self, offscreen: bool = False) -> list:
+        from . import act
+        aw = self.agent_aw()
+        if not aw.hwnd or self.exclusions.check(app=aw.app, title=aw.title):
+            return []
+        try:
+            return act.controls(aw.hwnd, offscreen=offscreen)
         except Exception as exc:
             print(f"[agent] controls: {type(exc).__name__}: {exc}")
             return []
@@ -672,13 +700,22 @@ class ContextBus:
             return []
         return [w for w in wins if not self.exclusions.check(app=w[1], title=w[2]) and not is_own_window(w[1], w[2])]
 
+    @staticmethod
+    def _app_label(exe: str, title: str) -> str:
+        """D78: Store apps (Settings, Calculator) all run in ApplicationFrameHost and were all called
+        "Windows app": their title is their name."""
+        from .insights import app_name
+        if Path(exe or "").name.lower() == "applicationframehost.exe" and title:
+            return title.split(" - ")[-1][:40]
+        return app_name(exe)
+
     def windows_text(self) -> list[tuple[str, str]]:
         from .insights import app_name
-        return [(app_name(exe), title) for _, exe, title, _ in self._windows()]
+        return [(self._app_label(exe, title), title) for _, exe, title, _ in self._windows()]
 
     def open_apps(self) -> list[str]:
         from .insights import app_name
-        return list(dict.fromkeys(app_name(exe) for _, exe, _, _ in self._windows()))
+        return list(dict.fromkeys(self._app_label(exe, title) for _, exe, title, _ in self._windows()))
 
     def _value_of(self, target) -> str | None:
         from . import act
@@ -720,10 +757,51 @@ class ContextBus:
         except Exception as exc:
             print(f"[audio] prompt: {type(exc).__name__}: {exc}")
 
-    def show_cursor(self, target, action: str) -> None:
-        if self._api:
-            self._api.publish({"type": "cursor", "rect": list(target.rect), "label": target.name, "action": action})
+    def show_cursor(self, target, action: str) -> float:
+        """D78: send Jimmy's cursor to a control; seconds until it's there. A longer way takes
+        longer, but not in proportion (Fitts). Asked twice for the same control: no second move."""
+        now, rect = time.monotonic(), tuple(target.rect)
         self._last_act_ms = now_ms()
+        if not self._api or target.offscreen:
+            return 0.0
+        last = getattr(self, "_cursor", None)                # (rect, centre, arrives at)
+        if last and last[0] == rect and now - last[2] < 4:
+            return max(0.0, last[2] - now)
+        x, y = target.center
+        w = getattr(self, "_screen_w", None) or 1920
+        fx, fy = last[1] if last and now - last[2] < 20 else (w / 2, 24)      # else out of the pill
+        ms = int(min(680, 240 + 14 * (abs(x - fx) + abs(y - fy)) ** 0.5))
+        self._cursor = (rect, (x, y), now + ms / 1000)
+        self._api.publish({"type": "cursor", "rect": list(rect), "label": target.name, "action": action, "ms": ms})
+        return ms / 1000
+
+    def _at_target(self, target, action: str, typing: str = "") -> float:
+        """The cursor has arrived: show the press, or the typing (seconds it takes)."""
+        if not self._api or target.offscreen:
+            return 0.0
+        time.sleep(self.show_cursor(target, action))
+        if not typing:
+            self._api.publish({"type": "cursor", "press": True})
+            time.sleep(0.07)                                 # the press is seen, then felt
+            return 0.0
+        ms = int(max(300, min(1100, 34 * len(typing))))
+        self._api.publish({"type": "cursor", "typing": typing[:200], "ms": ms})
+        return ms / 1000
+
+    def agent_perform(self, target, text: str | None) -> str:
+        from . import act
+        secs = self._at_target(target, "type" if text is not None else "click", text or "")
+        return act.perform(target.hwnd, target, text, secs)
+
+    def agent_set(self, target, want: str) -> str:
+        from . import act
+        self._at_target(target, "click")
+        return act.set_control(target.hwnd, target, want)
+
+    def agent_submit(self, target) -> str:
+        from . import act
+        self._at_target(target, "click")
+        return act.submit(target.hwnd, target)
 
     def open_url(self, url: str) -> str:
         import os
@@ -837,9 +915,7 @@ class ContextBus:
             return f"I can't find “{phrase}” in this window."
         if text is not None and t.password:
             return "I never type into password boxes."
-        if self._api:
-            self._api.publish({"type": "cursor", "rect": list(t.rect), "label": t.name,
-                               "action": "type" if text is not None else "click"})
+        self.show_cursor(t, "type" if text is not None else "click")
         if self._asker:
             self._asker.make_offer("act", {"hwnd": aw.hwnd, "target": t, "text": text}, bare=True)
         warn = " Careful: that can't be undone." if act.RISKY.search(f"{t.name} {phrase}") else ""
@@ -850,11 +926,10 @@ class ContextBus:
         """Your yes: do it through the control's own pattern (act.perform)."""
         from . import act
         try:
-            said = act.perform(data["hwnd"], data["target"], data.get("text"))
+            secs = self._at_target(data["target"], "click", data.get("text") or "")
+            said = act.perform(data["hwnd"], data["target"], data.get("text"), secs)
         except Exception as exc:
             said = f"That didn't work: {type(exc).__name__}."
-        if self._api:
-            self._api.publish({"type": "cursor", "press": True})
         print(f"[act] {data['target'].kind} {data['target'].name!r}: {said}")
         return said
 
@@ -1147,8 +1222,7 @@ class ContextBus:
         from jimmy import wiki
 
         from .act import close_app, open_app
-        from .act import perform as act_perform
-        from .act import submit as act_submit
+        from .act import press_twin as act_twin
         from .audio import NOT_CALL_APPS
 
         from .ask import Asker, make_voice
@@ -1233,8 +1307,13 @@ class ContextBus:
                                      "window_state": lambda name, state: self.window_action(name, state),
                                      "status": lambda: self.status_text(mem), "look": self.look,
                                      "open_url_any": self.open_url, "close_app": close_app,
-                                     "perform_target": lambda t, text: act_perform(t.hwnd, t, text),
-                                     "submit_target": lambda t: act_submit(t.hwnd, t),
+                                     "perform_target": self.agent_perform,                 # D78: arrive, then press or type
+                                     "submit_target": self.agent_submit,
+                                     "set_control": self.agent_set,       # D76
+                                     "agent_controls_all": lambda: self.agent_controls(offscreen=True),
+                                     "read_text": self.read_window_text, "find_in_lists": self.find_in_lists,
+                                     "press_twin": lambda t: act_twin(t.hwnd, t),                   # D78
+                                     "now_playing": media.now_playing,                              # D77
                                      "show_cursor": self.show_cursor,
                                      "trace": mem.add_trace, "traces": mem.traces,
                                      "wiki_index": lambda: wiki.index_text(), "wiki": wiki.read,

@@ -55,7 +55,9 @@ REASONING_EFFORT = os.environ.get("JIMMY_REASONING") or "low"
 # 1.4 s, so it drives the agent. nemotron-3.5-lightning took 45-66 s and wrote
 # garbage. The endpoint's public model list is NOT what an account can use: several
 # listed models return 404 or time out. Measure before switching.
-NVIDIA_MODEL, NVIDIA_TOOLS_MODEL = "nvidia/nemotron-3-ultra-550b-a55b", "openai/gpt-oss-20b"
+# 2026-12-19 (D76): gpt-oss-20b is retired too (HTTP 410). On the same 130 commands:
+# qwen4-35b-a3b 112, median 1.0 s; nemotron-3.5-lightning 109, 0.9 s.
+NVIDIA_MODEL, NVIDIA_TOOLS_MODEL = "nvidia/nemotron-3-ultra-550b-a55b", "qwen/qwen4-35b-a3b"
 # 1.0.10 (D73), measured 2026-12-12: gemini-3.8-flash 26 s (a timeout) on its first call, then
 # 0.6 s; 3.5-flash-lite 0.6-1.0 s every call; 3.6-flash 1.8-3.1 s. The owner's one request that
 # day waited 9.6 s for 3.8 to give way. 3.5 Flash-Lite already ran every Gemini eval (D58).
@@ -98,7 +100,9 @@ THINKING = False
 VISION_MODELS = tuple(filter(None, (os.environ.get("JIMMY_VISION_MODEL"),
                                     *((MODEL,) if OPENAI or (GEMINI and GEMINI_SCREENSHOTS) else (
                                         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-                                        "meta/llama-3.2-11b-vision-instruct")))))
+                                        # 2026-12-19: llama-3.2-11b-vision is retired (410). These two exist but
+                                        # couldn't be measured: every picture call said 503 that day (D78).
+                                        "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b")))))
 VISION_READ_TIMEOUT_S = 20.0
 TEMPERATURE = 0.3
 MAX_TOKENS = 600
@@ -135,7 +139,10 @@ CARD_ENGINE = os.environ.get("JIMMY_CARD_ENGINE") or "local"   # "local" | "clou
 # D51 (A8): a local Ollama model as the last fallback for an agent step, after the cloud's
 # two (the cloud down or too slow). Empty = off. Must replace the cards model in VRAM, not
 # sit beside it (e.g. qwen3:4b for both): measure eval_tools.py, the card set and VRAM first.
-LOCAL_TOOLS_MODEL = os.environ.get("JIMMY_LOCAL_TOOLS") or ""
+# D77, measured: qwen3:4b-instruct-2507 at 8k context (Modelfile: num_ctx 8192) did 7 of 11 whole
+# tasks on a real window, ~3 s a step, 3.8 GB (the cloud: 10 of 11, ~1 s). So never first, and not
+# for a *slow* cloud: only when every cloud model has failed. Not pulled: that step just fails.
+LOCAL_TOOLS_MODEL = os.environ.get("JIMMY_LOCAL_TOOLS", "qwen3-4b-instruct-8k")
 # RECALL needs two yeses (D22): the local model filters, the cloud confirms. Only
 # the few local yeses leave the laptop. "none" = local only (lower precision).
 RECALL_VERIFY = os.environ.get("JIMMY_RECALL_VERIFY") or "cloud"

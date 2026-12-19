@@ -440,7 +440,10 @@ class LLM:
         return self.backup.chat_tools(messages, tools, max_tokens=max_tokens, temperature=temperature)
 
     def _tools_once(self, messages, tools, max_tokens, temperature, model) -> dict:
-        body = {**self._body(messages, False, max_tokens, temperature, False), "tools": tools, "tool_choice": "auto",
+        body = {**self._body(messages, False, max_tokens, temperature, False), "tools": tools,
+                # D76: "auto" let a step come back as prose ("I'll set all four for you.") with nothing
+                # done; answering is a tool too (`reply`). An endpoint that refuses it gets "auto".
+                "tool_choice": "auto" if getattr(self, "_no_required", False) else "required",
                 "model": model or self.tools_model or self.model}
         for attempt in range(self._tries()):
             try:
@@ -455,6 +458,11 @@ class LLM:
                 continue
             if self._gone(resp, body):
                 continue
+            if resp.status_code in (400, 422) and body["tool_choice"] == "required":
+                resp2 = self._http().post("/chat/completions", json={**body, "tool_choice": "auto"},
+                                          **self._deadline(False))
+                if resp2.status_code == 200:
+                    self._no_required, resp = True, resp2
             if resp.status_code != 200:
                 raise self._fail(resp)
             msg = self._message(resp)

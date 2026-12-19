@@ -61,6 +61,7 @@ def test_plan_once_then_steps():
     ag = Agent(llm, env(did))
     ag_time = __import__("ambient.agent", fromlist=["x"])
     ag_time.time.sleep = lambda s: None                     # no waiting for windows in a test
+    ag_time.config.DIRECT_ACTIONS = False        # D77: these prove the model's path; code's own is in stage 25
     out = ag.start("search for carryminati")
     assert out.kind == "await" and out.say.startswith("Here's the plan: 1. type carryminati.") and not did
     out = ag.answer(True)

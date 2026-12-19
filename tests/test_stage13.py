@@ -26,6 +26,7 @@ from ambient.db import Store  # noqa: E402
 NOW = int(datetime(2026, 10, 7, 21, 0).timestamp() * 1000)
 T = act.Target
 agent_mod.time = types.SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic)
+agent_mod.config.DIRECT_ACTIONS = False      # D77: these prove the model's path; code's own is in stage 25
 real_now = ask_mod.now_ms
 
 
@@ -83,6 +84,7 @@ class _El:
                       offscreen=offscreen, help=help_text)
         self.parent = parent
         self.CurrentIsPassword = self.CachedIsPassword = password
+        self.CachedIsEnabled, self.CachedAutomationId = True, ""          # D76
         self.CachedIsOffscreen, self.CachedName, self.CachedHelpText = offscreen, name, help_text
         self.CachedBoundingRectangle = self.p["rect"]
         self.CachedControlType = {"ButtonControl": 1, "EditControl": 2, "HyperlinkControl": 3,
@@ -143,7 +145,10 @@ def fake_uia(elements, calls):
         "NameProperty", "ControlTypeProperty", "BoundingRectangleProperty", "IsOffscreenProperty",
         "IsPasswordProperty", "HelpTextProperty", "IsInvokePatternAvailableProperty",
         "IsTogglePatternAvailableProperty", "IsSelectionItemPatternAvailableProperty",
-        "IsExpandCollapsePatternAvailableProperty", "IsValuePatternAvailableProperty")})
+        "IsExpandCollapsePatternAvailableProperty", "IsValuePatternAvailableProperty",
+        "IsRangeValuePatternAvailableProperty", "IsEnabledProperty", "AutomationIdProperty",      # D76
+        "ToggleToggleStateProperty", "SelectionItemIsSelectedProperty", "ExpandCollapseExpandCollapseStateProperty",
+        "ValueValueProperty", "RangeValueValueProperty")})
     mod.ControlTypeNames = {1: "ButtonControl", 2: "EditControl", 3: "HyperlinkControl", 4: "TitleBarControl"}
     mod.ControlFromHandle = lambda h: Root
     mod.UIAutomationInitializerInThread = contextmanager(lambda: (yield))
@@ -620,7 +625,8 @@ def test_d51_recipes_names_only_and_forgotten():
     try:
         llm = Script(call("plan", steps=["type", "search"], actions=[
             {"tool": "type_text", "id": 1, "name": "Search", "text": "carryminati"},
-            {"tool": "submit", "id": 1, "name": "Search"}]), call("done", summary="Searched."))
+            {"tool": "submit", "id": 1, "name": "Search"}]), call("done", summary="Searched."),
+            call("done", summary="Searched."))     # D76: asked once more: this window isn't YouTube
         ag = Agent(llm, e)
         ag.start("search carryminati on youtube")
         ag.answer(True)
