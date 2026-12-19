@@ -46,7 +46,7 @@
 <!-- hero + the film -->
 <section class="hero" data-tone="idle" data-status="On">
   <div class="wrap hero-head">
-    <a class="chip-new" href="/changelog/"><span class="dot" aria-hidden="true"></span>Jimmy 1.0.12<span class="sep" aria-hidden="true"></span>now it shows you what it's doing</a>
+    <a class="chip-new" href="/changelog/"><span class="dot" aria-hidden="true"></span>Jimmy 2.0<span class="sep" aria-hidden="true"></span>now it finishes the whole task</a>
     <h1 data-words-in>Your PC forgets. <i>Jimmy remembers.</i></h1>
     <p class="lede">A quiet assistant for Windows. It remembers what you saw and heard, finds it when you ask out loud, and the rest of the time says nothing.</p>
     <div class="cta">
@@ -206,31 +206,26 @@
     <div class="copy" data-reveal>
       <p class="eyebrow">Act</p>
       <h2 id="act-h">It <i>acts.</i></h2>
-      <p class="lede">Ask it to do something on screen. Jimmy uses its own cursor through Windows' accessibility interface, never your mouse, and checks every step.</p>
+      <p class="lede">Say the whole thing in one sentence. Jimmy works through it with its own cursor, through Windows' accessibility interface, never your mouse.</p>
       <ul class="ticks">
-        <li><svg class="i"><use href="#i-check"/></svg>Not sure which one you meant? It asks.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Anything that can't be undone waits for your "yes".</li>
+        <li><svg class="i"><use href="#i-check"/></svg>One "yes" covers the task. Anything that can't be undone still asks on its own.</li>
+        <li><svg class="i"><use href="#i-check"/></svg>Plain instructions need no AI model: code matches your words to the buttons.</li>
+        <li><svg class="i"><use href="#i-check"/></svg>It checks before it says "done", and tells you when something didn't work.</li>
         <li><svg class="i"><use href="#i-check"/></svg>Never into a password box. The rules are code, not a prompt.</li>
       </ul>
     </div>
-    <div class="visual desk2" id="desk2" data-reveal>
-      <div class="askpill small"><span class="dot"></span><b>Jimmy,</b><span>open the Goa trip folder</span></div>
-      <div class="folders">
-        <span class="folder" data-n="invoices"><svg class="i"><use href="#i-folder"/></svg>Invoices</span>
-        <span class="folder" data-n="music"><svg class="i"><use href="#i-folder"/></svg>Music</span>
-        <span class="folder" data-n="thesis"><svg class="i"><use href="#i-folder"/></svg>Thesis</span>
-        <span class="folder" data-n="goa25"><svg class="i"><use href="#i-folder"/></svg>Goa trip 2025</span>
-        <span class="folder" data-n="goa"><svg class="i"><use href="#i-folder"/></svg>Goa trip</span>
-        <span class="folder" data-n="resume"><svg class="i"><use href="#i-folder"/></svg>Resume</span>
+    <div class="visual desk2" id="desk2" data-reveal role="img" aria-label="A demonstration: asked in one sentence, Jimmy's cursor glides through a settings window, types the name Asha after one yes, turns dark mode on, sets the volume to 70 and the language to Hindi.">
+      <div class="askpill small"><span class="dot"></span><b>Jimmy,</b><span>set my name to Asha, dark mode on, volume to 70 and language to Hindi</span></div>
+      <div class="setwin" id="setwin">
+        <header><i></i><i></i><i></i><b>Settings</b></header>
+        <div class="srow"><span>Display name</span><span class="sbox" data-c="name"><em id="sname">Guest</em></span></div>
+        <div class="srow"><span>Dark mode</span><span class="sswitch" data-c="dark"><i></i></span></div>
+        <div class="srow"><span>Volume</span><span class="sslide" data-c="vol"><i></i><b></b></span></div>
+        <div class="srow"><span>Language</span><span class="sbox drop" data-c="lang"><em id="slang">English</em><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></span></div>
       </div>
-      <div class="which" id="which">
-        <b>Which one?</b>
-        <button type="button" data-pick="goa"><span>1</span>Goa trip</button>
-        <button type="button" data-pick="goa25"><span>2</span>Goa trip 2025</button>
-      </div>
-      <div class="opened" id="opened" aria-hidden="true"><b id="opened-name">Goa trip</b><div><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <div class="vcur" id="vcur" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.6L21 11z"/></svg><span>Jimmy</span></div>
-      <p class="fine desk-note" id="desk-note" aria-live="polite">Pick one, or wait and see.</p>
+      <div class="okay" id="okay"><b>Type “Asha” into “Display name”?</b><span>Say yes, and I'll do the rest on my own.</span></div>
+      <div class="vcur" id="vcur" aria-hidden="true"><div class="vring"></div><svg viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.6L21 11z"/></svg><span class="vlabel" id="vlabel">Jimmy</span><span class="vtype" id="vtype"><em></em><i></i></span></div>
+      <div class="desk-foot"><p class="fine desk-note" id="desk-note"></p><button type="button" class="mini" id="desk-again">Again</button></div>
     </div>
   </div>
 </section>

@@ -291,52 +291,72 @@
     }, { threshold: 0.35 });
   }
 
-  /* ---------- act: a question, a pick, Jimmy's cursor ---------- */
+  /* ---------- act: one sentence, done with Jimmy's cursor ---------- */
   var desk = $('#desk2');
   if (desk) {
-    var which = $('#which'), opened = $('#opened'), cur = $('#vcur'), note = $('#desk-note'), acting = scene(), picked = null;
-    var folder = function (n) { return $('.folder[data-n="' + n + '"]', desk); };
-    var names = { goa: 'Goa trip', goa25: 'Goa trip 2025' };
-    var aim = function (el) {
-      var a = desk.getBoundingClientRect(), b = el.getBoundingClientRect();
-      cur.style.transform = 'translate(' + (b.left - a.left + b.width / 2) + 'px,' + (b.top - a.top + b.height / 2) + 'px)';
+    var win = $('#setwin'), okay = $('#okay'), cur = $('#vcur'), note = $('#desk-note'), typed = $('#vtype em'), acting = scene();
+    var at = null, move = 0;
+    var part = function (n) { return $('[data-c="' + n + '"]', desk); };
+    var put = function (p, lean) { at = p; cur.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) rotate(' + (lean || 0) + 'deg)'; };
+    var inOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+    // The app's own move: from where it is, on a slight curve, ease in and out, longer ways a little slower.
+    var glide = function (n, label, wait) {
+      var el = part(n), a = desk.getBoundingClientRect(), b = el.getBoundingClientRect();
+      var from = at || [a.width / 2, 24], to = [b.left - a.left + Math.min(b.width / 2, 46), b.top - a.top + b.height / 2];
+      var dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy) || 1, bow = Math.min(60, d * 0.16) * (dx >= 0 ? -1 : 1);
+      var mid = [(from[0] + to[0]) / 2 - dy / d * bow, (from[1] + to[1]) / 2 + dx / d * bow];
+      var ms = Math.min(760, 320 + 16 * Math.sqrt(Math.abs(dx) + Math.abs(dy))), t0 = performance.now(), mine = ++move;
+      cur.classList.remove('press', 'typing'); cur.classList.add('on'); cur.classList.toggle('left', to[0] + 170 > a.width); $('#vlabel').textContent = 'Jimmy · ' + label;
+      $$('.aim', desk).forEach(function (x) { x.classList.remove('aim'); });
+      (function step(now) {
+        if (mine !== move) return;
+        var r = clamp((now - t0) / ms, 0, 1), t = inOut(r), u = 1 - t;
+        put([u * u * from[0] + 2 * u * t * mid[0] + t * t * to[0], u * u * from[1] + 2 * u * t * mid[1] + t * t * to[1]],
+          Math.sin(Math.PI * t) * clamp(dx / 22, -12, 12));
+        if (r > 0.6) el.classList.add('aim');
+        if (r < 1) raf(step);
+      })(t0);
+      return wait(ms + 90);
+    };
+    var press = function () { cur.classList.remove('press'); void cur.offsetWidth; cur.classList.add('press'); };
+    var type = function (text, wait) {
+      var i = 0; typed.textContent = ''; $('#sname').textContent = ''; cur.classList.add('typing');
+      return (function next() {
+        if (i >= text.length) return wait(420);
+        var ch = document.createElement('span'); ch.textContent = text[i++]; typed.appendChild(ch); $('#sname').textContent = text.slice(0, i);
+        return wait(125).then(next);
+      })();
+    };
+    var finish = function () {
+      win.classList.add('dark', 'loud'); $('#sname').textContent = 'Asha'; $('#slang').textContent = 'Hindi';
+      note.textContent = 'Done: name Asha, dark mode on, volume 70, language Hindi.';
     };
     var reset = function () {
-      which.classList.remove('on'); opened.classList.remove('on'); cur.classList.remove('on'); cur.style.transform = '';
-      $$('.folder', desk).forEach(function (x) { x.classList.remove('match', 'pressed'); });
-      note.textContent = 'Pick one, or wait and see.';
-    };
-    var open = function (n, wait) {
-      which.classList.remove('on'); cur.classList.add('on'); aim(folder(n));
-      return wait(motion ? 1000 : 0).then(function () {
-        folder(n).classList.add('pressed');
-        $$('.folder', desk).forEach(function (x) { if (x.dataset.n !== n) x.classList.remove('match'); });
-        return wait(motion ? 350 : 0);
-      }).then(function () {
-        $('#opened-name').textContent = names[n]; opened.classList.add('on'); note.textContent = 'Opened ' + names[n] + '.';
-      });
+      move++; at = null; win.classList.remove('dark', 'loud'); okay.classList.remove('on'); cur.classList.remove('on', 'press', 'typing');
+      $('#sname').textContent = 'Guest'; $('#slang').textContent = 'English'; note.textContent = '';
+      $$('.aim', desk).forEach(function (x) { x.classList.remove('aim'); });
     };
     var play = function (wait) {
-      reset(); picked = null;
-      return wait(900).then(function () {
-        folder('goa').classList.add('match'); folder('goa25').classList.add('match'); which.classList.add('on');
-        return wait(4200);
-      }).then(function () {
-        if (!picked) note.textContent = 'You: "the first one."';
-        return open(picked || 'goa', wait);
-      }).then(function () { return wait(3800); }).then(function () { return play(wait); });
+      reset();
+      return wait(900).then(function () { return glide('name', 'Display name', wait); })
+        .then(function () { okay.classList.add('on'); return wait(1900); })
+        .then(function () { note.textContent = 'You: "yes."'; return wait(700); })
+        .then(function () { okay.classList.remove('on'); press(); return wait(220); })
+        .then(function () { return type('Asha', wait); })
+        .then(function () { return glide('dark', 'Dark mode', wait); })
+        .then(function () { press(); win.classList.add('dark'); return wait(480); })
+        .then(function () { return glide('vol', 'Volume', wait); })
+        .then(function () { press(); win.classList.add('loud'); return wait(560); })
+        .then(function () { return glide('lang', 'Language', wait); })
+        .then(function () { press(); $('#slang').textContent = 'Hindi'; return wait(480); })
+        .then(function () { finish(); return wait(900); })
+        .then(function () { cur.classList.remove('on'); $$('.aim', desk).forEach(function (x) { x.classList.remove('aim'); }); return wait(4200); })
+        .then(function () { return play(wait); });
     };
-    $$('[data-pick]', desk).forEach(function (b) {
-      b.addEventListener('click', function () {
-        picked = b.dataset.pick;
-        acting.start(function (wait) {
-          opened.classList.remove('on'); note.textContent = 'You: "' + (picked === 'goa' ? 'the first one' : 'the second one') + '."';
-          return open(picked, wait).then(function () { return wait(3800); }).then(function () { return motion ? play(wait) : null; });
-        });
-      });
-    });
-    if (motion) watch(desk, function (v) { if (v) acting.start(play); else acting.stop(); }, { threshold: 0.45 });
-    else { which.classList.add('on'); folder('goa').classList.add('match'); folder('goa25').classList.add('match'); }
+    if (motion) {
+      watch(desk, function (v) { if (v) acting.start(play); else acting.stop(); }, { threshold: 0.45 });
+      $('#desk-again').addEventListener('click', function () { acting.start(play); });
+    } else { finish(); $('#desk-again').hidden = true; }
   }
 
   /* ---------- the camera: only when you walk away ---------- */

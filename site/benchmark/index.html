@@ -90,6 +90,14 @@
     <tr><td>Gemini chain (D58)</td><td class="num">122 / 130</td><td>124 picked the right tool; median 1.5 s.</td></tr>
   </tbody></table></div>
   <p><strong>Whole tasks:</strong> on 2026-11-01 Gemini first managed 4 of 8 in 143 s and NVIDIA 5 of 8 in 167 s, under the same conditions. Both failed "close this tab" the same way, and the cause was Jimmy, not the model: "yes" pressed a different tab from the one the cursor showed. After that fix and a second one, Gemini did <strong>8 of 8 in 42 s</strong>.</p>
+  <p><strong>A real window</strong> (D76–D77, 2026-12-19): eleven whole tasks in a small Windows app made for the test, with tabs, dropdowns, a slider, a long list and a greyed-out button. The app's own saved state decides whether a task passed, not what Jimmy says.</p>
+  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
+    <tr><td>Whole tasks done</td><td class="num">10–11 of 11</td><td>Every run after the fixes. The first run was 3 of 10, while the invented screens above still said 8 of 8.</td></tr>
+    <tr><td>Four settings in one sentence</td><td class="num">2.1 s</td><td>Was 22–29 s. No model call. The work alone: the cursor's glide and the moment to say "stop" come on top.</td></tr>
+    <tr><td>One dropdown</td><td class="num">0.19 s</td><td>Was 4–5 s: the lookup searched the whole desktop, and the automation library waited half a second after each action.</td></tr>
+    <tr><td>A local model instead (Qwen3 4B)</td><td class="num">7 of 11</td><td>About 3 s a step on the laptop's GPU, against about 1 s in the cloud. It's only used when every cloud model has failed.</td></tr>
+  </tbody></table></div>
+  <p><strong>Real apps, one laptop, one day:</strong> Calculator, Spotify, Chrome with Wikipedia, File Explorer, Windows Settings and YouTube. Six tasks, 12 to 53 seconds each. All six ended right; Settings and YouTube needed fixes first, and File Explorer missed a newer file inside a collapsed group.</p>
   <p><strong>Tools per step:</strong> 19 core tools, about 1,400 tokens, instead of all 54 at about 3,300 (D48). A two-step screen task takes 2 model calls instead of 4 (D49).</p>
 </section>
 
@@ -121,6 +129,9 @@
     <li><strong>RECALL cards are proven only synthetically.</strong> The recorded data had no real repeat of an earlier page to find.</li>
     <li><strong>Hindi accuracy on real speech</strong> has not been measured.</li>
     <li><strong>A "full working day"</strong> has not been captured end to end in one run; the longest recorded run was 66 minutes.</li>
+    <li><strong>Apps it hasn't met.</strong> Each new app tried so far turned up something to fix. Expect some misses, and tell it "stop" when it goes the wrong way.</li>
+    <li><strong>Long tasks are slow</strong>: 25 to 50 seconds across two or three apps, longer when the free models are busy.</li>
+    <li><strong>"The newest", "the cheapest".</strong> Jimmy doesn't look these up by itself yet. It says when it couldn't confirm one.</li>
     <li><strong>One machine.</strong> None of this has been measured on a second PC yet.</li>
   </ul>
 </section>
