@@ -3009,3 +3009,126 @@ mark in `<data>\cache` lets the next start through). Every start logs its argume
 after sign-in it came, and the diagnostic report lists everything that can start Jimmy (Run and
 StartupApproved entries, the Startup folder, scheduled tasks, Windows' restart-apps setting), so the
 next report shows which one it was.
+
+---
+
+## D76 — Hands that see state, and an agent judged by a real window (for 2.0)
+
+The invented-screen eval said 8/8. The same agent on a real window (`tests/eval_desktop.py`: a small
+WPF app of ours with tabs, dropdowns, a slider, a greyed-out button, a virtual list, a slow load; it
+writes its true state to a file, which judges the task) did **3/10**. What was wrong, and is fixed:
+
+- **It stopped after the first action and said done** (D45's "a lone action ends with itself"). It
+  goes on now when the request names more than that control and joins parts or the control only leads
+  somewhere (`more_to_do`). A single "click sign in" still ends with itself.
+- **It claimed work it hadn't done.** `done` is compared once with the actions that really ran
+  (`untouched`); a promise in prose ("I'll set all four") isn't an action; each step must pick a
+  tool (`tool_choice: required`, "auto" only for an endpoint that refuses it).
+- **It saw names, not state.** One cached read now also brings on/off, selected, open/closed, value,
+  disabled, the app's own id for nameless icons, and what's below the fold. Long digit runs are masked;
+  password boxes are never read.
+- **New tools:** `set_control` (switch, slider, dropdown: reads first, reads back), `read_window`,
+  `wait_for`, `type_text` with append. `find_controls` scrolls, and asks a virtual list for rows that
+  don't exist yet (`ItemContainerPattern`, else paging). Still UI Automation patterns only:
+  invariant 12 stands (no mouse, no key but Enter, nothing typed the user didn't say).
+- **The wrong twin.** WPF lists a dropdown's option twice and only one can be picked: `_locate` now
+  matches what a control can do, not only its name, and closes the dropdown (WPF commits then).
+- **Wandering.** A control still greyed out at the second try ends the task with that; an action that
+  changed nothing twice is called out; each result says what's new, gone or changed.
+- **Fixed sleeps** (0.8 s a click, 0.6 s a look, 1.5 s an app) became short polls until the window is
+  still. A slow step asks the second model after 5 s, not 8.
+- **Fewer questions:** controls named side by side ("dark mode on and the language to German") aren't
+  rivals unless their names share words; a value the user didn't say still asks.
+
+**Measured (2026-12-19):** real window 10/11 on three Gemini runs in a row and 10/11 on NVIDIA; the 130
+real commands **124/130** on Gemini (122 before), median 1.0 s. The miss each time: "activate the
+plan" from another tab, without naming the tab. The invented eval: 7/8; `what_is_running` now answers
+from `<open>` without the `list_windows` call its frozen label wants.
+
+**NVIDIA retired `openai/gpt-oss-20b`** (HTTP 410), Jimmy's tool model there and Gemini's backup. Now
+`qwen/qwen4-35b-a3b`: 112/130, median 1.0 s (`nemotron-3.5-lightning-30b-a3b`: 109, 0.9 s; gpt-oss had 120).
+
+**Left for the human:** carrying text Jimmy *read* into another app ("put the total in my note") is
+refused by invariant 12, "never text the user didn't say". Not tried: third-party apps end to end.
+
+---
+
+## D77 — Plain instructions without a model; real apps; nothing claimed that wasn't checked (for 2.0)
+
+**Where the time went.** The owner asked for local models against slow replies. Measured first: in a
+50 s task the cloud model took ~16 s. `uiautomation` sleeps 0.5 s after every pattern call unless told
+`waitTime=0`, and the dropdown lookup searched the whole desktop (4-5 s; now 0.19 s).
+
+**The local model** (`qwen3:4b-instruct-2507`, 8k context, 3.8 GB): 7 of 11 real-window tasks at ~3 s a
+step, against 10 of 11 at ~1 s. So it's the last resort only, when every cloud model has *failed*
+(`LOCAL_TOOLS_MODEL`); a slow cloud doesn't wake it. Not installed: that step just fails.
+
+**`ambient/direct.py`: no model at all** when a part of a request names a control word for word ("turn on
+dark mode, set the language to German, in Sound the volume to 70 percent"). Same policy, cursor, yes
+and check as a model's call; the first part it can't place hands over to the model, with what's done.
+A four-part form: 22-29 s before, 2.1 s now. Nothing with a "not", "random", "newest", "if" or a
+question goes this way; an app is opened only by its exact name.
+
+**On the owner's real apps** (Spotify, Chrome guest mode + Maps, Wikipedia), each a bug the test window
+couldn't show:
+- It said "verified music is playing" over a paused Spotify. `ambient/media.py` asks Windows (the system
+  media session); a request to play isn't `done` until something plays, or Jimmy says it couldn't.
+- `name_check` swapped every chosen playlist for the "Your Library" button. Single instructions only now.
+- "Any one you like" / "random" is the user leaving the choice: no "which one?" (`policy.ANY_ONE`).
+- One row came as three controls, and five buttons were all "Play": merged, and told apart by `near`.
+- "The newest" was the first of a list. Code looks it up first (`_look_up`, once, in the user's words);
+  with nothing read that says it, the answer ends "I couldn't confirm it's the newest."
+- A bot check met by that search is left alone, and no lookup runs for an hour.
+- Opened apps are brought to the front (Chrome's profile picker opened behind); `focus_window` reads back
+  that it worked; a window the user didn't name is never minimized; long requests are restated in order.
+- A browser's address bar follows `open_url`'s rule (an address of a site the user named, no extra yes).
+  Moments to say stop: one per request (1.2 s), then each step shows itself (0.6 s); it was 1.2 s a step.
+
+**Seen once or more, not solved:** Maps picks vary between runs when the lookup isn't available; the free
+Gemini tier gives 503/429 and then a step takes 5-15 s.
+
+---
+
+## D78 — A cursor that travels, typing you can see, and six tasks on the owner's laptop (for 2.0)
+
+**The cursor** (`overlay/src/Cursor.jsx`). It was a new element per step, always starting at the pill, and
+the press didn't wait for it. Now one pointer for the whole task: from where it is, along a slight
+curve, cubic ease in-out, 240-680 ms by distance (`bus.show_cursor`, which returns the time), leaning
+into the move with a short trail; `_at_target` waits for it, then the press (a dip and two ripples).
+**Typing**: the text grows in the box itself through its Value pattern (`act._type_out`; no keys, 0.3-1.1 s,
+the whole text is always set last) beside a bubble with the same letters and a caret. Reduced motion
+shows the end states. The glide replaces the 0.6 s pause before each step, so nothing got slower.
+
+**Six tasks through the real app** (overlay, voice, capture on; mic and webcam off), first try / after fixes:
+calculator 348 x 27 ok; Spotify "Kesariya" ok; pause + Chrome guest + Wikipedia + minimize ok; Explorer ok
+(it read the top visible file; a collapsed newer group was above it); Settings wrong app -> ok; YouTube's
+first video wrong four times -> ok. What they found:
+- Seven "which one?" for seven calculator keys: a task of several steps asks **once**, and that yes is for
+  the rest, as a plan's is. Risky steps still ask on their own.
+- "Settings" opened "WSL Settings"; Store apps were all called "Windows app" (their title is their name).
+- `_locate` matched names exactly, and pages' names hold line breaks: "isn't there any more" for a video in
+  plain view. Tidied names now, nearest one. A heading over its link: the link is pressed (`press_twin`).
+- The same dead press eight times, then "done": three and it stops, saying so; a failed last action isn't
+  done. An advert's "Watch" is refused as a result, and an advert playing first is called that.
+- A long task's decision-log entry was cut at 8,000 characters into broken JSON, which broke `jimmy trace`,
+  the daily numbers and the diagnostic report. Whole steps now, and old cut entries still read.
+- An answered question's card closes at once (it covered the app being used).
+
+NVIDIA retired `llama-3.2-11b-vision` (410), and every other picture model there answered 503 that day, so the
+two replacements in `VISION_MODELS` are unmeasured.
+
+---
+
+## D79 — 2.0.0: what ships, what waits
+
+The owner: push what's good, keep what isn't good enough for development. Everything in D76-D78 ships
+but one thing: the web search Jimmy does by itself for "the newest one" (`LOOK_UP_FACTS`, off). Run a
+few times in an hour it met Google's bot check, and its picks still varied. What it protects stays on:
+without something read that shows it, the answer ends "I couldn't confirm it's the newest."
+
+Waiting: that lookup; carrying text Jimmy read into another app (invariant 12, the owner's call); picture
+models to measure; learning a window's layout from failures, and a small model trained on those records.
+
+The site's "It acts" section shows the new behaviour with the app's own cursor motion; the benchmark page
+has the real-window numbers and the weak spots, and the security page says that box contents and window
+text go to the chosen model during a task.

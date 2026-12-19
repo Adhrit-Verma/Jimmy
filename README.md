@@ -327,6 +327,11 @@ numbers at once; **Send a diagnostic report** also sends the report below plus y
 requests to Jimmy (what you said to it and what it answered), so a command it got wrong can be
 fixed. Both happen only when you click them. The section shows when something was last sent.
 
+**Give it the whole task.** "Set the language to Hindi, mute notifications, add call Ravi to the note
+and save it", or "open Spotify, pick any playlist and play it". Jimmy works through the sentence with
+its own cursor (it glides, presses, and types in the box), asks once if it isn't sure, checks that it
+worked, and says so when it didn't. Anything that can't be undone always asks on its own. "Stop" stops it.
+
 **Playing a game?** With a game or a full-screen video in front, Jimmy keeps out of the way: no
 pill and no suggestions until you say "Jimmy" or a reminder rings.
 

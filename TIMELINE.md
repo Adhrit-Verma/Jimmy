@@ -214,6 +214,23 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## A cursor that travels, typing you can see; six tasks on the laptop · **built 2026-12-19 (D78-D79), v2.0.0**
+
+All six end right; two needed fixes on the way (Settings, YouTube). **Open:** picture models to measure when
+NVIDIA's are back; `LOOK_UP_FACTS`, off for now.
+
+## No model for plain requests; tried on real apps · **built 2026-12-19 (D77), v2.0.0**
+
+Spotify (a playlist playing, 12 s), Chrome guest + Maps, Wikipedia: done for real, recorded in `data/demo`.
+Four settings in one sentence: 2 s. A local model only when the cloud fails. **Open:** the owner's go for
+2.0; learning a window's layout from failures (the owner's idea, 2026-12-19).
+
+## Windows automation that checks itself · **built 2026-12-19 (D76), v2.0.0**
+
+Control state, dropdowns, sliders, long lists, reading and waiting; requests of several parts carried to
+the end; `done` checked against what ran. Judged on a real window: 3/10 before, 10/11 after; 124/130
+real commands. **Open:** the owner's go for 2.0; real third-party apps; carrying read text between apps.
+
 ## Start with Windows off means off · **built 2026-12-12 (D75), v1.0.12**
 
 The launcher checks the switch at every start: off, a start from the startup entry or one Windows

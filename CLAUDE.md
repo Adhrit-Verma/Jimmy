@@ -136,6 +136,8 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|slow
 .\.venv\Scripts\python.exe tests\test_stage23.py  # 4 checks: D72 opt-in stats carry no text, start-with-Windows both ways, main-process errors logged
 .\.venv\Scripts\python.exe tests\test_stage24.py  # 6 checks: D73 startup entry name, name-only while curtained, quiet in games, Send now, report, Jim/Gym
+.\.venv\Scripts\python.exe tests\test_stage25.py  # 12 checks: D76 control state, several-part requests, `done` checked; D77 no-model path, playing checked, newest needs evidence, bot check, local last
+.\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
 .\.venv\Scripts\python.exe installer\build.py     # D61: installer\out\Jimmy-Setup-<v>.exe (+ .sha256); needs Node + internet
@@ -225,6 +227,8 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `overlay/src/Memory.jsx` | D41: the Memory tab: reminders, goals, memories; edit, done, delete, select. |
 | `tests/test_stage10.py` | D41 check: lists by voice through the tool pick, reminder ask-back, heard feedback, cursor offer/yes, Memory API, vision fallback. |
 | `ambient/agent.py` | D42: the agent. Context (`<you>`, `<lists>`, `<status>`, `<open>`, `<rejected>`, `<screen>`, `<conversation>`: stable first, D47), 54 native tools (D48: `CORE` + `GROUPS` by `select_tools`, `more_tools`), the loop, plan/risky approval, code guards (`name_check`, `said_by_user`; D45 `name_fits`, CAPTCHA, identify-people, `clean_tool_name`), the timed step with fallbacks (D45; D51 local), `_verify` (D48 ✓/✗), `_speculate` (D49), recipes (D51), `first_decision` for the eval. |
+| `ambient/direct.py` | D77: plain instructions matched to the window in code, no model: `parts` cuts a request up, `next_call` gives the tool call. `config.DIRECT_ACTIONS`. |
+| `ambient/media.py` | D77: what Windows says is playing (read only, PowerShell). `python -m ambient.media`. |
 | `ambient/policy.py` | D49: what the agent may do, decided in code: `check()` → refuse / stop / ask / allow for every proposed screen action. |
 | `ambient/power.py` | D47: efficiency mode (EcoQoS) for background threads, battery, CPU busy, user idle. No-ops off Windows. |
 | `ambient/ui.py` | D56: Intelligent UI, the Python side: `validate` (the trust boundary: known templates, capped sizes, text only), builders for code's cards, `REPLY_UI` (the model's `ui` argument). |
@@ -241,6 +245,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage16.py` | D63–D64 check: camera holders that are gone or Jimmy itself, the pending update, the off switch, what ships. |
 | `ambient/selfcheck.py` | D65: self-diagnosis and self-repair of the camera (setting, Windows privacy, other apps, pictures; repairs without a restart). Agent tools `diagnose` / `fix_problem`. `python -m ambient.selfcheck` reads only. |
 | `tests/test_stage17.py` | D65 check: the camera's repairs, the tools the agent finds, hidden consoles, the overlay and launcher changes. |
+| `overlay/src/Cursor.jsx` | D78: Jimmy's pointer (one per task, curved ease in-out, press ripples) and the typing bubble; timed by `bus.show_cursor` / `_at_target`. |
 | `overlay/src/Dock.jsx` | D66: the status dock (listening, camera, load, update, capture, brain) and the pill's live signals; fed by `vitals` (Python, every 2 s, plus the overlay's own load from main) and `update` (main). |
 | `tests/test_stage18.py` | D66 check: vitals, process usage, "show status" by voice, the dock's wiring. |
 | `ambient/report.py` | D67: the diagnostic report (facts, no captures, user masked), the prefilled GitHub issue, `status.json`, the Claude Desktop config (`--claude`). |
@@ -251,6 +256,8 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/telemetry.py` | D72: the opt-in daily summary (numbers from `traces`, `clean()` is the boundary), written to `<data>\telemetry`; the overlay uploads it once a day. `python -m ambient.telemetry <day>` previews. |
 | `server/` | D72: the `jimmy-stats` Cloudflare Worker (`src/worker.js`, `schema.sql`, `wrangler.toml`; deploy with `npx wrangler deploy` in `server/`) and `pull.py` (download the rollup to `data/stats/`, print a digest; token in `data/stats/.token`). D73: `/v1/diag` takes the diagnostic reports users send by hand; `pull.py` saves them to `data/stats/diag/`; apply `schema.sql` (idempotent) before deploying. |
 | `tests/test_stage23.py` | D72 check: no captured text in a summary, off by default, start-with-Windows saved and applied both ways, main-process errors go to crash.log. |
+| `tests/eval_desktop.py` + `eval_desktop_app.ps1` | D76: the real agent on a real WPF window (never takes the focus), judged by the app's own state file. Run it after any change to `act.py`, `agent.py` or the prompt; `--hands` needs no key. |
+| `tests/test_stage25.py` | D76 check, offline: scripted models, an invented window. |
 | `tests/test_stage24.py` | D73 check: one startup entry name (a fake Electron app in Node), the name heard while curtained, quiet in games, Send now's whole-day rule, the report's requests, Jim/Gym/Jamie. |
 | `tests/test_stage21.py` / `test_stage22.py` | D71 checks: the idle-only camera and live switch; own windows, desktop, room speech, camera/help by voice, health, card detail, takeaway. |
 | `overlay/src/Onboarding.jsx` | D61/D62: the first run, eight steps, in Jimmy's design. |
@@ -422,6 +429,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   120/130 real commands, median 1.4 s (terse as a chat voice). `nemotron-3.5-lightning`
   took 45–66 s and wrote garbage (in D17: 159 s). A 404/410 now moves the client to
   the next model (`MODEL_FALLBACKS`) and prints it. Don't switch models without measuring.
+- **NVIDIA tool model, 2026-12-19 (D76):** `openai/gpt-oss-20b` is retired (410); `qwen/qwen4-35b-a3b`
+  112/130, median 1.0 s. D43's line below is history.
 - **Gemini, 2026-12-12 (D73):** 3.8 Flash 26 s (timeout) cold, then 0.6 s; **3.5 Flash-Lite 0.6-1.0 s**
   every call (now first); 3.6 Flash 1.8-3.1 s (the fallback).
 - **Startup, 2026-11-12 (D69):** overlay 1.9 s, first capture 2.8 s, mic 11.1 s (the speech model
@@ -678,6 +687,16 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **The launcher refuses unwanted sign-in starts** (D75): switch off + `--autostart` (the entry's
   argument) or no arguments within 120 s of sign-in → quit. Test a start right after sign-in with
   that in mind; a second start within 3 min always goes through.
+- **An eval on invented screens can't find automation bugs** (D76): it said 8/8 while the real window
+  said 3/10. Judge by the app's state, never by what Jimmy says.
+- **`uiautomation` pattern calls sleep 0.5 s by default** (D77): always pass `waitTime=0`, then poll.
+- **UI Automation matches names exactly** (D78) and web names hold line breaks: go through `act._locate`.
+- **Never cut JSON text to a length** (D78): the decision log did. Shorten the values, or drop items.
+- **Never search the desktop root with UI Automation** (D77): 4 s. Use `FindWindow` by class.
+- **Suites 11-14 switch `DIRECT_ACTIONS` off** (D77) to prove the model's path; code's own is in stage 25.
+- **Don't loop live tests over Google Search** (D77): the third run met a bot check. Never work around one.
+- **WPF lists a dropdown's option twice**, one without SelectionItem, and commits only when the list
+  closes. Re-find controls with `act._locate` (name + id + pattern), never by name alone.
 - **Curtained for "away" is not deaf** (D73): `bus._on_audio` hears the name only and stores nothing,
   and the name pokes presence. With a "stranger" it hears nothing. Don't pause the mic for "away" again.
 - **Electron uploads use `net.fetch`, not Node's `https`** (D74): Node ignores Windows' proxy and
