@@ -82,10 +82,10 @@
     <li><strong>The evidence shown with an answer</strong>, at most 6,000 characters, with your question.</li>
     <li><strong>The rare card candidate</strong> that the cloud double-checks before a RECALL card. Set <code>JIMMY_RECALL_VERIFY=none</code> to keep cards fully local.</li>
     <li><strong>For a question about your screen</strong>, or a task that needs a look: that window's latest picture, with faces already blurred and never from an excluded window. Set <code>VISION_SCREEN = False</code> for text-only screen answers.</li>
-    <li><strong>The window's buttons and boxes</strong> while Jimmy works out what you asked it to do: their names, whether they're on or off, and what the boxes hold. When a task needs it ("tell me the total"), the window's text too. Never a password box, never an excluded window, and long numbers such as a card's are blanked first. Plain instructions that name their controls go through code on your PC and send nothing.</li>
+    <li><strong>The window's buttons and boxes</strong> while Jimmy works out what you asked it to do: their names, whether they're on or off, and what the boxes hold. When a task needs it ("tell me the total"), the window's text too, or what Windows says is playing. Never a password box, never an excluded window, and long numbers such as a card's are blanked first. Plain instructions that name their controls go through code on your PC and send nothing.</li>
     <li><strong>Once a day, what it needs to keep your wiki</strong> (what Jimmy knows about you): your lists, your questions to it, and window titles.</li>
   </ul>
-  <p>Without a key, none of this is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. A diagnostic report is a file on your disk that you can read; sending it is a step you take yourself, and it holds no captured screens or speech. Jimmy has no account.</p>
+  <p>Without a key, none of this is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. Jimmy has no account.</p>
   <h3>What reaches Jimmy's author</h3>
   <p>Nothing, unless you ask. Two things can, both handled by a small server the author runs on Cloudflare:</p>
   <ul>
@@ -104,7 +104,7 @@
     <div><span class="tag t-violet">Ask</span><p>Anything that can't be undone (send, delete, buy, submit, close), a site you didn't name, a button whose name reads like an instruction</p></div>
     <div><span class="tag t-emerald">Allow</span><p>A reversible action on a control you named, when nothing else fits as well. It is shown first, with a moment to say "stop"</p></div>
   </div>
-  <p>The one key Jimmy ever sends is Enter, and only after UI Automation focused that box and the focus was checked. It never acts in excluded windows. After each action, code checks that it worked (the box holds the text, the page changed) and stops at the first surprise.</p>
+  <p>The one key Jimmy ever sends is Enter, and only after UI Automation focused that box and the focus was checked. When Jimmy isn't sure what you meant it asks, and in a task of several steps that one "yes" covers the rest; whatever can't be undone still asks on its own. It never acts in excluded windows. After each action, code checks that it worked (the box holds the text, the page changed) and stops at the first surprise.</p>
 </section>
 
 <section id="untrusted">

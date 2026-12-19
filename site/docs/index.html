@@ -242,8 +242,14 @@ url:internal\.example\.com</pre></div>
     <tr><td>Windows OCR</td><td><code>pip install winocr</code></td><td>Text from canvas apps, games and video. Turns on by itself.</td></tr>
     <tr><td>Natural voice</td><td><code>pip install kokoro-onnx</code> + model files</td><td>A Kokoro voice instead of Windows', with Hindi voices (<code>VOICE_ENGINE = "kokoro"</code>)</td></tr>
     <tr><td>Silero VAD</td><td><code>pip install onnxruntime silero-vad</code></td><td>Fewer false speech segments in a noisy room (<code>VAD_ENGINE = "silero"</code>)</td></tr>
-    <tr><td>Local fallback</td><td><code>ollama pull qwen3:4b</code></td><td>Agent steps keep working when the cloud is down (<code>JIMMY_LOCAL_TOOLS=qwen3:4b</code>)</td></tr>
+    <tr><td>Local fallback</td><td>A local Qwen3 4B, <a href="#local-fallback">set up below</a></td><td>Tasks go on, slower and less surely, when every cloud model has failed</td></tr>
   </tbody></table></div>
+  <h3 id="local-fallback">Local fallback</h3>
+  <p>Jimmy looks for a model called <code>qwen3-4b-instruct-8k</code>. Make it once in PowerShell (a 2.5 GB download). The 8k context matters: at its full size the model doesn't fit on a 6 GB card.</p>
+  <div class="code"><pre>ollama pull qwen3:4b-instruct-2507-q4_K_M
+"FROM qwen3:4b-instruct-2507-q4_K_M`nPARAMETER num_ctx 8192" | Set-Content Modelfile -Encoding ascii
+ollama create qwen3-4b-instruct-8k -f Modelfile</pre></div>
+  <p>On the test laptop it finished 7 of 11 whole tasks at about 3 seconds a step, against 10 of 11 at about 1 second in the cloud. For another model, set <code>JIMMY_LOCAL_TOOLS</code> to its name.</p>
 </section>
 
 <section id="off">

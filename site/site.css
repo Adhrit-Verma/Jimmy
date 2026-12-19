@@ -460,10 +460,7 @@ td.num,th.num{text-align:right;white-space:nowrap;color:var(--ink-2)}
   .evi em{display:none}
   .chip-new{font-size:.78rem;gap:.45rem;padding-inline:.8rem}
   .desk2{aspect-ratio:3/4.7}
-  .folders{top:15%;left:4%;gap:.35rem .5rem}
   .desk2 .askpill.small{left:4%;right:4%}
-  .which,.opened{left:8%;right:8%;width:auto;top:auto;bottom:3%}
-  .desk-note{display:none}
   .log::before,.log>li::before{display:none}
   .log>li{grid-template-columns:minmax(0,1fr);gap:.4rem}
   .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

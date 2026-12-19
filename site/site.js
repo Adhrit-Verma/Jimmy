@@ -388,7 +388,7 @@
   /* ---------- help improve Jimmy: off until you say so ---------- */
   var share = $('#share');
   if (share) {
-    var SAMPLE = '{\n  "day": "2026-12-17", "version": "1.0.12",\n  "install": "random 16 hex", "profile": "balanced",\n  "camera_mode": "idle", "requests": 16,\n  "routes": {"recall": {"n": 9, "p50_ms": 900}},\n  "models": {"gemini-3.5-flash-lite": {"steps": 13}},\n  "crashes": 0\n}';
+    var SAMPLE = '{\n  "day": "2026-12-19", "version": "2.0.0",\n  "install": "random 16 hex", "profile": "balanced",\n  "camera_mode": "idle", "requests": 16,\n  "routes": {"recall": {"n": 9, "p50_ms": 900}},\n  "models": {"gemini-3.5-flash-lite": {"steps": 13}},\n  "crashes": 0\n}';
     share.addEventListener('click', function () {
       var on = share.getAttribute('aria-checked') !== 'true';
       share.setAttribute('aria-checked', on);
