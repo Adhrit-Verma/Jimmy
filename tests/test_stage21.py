@@ -151,6 +151,7 @@ def test_webcam_setting_applies_live():
 
     class B:
         set_camera_use, set_camera_mode, _change_settings = Bus.set_camera_use, Bus.set_camera_mode, Bus._change_settings
+        _sync_curtain_effects = Bus._sync_curtain_effects          # the curtain's audio and media
         _refresh_curtain, curtain_now, dormant, _publish_presence = (Bus._refresh_curtain, Bus.curtain_now,
                                                                      Bus.dormant, Bus._publish_presence)
     stopped, saved = [], {}

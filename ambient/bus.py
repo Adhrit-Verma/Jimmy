@@ -610,7 +610,7 @@ class ContextBus:
         if cm is not None:
             cm.stop()
             self._curtain_meter = None
-        if self._curtain_media is not None:
+        if getattr(self, "_curtain_media", None) is not None:
             self._curtain_media = None
         if api:
             api.publish({"type": "curtain_audio", "active": False, "level": 0.0, "bass": 0.0, "mid": 0.0, "high": 0.0, "beat": False})
