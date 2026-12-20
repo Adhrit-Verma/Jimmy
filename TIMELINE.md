@@ -214,6 +214,11 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Clock and weather on the curtain · **built 2026-12-20, v2.2.0**
+
+Time, date, city and weather on the curtain (IP lookup, then open-meteo, only while curtained; disclosed
+on the privacy and security pages). Smoother pill motion, cover-art dots. **Open:** an off switch for the weather.
+
 ## Curtain that moves with the music; compact status · **built 2026-12-20, v2.1.0**
 
 Audio-reactive curtain with Spotify cover art, a 5-row status popover, pill motion, right-rail cards. The
