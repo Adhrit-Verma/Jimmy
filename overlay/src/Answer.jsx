@@ -73,7 +73,7 @@ function Evidence({ answer, onOpen }) {
       {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 flex max-h-[calc(100%-5rem)] w-[400px] flex-col overflow-hidden rounded-2xl ${surface}`}
+      className={`pointer-events-auto absolute left-4 top-14 flex max-h-[calc(100%-5rem)] w-[360px] flex-col overflow-hidden rounded-2xl ${surface}`}
     >
       <div className="flex items-center gap-2 px-4 pb-2 pt-3.5 text-[11px] uppercase tracking-wider text-neutral-500">
         <Search size={12} />
@@ -173,7 +173,7 @@ function StatsPanel({ answer }) {
       {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 w-[420px] overflow-hidden rounded-2xl p-4 ${surface}`}
+      className={`pointer-events-auto absolute left-4 top-14 w-[360px] overflow-hidden rounded-2xl p-4 ${surface}`}
     >
       <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-neutral-500">
         <BarChart3 size={12} /> Your time {s?.label ? `· ${s.label}` : ""}
@@ -280,7 +280,7 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
       {...hover}
       initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
       transition={spring}
-      className={`pointer-events-auto absolute right-4 top-14 flex max-h-[76vh] w-[420px] flex-col overflow-hidden rounded-2xl ${surface}`}
+      className={`pointer-events-auto absolute right-4 top-14 flex max-h-[72vh] w-[390px] flex-col overflow-hidden rounded-2xl ${surface}`}
     >
       {/* Working: an indeterminate line along the top, transform-only. */}
       <div className="h-[2px] overflow-hidden">

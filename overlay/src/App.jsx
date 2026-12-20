@@ -82,13 +82,33 @@ function span(ms) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 
-function PillButton({ onClick, label, children, danger }) {
+function PillButton({ onClick, label, children, danger, active }) {
   return (
     <motion.button
-      initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: "auto" }} exit={{ opacity: 0, width: 0 }}
+      initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }}
+      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
       whileTap={{ scale: 0.94 }}
       onClick={onClick} aria-label={label} title={label}
-      className={`btn overflow-hidden px-2.5 py-[3px] ${danger ? "bg-rose-500/85 text-white" : ""}`}
+      className={`btn px-2.5 py-[3px] ${danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90" : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28 hover:text-sky-100" : ""}`}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+function PillIconButton({ onClick, label, children, active, violet, danger }) {
+  return (
+    <motion.button
+      initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      whileTap={{ scale: 0.92 }}
+      onClick={onClick} aria-label={label} title={label}
+      className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${
+        danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90"
+        : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28"
+        : violet ? "bg-violet-400/20 text-violet-200 hover:bg-violet-400/28"
+        : "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.13] hover:text-white"
+      }`}
     >
       {children}
     </motion.button>
@@ -128,11 +148,13 @@ function Timers({ timers }) {
   });
 }
 
-function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, watched, curtain, contact, quiet }) {
+function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, enrolOpen, watched, curtain, contact, quiet }) {
   const [open, setOpen] = useState(false);
   // 1.0.10: the pill opens after the pointer rests on it, not as one passes over it (a game's
   // hidden cursor drifting to the top used to throw it open).
   const openTimer = useRef(null);
+  const closeTimer = useRef(null);
+  const dockHover = useRef(false);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
@@ -141,6 +163,10 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   useEffect(() => {
     return bridge?.onEvent((ev) => { if (ev.type === "dock") setDock(!!ev.open); });
   }, []);
+  useEffect(() => {
+    return () => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); };
+  }, []);
+  useEffect(() => { if (typing || answerOpen || enrolOpen) setDock(false); }, [typing, answerOpen, enrolOpen]);
   const input = useRef(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -189,23 +215,23 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // D35: idle, the pill is just a dot, so it doesn't sit on other apps' tab bars and
   // title bars. Anything happening (or your pointer) brings the whole pill back.
   const timers = (state.timers || []).filter((t) => t.due - Date.now() > -5000);
-  const compact = !open && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
+  const compact = !open && !dock && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
   // 1.0.10: a game or a full-screen video in front: no pill until something happens (you say
   // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
   if (quiet && compact) return null;
   const FlashIcon = flash ? FLASH_ICON[flash.icon] || Check : null;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 flex flex-col items-center gap-2">
-      {/* The pill and its "Try saying" row hold the hover together, so moving down to a chip keeps it open. */}
+    <div className="pointer-events-none absolute inset-x-0 top-[6px] flex flex-col items-center gap-2">
+      {/* The pill holds the hover with a gentle close grace so slight drifts don't slam it shut. */}
       <div className="pointer-events-auto flex flex-col items-center"
-        onMouseEnter={() => { hover.onMouseEnter(); clearTimeout(openTimer.current); openTimer.current = setTimeout(() => setOpen(true), 250); }}
-        onMouseLeave={() => { clearTimeout(openTimer.current); if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); }}>
+        onMouseEnter={() => { hover.onMouseEnter(); clearTimeout(closeTimer.current); clearTimeout(openTimer.current); openTimer.current = setTimeout(() => setOpen(true), 250); }}
+        onMouseLeave={() => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => { if (!dockHover.current) { if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); } }, 320); }}>
       <motion.div
         layout
-        transition={{ type: "spring", stiffness: 500, damping: 38 }}
+        transition={{ type: "spring", stiffness: 300, damping: 32, mass: 0.9 }}
         className={`relative flex items-center gap-2 rounded-full text-[12px] ${surface}
-          ${compact ? "h-4 px-1.5 opacity-70" : "h-8 px-3"}`}
+          ${compact ? "h-5 min-w-[44px] justify-center px-2 opacity-85" : typing ? "h-[34px] w-[460px] max-w-[calc(100vw-24px)] px-3" : "h-[34px] px-3"}`}
       >
         {mood === "listening" && (
           // Listening: a soft sky edge, faded in (opacity only).
@@ -226,11 +252,11 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         <Signals compact={compact} />
         {!compact && <span className="font-medium text-neutral-100">Jimmy</span>}
         {compact ? null : typing ? (
-          <form onSubmit={submit} className="flex items-center">
+          <form onSubmit={submit} className="flex min-w-0 flex-1 items-center">
             <input
               ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onBlur={done}
               placeholder={answerOpen ? "Follow up…" : 'Ask anything, or "focus on …", "pause 30 min"'}
-              className="w-[340px] bg-transparent text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-500"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-500"
             />
           </form>
         ) : (
@@ -262,13 +288,13 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           </span>
         )}
         <AnimatePresence initial={false}>
-          {open && !typing && (
-            <motion.div key="menu" className="ml-1 flex items-center gap-1">
-              <PillButton label="What Jimmy is doing: listening, camera, load, updates" onClick={() => setDock((d) => !d)}>
-                <Gauge size={12} /> Status
-              </PillButton>
+          {(open || dock) && !typing && (
+            <motion.div key="menu" className="ml-0.5 flex items-center gap-1">
               <PillButton label="Ask by typing (Ctrl+Alt+Space)" onClick={() => startTyping()}>
                 <MessageCircle size={12} /> Ask
+              </PillButton>
+              <PillButton label="What Jimmy is doing: listening, camera, load, updates" active={dock} onClick={() => setDock((d) => !d)}>
+                <Gauge size={12} /> Status
               </PillButton>
               <PillButton label="Timeline (Ctrl+Alt+T)" onClick={() => bridge?.openTimeline("timeline")}>
                 <History size={12} /> Timeline
@@ -276,67 +302,52 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               <PillButton label="Insights (Ctrl+Alt+I)" onClick={() => bridge?.openTimeline("insights")}>
                 <BarChart3 size={12} /> Insights
               </PillButton>
+              <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden />
               {state.focus ? (
-                <PillButton label="Clear your focus" onClick={() => bridge?.api("focus", { text: "" })}>
-                  <Target size={12} /> Unfocus
+                <PillIconButton label="Clear your focus" violet onClick={() => bridge?.api("focus", { text: "" })}>
+                  <Target size={12} />
+                </PillIconButton>
+              ) : (
+                <PillIconButton label="Say what you mean to be doing" onClick={() => startTyping("focus on ")}>
+                  <Target size={12} />
+                </PillIconButton>
+              )}
+              <PillIconButton label={curtain ? "Lift the curtain (Ctrl+Alt+L)" : "Privacy curtain (Ctrl+Alt+L)"} active={curtain}
+                onClick={() => bridge?.api("curtain", { on: !curtain })}>
+                {curtain ? <Eye size={12} /> : <EyeOff size={12} />}
+              </PillIconButton>
+              <PillIconButton label={paused ? "Resume" : "Pause for 2 hours (Ctrl+Alt+J)"} active={paused}
+                onClick={() => bridge?.api(paused ? "resume" : "pause", { minutes: 120 })}>
+                {paused ? <Play size={12} /> : <Pause size={12} />}
+              </PillIconButton>
+              {armed ? (
+                <PillButton label="Click again to quit" danger onClick={() => bridge?.api("quit")}>
+                  <Power size={12} /> Sure?
                 </PillButton>
               ) : (
-                <PillButton label="Say what you mean to be doing" onClick={() => startTyping("focus on ")}>
-                  <Target size={12} /> Focus
-                </PillButton>
+                <PillIconButton label="Quit Jimmy" onClick={() => setArmed(true)}>
+                  <Power size={12} />
+                </PillIconButton>
               )}
-              <PillButton label={state.owner ? "Forget my face" : "Remember my face, so the curtain knows you"}
-                onClick={() => bridge?.api("ask", { q: state.owner ? "forget my face" : "remember my face" })}>
-                <ScanFace size={12} /> {state.owner ? "Forget me" : "Remember me"}
-              </PillButton>
-              <PillButton label={curtain ? "Lift the curtain (Ctrl+Alt+L)" : "Privacy curtain (Ctrl+Alt+L)"}
-                onClick={() => bridge?.api("curtain", { on: !curtain })}>
-                {curtain ? <Eye size={12} /> : <EyeOff size={12} />} {curtain ? "Lift" : "Curtain"}
-              </PillButton>
-              <PillButton label={paused ? "Resume" : "Pause for 2 hours (Ctrl+Alt+J)"}
-                onClick={() => bridge?.api(paused ? "resume" : "pause", { minutes: 120 })}>
-                {paused ? <Play size={12} /> : <Pause size={12} />} {paused ? "Resume" : "Pause 2h"}
-              </PillButton>
-              <PillButton label={armed ? "Click again to quit" : "Quit Jimmy"} danger={armed}
-                onClick={() => (armed ? bridge?.api("quit") : setArmed(true))}>
-                <Power size={12} /> {armed ? "Sure?" : "Quit"}
-              </PillButton>
             </motion.div>
           )}
         </AnimatePresence>
       </motion.div>
-      <AnimatePresence initial={false}>
-        {open && !typing && !dock && !curtain && (
-          // 1.0.7: users didn't know what Jimmy can do. A few things to say, one click each.
-          <motion.div key="try" className="flex items-center gap-1.5 pt-2"
-            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15, ease: [0.165, 0.84, 0.44, 1] }}>
-            <span className={`flex items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1 text-[11px] text-neutral-400 ${surface}`}>
-              <Sparkles size={11} className="text-sky-300" /> Try saying
-              {TRY.slice(0, 3).map((q) => (
-                <button key={q} type="button" onClick={() => onAsk(q)} className="btn py-[3px]">&ldquo;{q}&rdquo;</button>
-              ))}
-              <button type="button" onClick={() => bridge?.openTimeline("help")} className="btn btn-ghost py-[3px]">
-                Everything <ArrowRight size={11} />
-              </button>
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
       </div>
       <AnimatePresence>
         {dock && !typing && (
-          <Dock key="dock" surface={surface} hoverProps={hover}
-            onClose={() => { setDock(false); bridge?.pointerOverUi(false); }} />
+          <Dock key="dock" surface={surface} hoverProps={hover} owner={!!state.owner}
+            onHoverChange={(inside) => { dockHover.current = inside; if (inside) { clearTimeout(closeTimer.current); hover.onMouseEnter(); } }}
+            onClose={() => { dockHover.current = false; setDock(false); bridge?.pointerOverUi(false); }} />
         )}
       </AnimatePresence>
       <AnimatePresence>
-        {typing && items.length > 0 && (
+        {typing && (
           <motion.div
             key="suggest"
             initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }}
             transition={{ type: "spring", stiffness: 520, damping: 36 }}
-            className={`pointer-events-auto w-[440px] overflow-hidden rounded-2xl p-1.5 ${surface}`}
+            className={`pointer-events-auto w-[460px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl p-1.5 ${surface}`}
           >
             {items.map((s, i) => {
               const Icon = s.icon;
@@ -354,7 +365,18 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                 </button>
               );
             })}
-            <div className="mt-1 flex gap-3 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] text-neutral-500">
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] px-2 pb-1 pt-1.5 text-[11px] text-neutral-400">
+              <span className="flex items-center gap-1 text-sky-300"><Sparkles size={11} /> Try saying</span>
+              {TRY.slice(0, 3).map((t) => (
+                <button key={t} type="button" onMouseDown={(e) => { e.preventDefault(); send(t); }}
+                  className="btn py-[2px] text-[11px]">&ldquo;{t}&rdquo;</button>
+              ))}
+              <button type="button" onMouseDown={(e) => { e.preventDefault(); done(); bridge?.openTimeline("help"); }}
+                className="btn btn-ghost py-[2px] text-[11px]">
+                Everything <ArrowRight size={10} />
+              </button>
+            </div>
+            <div className="mt-0.5 flex gap-3 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] text-neutral-500">
               <span>↑↓ choose</span><span>Tab fill</span><span>Enter ask</span><span>Esc close</span>
             </div>
           </motion.div>
@@ -409,7 +431,7 @@ function Card({ card, onGone, onDismiss, away }) {
       onMouseEnter={() => { bridge?.pointerOverUi(true); setHover(true); }}
       onMouseLeave={() => { bridge?.pointerOverUi(false); setHover(false); }}
       onMouseMove={spot}
-      className={`spot group pointer-events-auto relative w-[340px] overflow-hidden rounded-[20px] p-4 ${surface}`}
+      className={`spot group pointer-events-auto relative w-[320px] overflow-hidden rounded-2xl p-4 ${surface}`}
     >
       {/* The kind's colour, as a soft glow from the corner: which card this is, before reading it. */}
       <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 size-56 rounded-full opacity-[0.16] blur-2xl"
@@ -761,7 +783,7 @@ export default function App() {
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">
         <Pill quiet={quiet} state={state} mood={mood} prompt={prompt} typing={typing} setTyping={setTyping}
-          flash={flash} recent={recent} onAsk={ask} answerOpen={!!answer} watched={watched} curtain={presence.curtain}
+          flash={flash} recent={recent} onAsk={ask} answerOpen={!!answer} enrolOpen={!!enrol} watched={watched} curtain={presence.curtain}
           contact={!!presence.contact} />
       </div>
       {!watched && !presence.curtain && <>
@@ -769,7 +791,6 @@ export default function App() {
         onMouseEnter={() => clearTimeout(hideTimer.current)}
         onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS); }}
       >
-        {!answer && <StepsFloat ui={steps} />}
         <Guard resetKey={answer?.id} onError={() => bridge?.pointerOverUi(false)}>
           <AnimatePresence>{answer && <Answer key={answer.id} answer={answer} onClose={closeAnswer}
             openIndex={openIndex} setOpenIndex={setOpenIndex}
@@ -779,7 +800,8 @@ export default function App() {
       </div>
       {!answer && (
         <Guard resetKey={cards[0]?.id}>
-        <div className="pointer-events-none absolute right-4 top-4 flex flex-col items-end gap-2">
+        <div className="pointer-events-none absolute right-4 top-12 flex flex-col items-end gap-2.5">
+          <StepsFloat ui={steps} />
           <AnimatePresence initial={false}>
             {cards.map((c) => (
               <Card

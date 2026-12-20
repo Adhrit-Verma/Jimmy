@@ -201,7 +201,7 @@ export function StepsFloat({ ui }) {
       {ui && (
         <motion.section key="steps" {...hover}
           initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
-          className="glass pointer-events-auto absolute right-4 top-14 w-[340px] rounded-[20px] px-3.5 pb-3.5">
+          className="glass pointer-events-auto w-[320px] rounded-2xl px-3.5 pb-3.5">
           <Steps data={ui.data} flat />
         </motion.section>
       )}
