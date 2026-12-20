@@ -214,6 +214,12 @@ call, an unmeasured lip veto, no visible calibration, a flickering eye, a stale
 timeline after a forget, scroll in Claude). Checks: `tests\test_stage9.py` (14),
 matrix (154), eval 41/41.
 
+## Curtain that moves with the music; compact status · **built 2026-12-20, v2.1.0**
+
+Audio-reactive curtain with Spotify cover art, a 5-row status popover, pill motion, right-rail cards. The
+first push failed CI (suites 7, 9, 21 build the bus without `__init__`); fixed before release.
+**Open:** the owner's look at it on their own screen.
+
 ## A cursor that travels, typing you can see; six tasks on the laptop · **built 2026-12-19 (D78-D79), v2.0.0**
 
 All six end right; two needed fixes on the way (Settings, YouTube). **Open:** picture models to measure when
