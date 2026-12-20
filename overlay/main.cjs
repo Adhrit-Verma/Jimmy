@@ -333,7 +333,7 @@ const DEMO_SAY = { steps: "", choice: "Which one: “Search (box)”, “Search 
   checklist: "Three steps; tick them off as you go.", chart: "Mostly VS Code this week.", list: "You have two reminders." };
 
 // D66: --demo-ui dock: the status dock open, on invented readings.
-function demoDock(failing) {
+function demoDock(failing, mode = "downloading") {
   send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
   const cpus = [3.1, 4.4, 2.2, 6.8, 12.5, 9.1, 4.2, 3.3, 2.9, 5.5, 18.2, 7.4, 3.8, 2.4, 3.0];
   let i = 0;
@@ -347,8 +347,10 @@ function demoDock(failing) {
       error: "gemini-3.8-flash: 503 high demand", error_at: Date.now() - 95_000, fallbacks: 3 } });
   for (let k = 0; k < 14; k++) vitals();
   setInterval(vitals, 2000);
-  setTimeout(() => win && !win.isDestroyed() && win.webContents.send("event", { type: "update", phase: "downloading",
-    version: "1.0.2", latest: "1.0.3", progress: 0.62, checked: Date.now() - 60_000 }), 800);
+  setTimeout(() => win && !win.isDestroyed() && win.webContents.send("event",
+    mode === "ready" ? { type: "update", phase: "ready", version: "2.1.0", latest: "2.2.0", checked: Date.now() - 60_000 }
+    : mode === "idle" ? { type: "update", phase: "uptodate", version: "2.2.0", latest: "2.2.0", checked: Date.now() - 120_000 }
+    : { type: "update", phase: "downloading", version: "2.1.0", latest: "2.2.0", progress: 0.62, checked: Date.now() - 60_000 }), 800);
   send({ type: "dock", open: true });
 }
 
@@ -390,7 +392,10 @@ function demoGet(route) {
 }
 
 function demoUi(name) {
-  if (name === "dock" || name === "dock-error") return demoDock(name === "dock-error");
+  if (name === "dock" || name === "dock-error" || name === "dock-ready" || name === "dock-idle") {
+    const mode = name === "dock-ready" ? "ready" : name === "dock-idle" ? "idle" : "downloading";
+    return demoDock(name === "dock-error", mode);
+  }
   if (name === "curtain") {
     const svgArt = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
       <defs>
@@ -579,6 +584,7 @@ app.whenReady().then(() => {
   // Typing a question (D25) is the one time the overlay may take focus; it gives
   // it back as soon as the question is sent or dismissed.
   const focusAsk = () => {
+    overUi = true;
     win.setFocusable(true);
     win.setIgnoreMouseEvents(false);
     win.focus();
@@ -586,6 +592,7 @@ app.whenReady().then(() => {
   };
   ipcMain.on("focus-ask", focusAsk);
   ipcMain.on("release-focus", () => {
+    overUi = false;
     win.setFocusable(false);
     win.setIgnoreMouseEvents(true, { forward: true });
     win.blur();
@@ -624,7 +631,9 @@ const update = { phase: app.isPackaged ? "idle" : "dev", version: app.getVersion
 let pendingUpdate = null;
 function setUpdate(patch) {
   Object.assign(update, patch, patch.phase && patch.phase !== "downloading" ? { progress: undefined } : {});
-  if (win && !win.isDestroyed()) win.webContents.send("event", { type: "update", ...update });
+  const msg = { type: "update", ...update };
+  if (win && !win.isDestroyed()) win.webContents.send("event", msg);
+  if (timeline && !timeline.isDestroyed()) timeline.webContents.send("event", msg);
 }
 if (app.isPackaged && API) {
   const updater = require("./updater.cjs");

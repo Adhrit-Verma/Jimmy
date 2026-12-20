@@ -33,6 +33,7 @@ const STEP_ICON = {
 // D57: the plan, live. Proposed: Start / Cancel. Running: Stop. Done: just the ticks.
 export function Steps({ data, flat }) {
   const [sent, setSent] = useState(false);
+  const [stopping, setStopping] = useState(false);
   const label = { proposed: "Plan", running: data.auto ? "On it (say stop)" : "Working", done: "Done",
                   failed: "Stopped at a problem", stopped: "Stopped" }[data.state];
   return (
@@ -57,8 +58,8 @@ export function Steps({ data, flat }) {
       )}
       {data.state === "running" && (
         <div className="mt-3">
-          <button onClick={() => say("stop")} className={`flex items-center gap-1.5 ${quiet}`}>
-            <Square size={11} /> Stop
+          <button disabled={stopping} onClick={() => { setStopping(true); say("stop"); }} className={`flex items-center gap-1.5 ${quiet}`}>
+            <Square size={11} /> {stopping ? "Stopping…" : "Stop"}
           </button>
         </div>
       )}
@@ -129,7 +130,7 @@ export function Table({ data }) {
         <tbody>
           {data.rows.map((r, i) => (
             <tr key={i} className="text-neutral-200 odd:bg-white/[0.03]">
-              {r.map((c, j) => <td key={j} className={`px-3 py-1.5 align-top ${j === 0 ? "text-neutral-100" : ""}`}>{c}</td>)}
+              {r.map((c, j) => <td key={j} className={`px-3 py-1.5 align-top [overflow-wrap:anywhere] ${j === 0 ? "text-neutral-100" : ""}`}>{c}</td>)}
             </tr>
           ))}
         </tbody>
@@ -147,8 +148,8 @@ export function Checklist({ data }) {
       <ul className="space-y-1.5">
         {data.items.map((it, i) => (
           <li key={i}>
-            <button onClick={() => setDone((d) => d.map((x, j) => (j === i ? !x : x)))}
-              className="flex w-full items-start gap-2 text-left text-[13.5px]">
+            <button type="button" role="checkbox" aria-checked={done[i]} onClick={() => setDone((d) => d.map((x, j) => (j === i ? !x : x)))}
+              className="flex w-full items-start gap-2 rounded-lg px-1 py-0.5 text-left text-[13.5px] transition-colors hover:bg-white/[0.04]">
               <span className={`mt-[2px] flex size-4 shrink-0 items-center justify-center rounded ring-1 ${
                 done[i] ? "bg-emerald-500/70 ring-emerald-400/60" : "ring-white/25"}`}>
                 {done[i] && <Check size={11} className="text-white" />}
@@ -171,7 +172,7 @@ export function Chart({ data }) {
       <div className="space-y-1.5">
         {data.bars.map((b, i) => (
           <div key={i} className="grid grid-cols-[96px_1fr_auto] items-center gap-2 text-[12.5px]">
-            <span className="truncate text-neutral-300">{b.label}</span>
+            <span className="truncate text-neutral-300" title={b.label}>{b.label}</span>
             <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
               {/* transform-only, like the rest of the overlay's motion */}
               <motion.div className="h-full origin-left rounded-full bg-sky-400/80"

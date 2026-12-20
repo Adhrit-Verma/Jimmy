@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, CameraOff, Check, Database, FileText, FolderOpen, Gauge, HardDrive, Loader2, Power, RotateCcw, Send, Sparkles, Trash2, Zap } from "lucide-react";
+import { Camera, CameraOff, Check, Download, Eye, FileText, FolderOpen, Gauge, HardDrive, Loader2, Power, RefreshCw, RotateCcw, ScanFace, Send, Sparkles, Trash2, Zap } from "lucide-react";
 
 // D60: Settings → Storage & performance, in the timeline window. What Jimmy uses, the
 // limits (applied at once), the profile (at the next start), the caches, start with Windows.
@@ -47,9 +47,18 @@ export default function Settings() {
   const [login, setLogin] = useState(null);
   const [last, setLast] = useState({});        // 1.0.10: what was sent, and when
   const [sending, setSending] = useState("");
+  const [upd, setUpd] = useState(null);
 
   const load = useCallback(() => bridge?.get("storage").then(setS).catch(() => setS({ error: true })), []);
-  useEffect(() => { load(); bridge?.loginItem().then(setLogin); bridge?.statsLast?.().then((l) => setLast(l || {})); }, [load]);
+  useEffect(() => {
+    load();
+    bridge?.loginItem().then(setLogin);
+    bridge?.statsLast?.().then((l) => setLast(l || {}));
+    bridge?.updateState?.().then((u) => { if (u) setUpd(u); }).catch(() => {});
+    return bridge?.onEvent?.((ev) => {
+      if (ev.type === "update") setUpd(ev);
+    });
+  }, [load]);
   const send = async (withReport) => {
     setSending(withReport ? "report" : "stats");
     const r = (await bridge?.statsSend?.(withReport)) || { error: "not available here" };
@@ -82,9 +91,67 @@ export default function Settings() {
   const parts = PARTS.filter(([k]) => s.bytes[k] !== undefined && s.bytes[k] > 0);
   const total = parts.reduce((a, [k]) => a + s.bytes[k], 0) || 1;
 
+  const ph = upd?.phase || "idle";
+  const pct = Math.round((upd?.progress || 0) * 100);
+  const canCheck = !["dev", "off", "downloading", "installing", "checking"].includes(ph);
+  const updLabel = {
+    idle: "Not checked yet",
+    checking: "Checking for updates…",
+    uptodate: "Up to date",
+    downloading: `Downloading Jimmy ${upd?.latest || ""} · ${pct}%`,
+    ready: `Jimmy ${upd?.latest || ""} is ready to install`,
+    installing: `Installing Jimmy ${upd?.latest || ""}…`,
+    error: upd?.error ? `Couldn't check: ${upd.error}` : "Couldn't check for updates",
+    off: "Automatic updates switched off",
+    dev: "Development copy",
+  }[ph] || ph;
+
   return (
-    <div data-scroll className="h-full min-w-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
-      <div className="mx-auto grid max-w-[860px] gap-4">
+    <div data-scroll="settings" className="relative h-full min-w-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
+      <div className="mx-auto grid max-w-[860px] gap-4 pb-10">
+        <Section title="Updates" right={<span className="text-[12.5px] tabular-nums text-neutral-400">v{upd?.version || "?"}</span>}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className={`text-[13.5px] font-medium ${ph === "ready" ? "text-sky-200" : ph === "error" ? "text-amber-200" : "text-neutral-100"}`}>
+                {updLabel}
+              </div>
+              {upd?.checked ? (
+                <div className="mt-0.5 text-[12px] text-neutral-500">
+                  Last checked {ago(upd.checked)}
+                </div>
+              ) : (
+                <div className="mt-0.5 text-[12px] text-neutral-500">
+                  Checks GitHub Releases automatically in the background.
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {ph === "ready" && (
+                <button type="button" onClick={() => bridge?.updateNow?.()} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-semibold">
+                  <Download size={13} /> Update now
+                </button>
+              )}
+              {ph === "checking" || ph === "installing" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[12.5px] text-neutral-300">
+                  <RefreshCw size={13} className="animate-spin" /> {ph === "installing" ? "Installing…" : "Checking…"}
+                </span>
+              ) : canCheck ? (
+                <button type="button" onClick={() => bridge?.updateCheck?.()} className="btn px-3 py-1.5 text-[12.5px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09)]">
+                  <RefreshCw size={13} /> {ph === "error" ? "Retry check" : "Check for updates"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {ph === "downloading" && (
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-full origin-left rounded-full bg-sky-400 transition-transform duration-500" style={{ transform: `scaleX(${upd?.progress || 0})` }} />
+            </div>
+          )}
+          <div className="mt-4">
+            <Toggle label="Update Jimmy automatically" checked={st.auto_update !== false} onChange={(on) => change({ auto_update: on })} />
+          </div>
+        </Section>
+
         <Section title="Storage" right={<span className="text-[13px] text-neutral-300">{size(s.bytes.total)} in all</span>}>
           <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
             {parts.map(([k, , c], i) => (
@@ -113,14 +180,18 @@ export default function Settings() {
                 <span className="text-sky-300">{st.retention_days ? `${st.retention_days} days` : "ever"}</span></div>
               <input type="range" min={0} max={5} value={Math.max(0, [7, 14, 30, 90, 365, 0].indexOf(st.retention_days))}
                 onChange={(e) => setS((x) => ({ ...x, settings: { ...x.settings, retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] } }))}
-                onMouseUp={(e) => change({ retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] })} className="mt-3 w-full accent-sky-400" />
+                onPointerUp={(e) => change({ retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] })}
+                onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) change({ retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] }); }}
+                className="mt-3 w-full accent-sky-400" />
             </label>
             <label className="block">
               <div className="flex justify-between text-[13px] text-neutral-300"><span>Never use more than</span>
                 <span className="text-sky-300">{st.storage_cap_gb ? `${st.storage_cap_gb} GB` : "no limit"}</span></div>
               <input type="range" min={0} max={200} step={5} value={st.storage_cap_gb || 0}
                 onChange={(e) => setS((x) => ({ ...x, settings: { ...x.settings, storage_cap_gb: +e.target.value } }))}
-                onMouseUp={(e) => change({ storage_cap_gb: +e.target.value })} className="mt-3 w-full accent-sky-400" />
+                onPointerUp={(e) => change({ storage_cap_gb: +e.target.value })}
+                onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) change({ storage_cap_gb: +e.target.value }); }}
+                className="mt-3 w-full accent-sky-400" />
             </label>
           </div>
           <div className="mt-2 text-[12px] text-neutral-500">Applied now. The oldest days go first; today is always kept.</div>
@@ -135,6 +206,16 @@ export default function Settings() {
             <Toggle checked={st.camera_mode !== "always"} disabled={!st.webcam} onChange={(on) => change({ camera_mode: on ? "idle" : "always" })}
               label="Only when I'm away from the keyboard"
               hint="While you type or move the mouse, the camera stays off. After 90 s idle Jimmy looks for a few seconds, then lets go." />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => { bridge?.api("ask", { q: "remember my face" }); setNote("Started face enrollment on screen."); }}
+              className="btn px-3 py-1.5 text-[12.5px]">
+              <ScanFace size={13} /> Remember my face
+            </button>
+            <button type="button" onClick={() => { bridge?.api("ask", { q: "eye calibration" }); setNote("Started eye calibration on screen."); }}
+              className="btn px-3 py-1.5 text-[12.5px]">
+              <Eye size={13} /> Eye calibration
+            </button>
           </div>
         </Section>
 
@@ -182,9 +263,7 @@ export default function Settings() {
             ))}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
-            {[["local_ai", "Local AI (needs the Full setup's models)"], ["auto_update", "Update Jimmy automatically"]].map(([k, label]) => (
-              <Toggle key={k} label={label} checked={k === "auto_update" ? st[k] !== false : !!st[k]} onChange={(on) => change({ [k]: on })} />
-            ))}
+            <Toggle label="Local AI (needs the Full setup's models)" checked={!!st.local_ai} onChange={(on) => change({ local_ai: on })} />
             <Toggle label="Free GPU memory when I'm away" checked={st.gpu_release_away_s > 0}
               onChange={(on) => change({ gpu_release_away_s: on ? 600 : 0 })} />
             {login !== null && (
@@ -209,15 +288,22 @@ export default function Settings() {
           <div className="mt-3 text-[12px] text-neutral-500">To delete what Jimmy captured in a span, say "Jimmy, forget 1 to 15 September".</div>
         </Section>
 
-        <div className="flex items-center justify-between pb-4">
-          <span className={`flex items-center gap-1.5 text-[12.5px] ${note.startsWith("Not sent") ? "text-amber-300/90" : "text-emerald-300/90"}`}>{note && <><Check size={13} /> {note}</>}</span>
+        <div className="flex items-center justify-end pb-2">
           {s.installed && (
             <button onClick={() => bridge?.runSetup()} className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-100">
               <RotateCcw size={13} /> Run setup again</button>
           )}
-          <Database size={0} />
         </div>
       </div>
+      {note && (
+        <div className={`sticky bottom-4 float-right mr-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] shadow-lg backdrop-blur-md ${
+          note.startsWith("Not sent")
+            ? "bg-amber-950/90 text-amber-200 shadow-[inset_0_0_0_1px_rgba(251,191,36,0.3)]"
+            : "bg-neutral-900/95 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]"
+        }`}>
+          <Check size={13} /> {note}
+        </div>
+      )}
     </div>
   );
 }

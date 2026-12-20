@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
-  Activity, Camera, CameraOff, Check, Download, FileText, LoaderCircle, PhoneCall, Pin, ScanEye, ScanFace, Settings, TriangleAlert, Wrench, X,
+  Activity, Camera, CameraOff, Check, Download, EyeOff, FileText, LoaderCircle,
+  Mic, MicOff, Monitor, PhoneCall, Pin, RefreshCw, ScanEye, ScanFace, Settings, Sparkles,
+  TriangleAlert, Wrench, X,
 } from "lucide-react";
 
 // D66: what Jimmy is doing right now, at a glance. Python sends "vitals" every 2 s (its own CPU
 // and RAM, the listening windows, mic, camera, capture, brain); Electron adds the overlay's own
 // load and the update's progress ("update"). Only these components re-render on them.
-// Redesigned into a compact 336 px 5-row popover with 4.5 s leave auto-close and Pin.
+// Compact 340 px single-surface popover: flat rows on one glass plane, restrained monochrome +
+// sky accent, inline update check in the header, and conditional banner only when active.
 const bridge = window.jimmy;
 const left = (until) => Math.max(0, Math.round((until - Date.now()) / 1000));
 const ask = (q) => bridge?.api("ask", { q });
@@ -84,7 +87,7 @@ function useSecond(active) {
   useEffect(() => {
     if (!active) return undefined;
     const t = setInterval(() => tick((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); };
   }, [active]);
 }
 
@@ -96,15 +99,16 @@ function Ring({ until, size = 14 }) {
   const r = size / 2 - 1.5, c = 2 * Math.PI * r;
   return (
     <svg width={size} height={size} className="-rotate-90 shrink-0" aria-hidden>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="2" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2" />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round"
         strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: "stroke-dashoffset 1s linear" }} />
     </svg>
   );
 }
 
-// Small signals beside the pill's dot: the listening window, the camera, an update, a busy Jimmy, a problem.
-export function Signals({ compact }) {
+// Small signals beside the pill's dot: alert, listening window, camera, call, update, busy CPU.
+// Alert, call, and update icons are clickable to jump straight into Status.
+export function Signals({ compact, onOpenDock }) {
   const { v, u } = useVitals();
   const listening = v && left(v.listen_until) > 0;
   useSecond(listening);
@@ -114,13 +118,23 @@ export function Signals({ compact }) {
   const upd = u && ["downloading", "ready", "installing"].includes(u.phase);
   const bad = problems(v, u);
   const { userOff } = camInfo(cam);
+  const open = (e) => {
+    if (!onOpenDock) return;
+    e.stopPropagation();
+    onOpenDock();
+  };
   return (
     <span className="flex items-center gap-1.5">
       {bad.length > 0 && (
-        // 1.0.7: something is wrong: say so on the pill, even when it's only a dot. The dock says what.
-        <span className="flex" role="img" aria-label={bad.join(". ")} title={`${bad.join("\n")}\nHover the pill, then Status`}>
+        <button
+          type="button"
+          onClick={open}
+          aria-label={bad.join(". ")}
+          title={`${bad.join("\n")}\nClick to open Status`}
+          className="flex cursor-pointer items-center transition-transform hover:scale-110"
+        >
           <TriangleAlert size={12} className="text-amber-300" />
-        </span>
+        </button>
       )}
       {listening && (
         <span className="flex items-center gap-1" title="No need to say “Jimmy” until the ring runs out">
@@ -131,15 +145,24 @@ export function Signals({ compact }) {
       {!compact && userOff && <CameraOff size={12} className="text-neutral-500" aria-label="Camera off (you switched it off)" />}
       {!compact && cam?.on && cam.holding !== false && (
         cam.contact ? <ScanEye size={12} className="text-sky-300" aria-label="Looking at you" />
-          : <Camera size={12} className={cam.state === "present" ? "text-emerald-300/80" : "text-neutral-500"}
+          : <Camera size={12} className={cam.state === "present" ? "text-neutral-300" : "text-neutral-500"}
               aria-label={`Camera: ${cam.state || "starting"}`} />
       )}
-      {!compact && v?.mic?.call?.length > 0 && <PhoneCall size={12} className="text-amber-300" aria-label="On a call" />}
+      {!compact && v?.mic?.call?.length > 0 && (
+        <button type="button" onClick={open} title="On a call · click to open Status" className="flex cursor-pointer items-center">
+          <PhoneCall size={12} className="text-amber-300" aria-label="On a call" />
+        </button>
+      )}
       {upd && (
-        <span className="relative flex" title={u.phase === "downloading" ? `Downloading Jimmy ${u.latest}` : `Jimmy ${u.latest} is ready`}>
-          <Download size={12} className={u.phase === "ready" ? "text-emerald-300" : "text-sky-300"} />
+        <button
+          type="button"
+          onClick={open}
+          title={u.phase === "downloading" ? `Downloading Jimmy ${u.latest} · click for Status` : `Jimmy ${u.latest} is ready · click to update`}
+          className="relative flex cursor-pointer items-center transition-transform hover:scale-110"
+        >
+          <Download size={12} className="text-sky-300" />
           <span className="absolute -right-0.5 -top-0.5 size-1.5 animate-ping rounded-full bg-sky-400" />
-        </span>
+        </button>
       )}
       {!compact && cpu >= busyCpu && <Activity size={12} className="text-amber-300" aria-label={`Jimmy is busy: ${Math.round(cpu)}% CPU`} />}
     </span>
@@ -147,28 +170,39 @@ export function Signals({ compact }) {
 }
 
 function Spark({ data }) {
-  if (data.length < 2) return <div className="h-[18px] w-[68px] shrink-0" />;
+  if (data.length < 2) return <div className="h-[16px] w-[64px] shrink-0" />;
+  const w = 64, h = 16;
   const max = Math.max(10, ...data);
-  const pts = data.map((d, i) => `${(i / (data.length - 1)) * 68},${16 - (d / max) * 14}`);
+  const coords = data.map((d, i) => [
+    (i / (data.length - 1)) * (w - 2) + 1,
+    h - 2 - (d / max) * (h - 4),
+  ]);
+  const pts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const [lx, ly] = coords[coords.length - 1];
   return (
-    <svg viewBox="0 0 68 18" className="h-[18px] w-[68px] shrink-0" aria-hidden>
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-[16px] w-[64px] shrink-0" aria-hidden>
       <defs>
         <linearGradient id="spark" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.28" /><stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.24" />
+          <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon points={`0,18 ${pts.join(" ")} 68,18`} fill="url(#spark)" />
-      <polyline points={pts.join(" ")} fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeLinejoin="round" />
+      <polygon points={`1,${h} ${pts} ${lx.toFixed(1)},${h}`} fill="url(#spark)" />
+      <polyline points={pts} fill="none" stroke="#38bdf8" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="1.75" fill="#38bdf8" />
     </svg>
   );
 }
 
-function Row({ dot = "bg-emerald-400", label, value, title, right }) {
+function Row({ icon, label, value, title, right }) {
   return (
-    <div title={title} className="flex h-8 items-center justify-between gap-2 rounded-lg px-2 transition-colors duration-150 hover:bg-white/[0.04]">
+    <div
+      title={title}
+      className="flex h-[33px] items-center justify-between gap-2 rounded-lg px-2 transition-colors duration-150 hover:bg-white/[0.04]"
+    >
       <div className="flex min-w-0 items-center gap-2">
-        <span className={`size-1.5 shrink-0 rounded-full ${dot}`} />
-        <span className="w-[56px] shrink-0 text-[12px] text-neutral-400">{label}</span>
+        <span className="flex w-4 shrink-0 items-center justify-center">{icon}</span>
+        <span className="w-[58px] shrink-0 text-[12px] text-neutral-400">{label}</span>
         <span className="truncate text-[12px] text-neutral-100">{value}</span>
       </div>
       {right && <div className="flex shrink-0 items-center gap-1.5">{right}</div>}
@@ -188,13 +222,26 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
   const [pinned, setPinned] = useState(false);
   const [reported, setReported] = useState(false);
   const [wantCam, setWantCam] = useState(null);
+  const [forgetArm, setForgetArm] = useState(false);
 
   const listening = v && left(v.listen_until) > 0;
-  useSecond(listening);
+  const ph = u?.phase || "idle";
+  const justChecked = ph === "uptodate" && !!u?.checked && Date.now() - ms(u.checked) < 12_000;
+  useSecond(listening || justChecked);
 
   const cam = v?.camera || {};
   const { userOff, idle, fault } = camInfo(cam);
   useEffect(() => { setWantCam(null); }, [userOff]);
+
+  useEffect(() => {
+    if (!forgetArm) return undefined;
+    const t = setTimeout(() => setForgetArm(false), 3000);
+    return () => { clearTimeout(t); };
+  }, [forgetArm]);
+
+  useEffect(() => {
+    if (!owner) setForgetArm(false);
+  }, [owner]);
 
   const leaving = !pointerInside && !pinned;
   const onCloseRef = useRef(onClose);
@@ -202,18 +249,23 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
   useEffect(() => {
     if (!leaving) return undefined;
     const t = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); };
   }, [leaving]);
 
   const mic = v?.mic || {};
   const cpu = Math.round((v?.cpu || 0) + (v?.ui_cpu || 0));
   const ram = (v?.ram_mb || 0) + (v?.ui_ram_mb || 0);
   const ramLabel = ram >= 1000 ? `${(ram / 1000).toFixed(1)} GB` : `${ram} MB`;
-  const ph = u?.phase || "idle";
+  const pct = Math.round((u?.progress || 0) * 100);
   const bad = problems(v, u);
+  const activeUpd = ["downloading", "ready", "installing", "error"].includes(ph);
+  const alerts = ph === "error" ? bad.filter((p) => !p.startsWith("Updates:")) : bad;
 
   const camOn = wantCam ?? !userOff;
-  const toggleCam = () => { setWantCam(!camOn); bridge?.api("settings", { changes: { webcam: !camOn } }).catch(() => setWantCam(null)); };
+  const toggleCam = () => {
+    setWantCam(!camOn);
+    bridge?.api("settings", { changes: { webcam: !camOn } }).catch(() => setWantCam(null));
+  };
   const resting = camOn && idle && cam.on && cam.holding === false;
   const camVal = !camOn ? "Off" : cam.released ? "Given away" : !cam.on ? "Not in use"
     : resting ? (cam.state === "away" ? "Away" : "Idle")
@@ -226,19 +278,30 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
   const b = v?.brain || {};
   const model = shortModel(typeof b.answered === "string" && b.answered ? b.answered : b.model);
   const failing = b.error && ms(b.error_at) >= ms(b.answered_at) && Date.now() - ms(b.error_at) < RECENT_MS;
-  const brainVal = b.online === false ? "Offline"
-    : failing ? "Error · backup"
-    : [model || "Online", b.answered_at ? ago(b.answered_at) : null].filter(Boolean).join(" · ");
-
   const canCheckUpdate = !["dev", "off", "downloading", "installing", "checking"].includes(ph);
+
   const handleReport = () => {
     setReported(true);
     ask("make a diagnostic report");
     setTimeout(() => setReported(false), 2400);
   };
 
+  const handleFace = () => {
+    if (!owner) {
+      ask("remember my face");
+      return;
+    }
+    if (!forgetArm) {
+      setForgetArm(true);
+      return;
+    }
+    setForgetArm(false);
+    ask("forget my face");
+  };
+
   return (
     <motion.div
+      onMouseMove={spot}
       onMouseEnter={(e) => {
         hoverProps?.onMouseEnter?.(e);
       }}
@@ -246,58 +309,68 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-      className={`pointer-events-auto w-[336px] max-w-[calc(100vw-24px)] overflow-hidden rounded-[18px] ${surface}`}
+      className={`spot pointer-events-auto relative w-[340px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl ${surface}`}
     >
-      {/* 4.5 s leave auto-close hairline */}
-      <div className="h-[2px] w-full overflow-hidden bg-white/[0.04]">
+      {/* Leave auto-close hairline: hidden while hovered or pinned so the top glass highlight stays crisp */}
+      <div className={`h-[2px] w-full overflow-hidden transition-opacity duration-150 ${leaving ? "bg-white/[0.05] opacity-100" : "opacity-0"}`}>
         <motion.div
           key={leaving ? "run" : "hold"}
           initial={{ scaleX: 1 }}
           animate={{ scaleX: leaving ? 0 : 1 }}
           transition={{ duration: leaving ? AUTO_CLOSE_MS / 1000 : 0.15, ease: "linear" }}
-          className="h-full w-full origin-left bg-sky-400/80"
+          className="h-full w-full origin-left bg-sky-400/75"
         />
       </div>
 
-      {/* Minimal Header: Health dot + All good · vX.Y.Z | Pin · Close */}
-      <div className="flex h-9 items-center gap-2 border-b border-white/[0.06] px-3">
-        <div className="flex min-w-0 items-center gap-1.5 text-[12px]">
-          <span className={`size-2 shrink-0 rounded-full ${bad.length ? "bg-amber-400" : "bg-emerald-400"}`} />
-          <span className="whitespace-nowrap font-semibold text-neutral-100">
+      {/* Header: dot + health label + version | inline update check + Pin + Close */}
+      <div className="flex h-10 items-center gap-2 border-b border-white/[0.06] px-3">
+        <div className="flex min-w-0 items-center gap-2 text-[12.5px]">
+          <span className={`size-1.5 shrink-0 rounded-full ${bad.length ? "bg-amber-400" : "bg-emerald-400"}`} />
+          <span className="whitespace-nowrap font-medium text-neutral-100">
             {bad.length ? `${bad.length} ${bad.length === 1 ? "issue" : "issues"}` : "All good"}
           </span>
-          <span className="text-neutral-600">·</span>
-          <button
-            type="button"
-            disabled={!canCheckUpdate}
-            onClick={() => bridge?.updateCheck?.()}
-            title={canCheckUpdate ? "Click to check for updates" : ph === "dev" ? "Development copy" : `Updates: ${ph}`}
-            className={`whitespace-nowrap tabular-nums text-neutral-400 ${canCheckUpdate ? "cursor-pointer hover:text-neutral-200" : "cursor-default"}`}
-          >
+          <span className="whitespace-nowrap text-[11.5px] tabular-nums text-neutral-500">
             v{u?.version || "?"}
-          </button>
-          {ph === "downloading" && (
-            <span className="whitespace-nowrap rounded-full bg-sky-400/18 px-1.5 py-0.5 text-[11px] font-medium tabular-nums leading-none text-sky-300">
-              ↑ {Math.round((u.progress || 0) * 100)}%
+          </span>
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {!activeUpd && ph === "checking" && (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white/[0.05] px-2 py-[2px] text-[11px] text-neutral-300">
+              <RefreshCw size={10.5} className="animate-spin text-sky-300" /> Checking…
             </span>
           )}
-          {ph === "checking" && (
-            <span className="whitespace-nowrap text-[11px] text-sky-300">Checking…</span>
-          )}
-          {ph === "ready" && (
-            <button type="button" onClick={() => bridge?.updateNow?.()}
-              className="whitespace-nowrap rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[11px] font-medium leading-none text-emerald-200 hover:bg-emerald-400/30">
-              Update
+          {!activeUpd && canCheckUpdate && (
+            <button
+              type="button"
+              onClick={() => bridge?.updateCheck?.()}
+              title={u?.checked ? `Last checked ${ago(u.checked)}` : "Check for updates"}
+              className="btn px-2 py-[2px] text-[11px] text-neutral-300 hover:text-white"
+            >
+              {justChecked ? (
+                <>
+                  <Check size={10.5} className="text-sky-300" /> Up to date
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={10.5} /> Check updates
+                </>
+              )}
             </button>
           )}
-        </div>
-        <span className="ml-auto flex shrink-0 items-center gap-0.5">
+          {!activeUpd && ph === "dev" && (
+            <span
+              title="Development copy — updates run in installed builds"
+              className="whitespace-nowrap rounded-full bg-white/[0.04] px-2 py-[2px] text-[10.5px] text-neutral-500"
+            >
+              Dev
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setPinned((p) => !p)}
             aria-label={pinned ? "Unpin status" : "Pin status open"}
             title={pinned ? "Pinned open (click to allow auto-close)" : "Pin open (disables 4.5s auto-close)"}
-            className={`flex size-6 items-center justify-center rounded-full transition-colors ${pinned ? "bg-sky-400/20 text-sky-300" : "text-neutral-400 hover:bg-white/10 hover:text-neutral-100"}`}
+            className={`flex size-6 items-center justify-center rounded-full transition-colors ${pinned ? "bg-sky-400/18 text-sky-300" : "text-neutral-400 hover:bg-white/[0.08] hover:text-neutral-100"}`}
           >
             <Pin size={12} />
           </button>
@@ -305,17 +378,64 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex size-6 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100"
+            className="flex size-6 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-neutral-100"
           >
             <X size={13} />
           </button>
-        </span>
+        </div>
       </div>
 
-      {/* Conditional alert strip */}
-      {bad.length > 0 && (
-        <ul className="mx-2 mt-1.5 space-y-0.5 rounded-xl bg-amber-400/[0.08] px-2.5 py-1.5 text-[11.5px] leading-snug text-amber-100/90">
-          {bad.map((p) => (
+      {/* Conditional active update banner: 0 px height when idle/up to date */}
+      {ph === "downloading" && (
+        <div className="mx-2.5 mt-2 rounded-xl bg-sky-400/[0.08] px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-neutral-100">
+              <Download size={12.5} className="shrink-0 text-sky-300" />
+              Downloading v{u?.latest}
+            </span>
+            <span className="shrink-0 tabular-nums text-sky-300">{pct}%</span>
+          </div>
+          <div className="mt-1.5 h-[2px] w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="h-full rounded-full bg-sky-400 transition-[width] duration-300" style={{ width: `${Math.max(4, pct)}%` }} />
+          </div>
+        </div>
+      )}
+      {ph === "ready" && (
+        <div className="mx-2.5 mt-2 flex items-center justify-between gap-2 rounded-xl bg-sky-400/[0.09] px-2.5 py-2">
+          <span className="flex min-w-0 items-center gap-1.5 truncate text-[12px] font-medium text-neutral-100">
+            <Download size={13} className="shrink-0 text-sky-300" />
+            Jimmy v{u?.latest} ready
+          </span>
+          <button
+            type="button"
+            onClick={() => bridge?.updateNow?.()}
+            className="btn btn-primary shrink-0 px-2.5 py-[3px] text-[11.5px] font-medium"
+          >
+            Update now
+          </button>
+        </div>
+      )}
+      {ph === "installing" && (
+        <div className="mx-2.5 mt-2 flex items-center gap-1.5 rounded-xl bg-sky-400/[0.08] px-2.5 py-2 text-[11.5px] text-neutral-200">
+          <RefreshCw size={12} className="shrink-0 animate-spin text-sky-300" />
+          Installing Jimmy v{u?.latest}…
+        </div>
+      )}
+      {ph === "error" && (
+        <div className="mx-2.5 mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-400/[0.08] px-2.5 py-2">
+          <span className="truncate text-[11.5px] text-amber-200" title={u?.error || undefined}>
+            Couldn&apos;t check for updates
+          </span>
+          <button type="button" onClick={() => bridge?.updateCheck?.()} className="btn shrink-0 px-2 py-[2px] text-[11px]">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Conditional alert strip (skips duplicate Updates error when shown above) */}
+      {alerts.length > 0 && (
+        <ul className="mx-2.5 mt-2 space-y-0.5 rounded-xl bg-amber-400/[0.08] px-2.5 py-1.5 text-[11.5px] leading-snug text-amber-100/90">
+          {alerts.map((p) => (
             <li key={p} className="flex gap-1.5">
               <span className="text-amber-300">•</span>
               <span className="line-clamp-2">{p}</span>
@@ -324,21 +444,31 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
         </ul>
       )}
 
-      {/* Unified 5-row Body */}
+      {/* Body: 5 flat single-line rows on one plane, divider between controls and telemetry */}
       {!v ? (
         <div className="flex items-center gap-2 px-3 py-5 text-[12px] text-neutral-500">
           <LoaderCircle size={13} className="animate-spin" /> Waiting for first reading…
         </div>
       ) : (
-        <div className="space-y-0.5 px-2 py-1.5">
+        <div className="px-1.5 py-1.5">
           <Row
-            dot={listening ? "bg-sky-400" : mic.on && !mic.paused ? "bg-emerald-400" : "bg-amber-400"}
+            icon={
+              listening ? <Ring until={v.listen_until} size={14} />
+              : !mic.on || mic.paused ? <MicOff size={13.5} className="text-amber-300/90" />
+              : <Mic size={13.5} className="text-neutral-500" />
+            }
             label="Listening"
-            value={mic.paused ? "Paused" : mic.starting ? "Starting…" : !mic.on ? "Mic off" : mic.call?.length ? "On a call" : listening ? `Just talk · ${left(v.listen_until)}s` : "Say “Jimmy”"}
+            value={
+              mic.paused ? <span className="text-amber-200">Paused</span>
+              : mic.starting ? "Starting…"
+              : !mic.on ? <span className="text-amber-200">Mic off</span>
+              : mic.call?.length ? <span className="text-amber-200">On a call</span>
+              : listening ? <span className="tabular-nums text-sky-300">Just talk · {left(v.listen_until)}s</span>
+              : "Say “Jimmy”"
+            }
             title={mic.call?.length ? `${mic.call.join(", ")} has the mic: say “Jimmy” first` : listening ? "No name needed until the ring runs out" : undefined}
             right={
               <>
-                {listening && <Ring until={v.listen_until} size={14} />}
                 {mic.call?.length > 0 && (
                   <button type="button" onClick={() => ask("I'm not on a call")} className="btn px-2 py-[2px] text-[11px]">Not a call</button>
                 )}
@@ -349,9 +479,12 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
             }
           />
           <Row
-            dot={!camOn ? "bg-neutral-500" : fault ? "bg-amber-400" : "bg-emerald-400"}
+            icon={
+              !camOn ? <CameraOff size={13.5} className="text-neutral-500" />
+              : <Camera size={13.5} className={fault ? "text-amber-300/90" : cam.contact ? "text-sky-300" : "text-neutral-500"} />
+            }
             label="Camera"
-            value={camVal}
+            value={fault ? <span className="text-amber-200">{camVal}</span> : camVal}
             title={camTitle || undefined}
             right={
               <>
@@ -361,63 +494,101 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
                 {camOn && fault && (
                   <button type="button" onClick={() => ask("fix the camera")} className="btn btn-primary px-2 py-[2px] text-[11px]"><Wrench size={10} /> Fix</button>
                 )}
-                <input type="checkbox" role="switch" className="switch h-[16px] w-[28px]" checked={camOn} onChange={toggleCam}
-                  aria-label="Use the camera" title={camOn ? "Stop using the camera" : "Use the camera"} />
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={camOn}
+                  onChange={toggleCam}
+                  aria-label="Use the camera"
+                  title={camOn ? "Stop using the camera" : "Use the camera"}
+                />
               </>
             }
           />
           <Row
-            dot={v.capture?.curtain ? "bg-neutral-500" : v.capture?.paused ? "bg-amber-400" : "bg-emerald-400"}
+            icon={
+              v.capture?.curtain ? <EyeOff size={13.5} className="text-neutral-500" />
+              : <Monitor size={13.5} className={v.capture?.paused ? "text-amber-300/90" : "text-neutral-500"} />
+            }
             label="Capture"
-            value={v.capture?.curtain ? "Curtain down" : v.capture?.paused ? "Paused" : `Remembering · ${v.capture?.frames || 0}`}
+            value={
+              v.capture?.curtain ? "Curtain down"
+              : v.capture?.paused ? <span className="text-amber-200">Paused</span>
+              : <>Remembering <span className="tabular-nums text-neutral-500">· {v.capture?.frames || 0}</span></>
+            }
             right={
               <button type="button" onClick={() => bridge?.api("curtain", { on: !v.capture?.curtain })} className="btn px-2.5 py-[2px] text-[11px]">
                 {v.capture?.curtain ? "Lift" : "Curtain"}
               </button>
             }
           />
+
+          <div className="mx-2 my-1 h-px bg-white/[0.05]" />
+
           <Row
-            dot={b.online === false || failing ? "bg-amber-400" : "bg-violet-400"}
+            icon={<Sparkles size={13.5} className={b.online === false || failing ? "text-amber-300/90" : "text-neutral-500"} />}
             label="Brain"
-            value={brainVal}
+            value={
+              b.online === false ? <span className="text-amber-200">Offline</span>
+              : failing ? <span className="text-amber-200">Error · backup</span>
+              : model || "Online"
+            }
             title={b.error ? `Last error${b.error_at ? ` ${ago(b.error_at)}` : ""}: ${b.error}` : undefined}
+            right={b.answered_at ? <span className="tabular-nums text-[11px] text-neutral-500">{ago(b.answered_at)}</span> : null}
           />
           <Row
-            dot={cpu >= busyCpu ? "bg-amber-400" : "bg-sky-400"}
+            icon={<Activity size={13.5} className={cpu >= busyCpu ? "text-amber-300/90" : "text-neutral-500"} />}
             label="Load"
-            value={<span className="tabular-nums">{cpu}% · {ramLabel}</span>}
+            value={
+              <span className="tabular-nums">
+                {cpu}% <span className="text-neutral-500">· {ramLabel}</span>
+              </span>
+            }
             title={`voice + memory ${v.ram_mb} MB · screen ${v.ui_ram_mb || 0} MB`}
             right={<Spark data={hist} />}
           />
         </div>
       )}
 
-      {/* Clean Bottom Action Bar: Prominent Send report | Face + Settings (NO Quit here) */}
-      <div className="flex h-10 items-center justify-between gap-2 border-t border-white/[0.06] bg-white/[0.03] px-2.5">
+      {/* Uncramped 3-item footer: Send report | Face + Settings */}
+      <div className="flex h-10 items-center justify-between gap-2 border-t border-white/[0.06] bg-white/[0.02] px-3">
         <button
           type="button"
           onClick={handleReport}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-sky-400/30 bg-sky-500/20 px-3 py-1 text-[12px] font-medium text-sky-200 transition-colors hover:bg-sky-500/30 hover:text-white active:scale-[0.97]"
+          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors active:scale-[0.97] ${
+            bad.length > 0
+              ? "bg-amber-400/16 text-amber-200 hover:bg-amber-400/24"
+              : "bg-sky-400/14 text-sky-200 hover:bg-sky-400/22 hover:text-white"
+          }`}
         >
-          {reported ? <Check size={12} className="text-emerald-300" /> : <FileText size={12} />}
+          {reported ? <Check size={12} className="text-sky-300" /> : <FileText size={12} />}
           {reported ? "Report sent" : "Send report"}
         </button>
 
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            onClick={() => ask(owner ? "forget my face" : "remember my face")}
-            title={owner ? "Forget my face" : "Remember my face, so the curtain knows you"}
-            className={`btn px-2.5 py-1 text-[12px] ${owner ? "bg-sky-400/18 text-sky-200 hover:bg-sky-400/28" : ""}`}
+            onClick={handleFace}
+            title={
+              !owner ? "Remember my face, so the curtain knows you"
+              : forgetArm ? "Click again to forget your face"
+              : "Face remembered — click to forget"
+            }
+            className={`btn px-2.5 py-1 text-[11.5px] ${
+              forgetArm ? "bg-amber-400/18 text-amber-200 hover:bg-amber-400/26"
+              : owner ? "bg-white/[0.09] text-neutral-100"
+              : ""
+            }`}
           >
-            <ScanFace size={12} /> {owner ? "Face ✓" : "Face"}
+            <ScanFace size={12} /> {forgetArm ? "Forget?" : owner ? "Face ✓" : "Face"}
           </button>
           <button
             type="button"
             onClick={() => { bridge?.openTimeline("settings"); onClose(); }}
             aria-label="Settings"
             title="Settings"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition-colors hover:bg-white/[0.13] hover:text-white"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition-colors hover:bg-white/[0.12] hover:text-white"
           >
             <Settings size={13} />
           </button>

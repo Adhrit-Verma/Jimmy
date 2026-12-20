@@ -320,7 +320,7 @@ export default function Timeline() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === "INPUT") {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
         if (e.key === "Escape") e.target.blur();
         return;
       }
@@ -330,8 +330,8 @@ export default function Timeline() {
       else if (e.key === "ArrowLeft" && view === "timeline") setSelected((s) => Math.max(s - step, 0));
       else if (e.key === "Home") setSelected(0);
       else if (e.key === "End") setSelected(Math.max(0, n - 1));
-      else if (e.key === "[" && older) load(older);
-      else if (e.key === "]" && newer) load(newer);
+      else if (e.key === "[" && older && (view === "timeline" || view === "insights")) load(older);
+      else if (e.key === "]" && newer && (view === "timeline" || view === "insights")) load(newer);
       else if (e.key === "1") setView("timeline");
       else if (e.key === "2") setView("insights");
       else if (e.key === "3") setView("memory");                      // D41
@@ -349,7 +349,7 @@ export default function Timeline() {
   onUi.current = (ev) => {
     const n = shown.length;
     if (ev.action === "scroll") {
-      const box = document.querySelector(["insights", "help", "memory"].includes(view) ? `[data-scroll=${view}]` : results ? "[data-scroll]" : null);
+      const box = document.querySelector(["insights", "help", "memory", "settings"].includes(view) ? `[data-scroll=${view}]` : results ? "[data-scroll]" : null);
       if (box) box.scrollBy({ top: (ev.dir === "down" ? 1 : -1) * box.clientHeight * 0.7, behavior: "smooth" });
       else setSelected((s) => Math.max(0, Math.min(n - 1, s + (ev.dir === "down" ? 10 : -10))));
     } else if (ev.action === "step") {
@@ -385,6 +385,7 @@ export default function Timeline() {
           <span className="font-semibold text-neutral-100">Jimmy</span>
         </span>
         <Tabs view={view} setView={setView} />
+        {(view === "timeline" || view === "insights") && (
         <div className="ml-2 flex items-center gap-1 [-webkit-app-region:no-drag]">
           <button disabled={!older} onClick={() => load(older)} title="Earlier day ( [ )"
             aria-label="Earlier day" className="rounded-md p-1 hover:bg-white/10 disabled:opacity-30"><ChevronLeft size={16} /></button>
@@ -397,14 +398,21 @@ export default function Timeline() {
           <button disabled={!newer} onClick={() => load(newer)} title="Later day ( ] )"
             aria-label="Later day" className="rounded-md p-1 hover:bg-white/10 disabled:opacity-30"><ChevronRight size={16} /></button>
         </div>
+        )}
         <form onSubmit={(e) => { e.preventDefault(); setView("timeline"); search(query); }}
           className="mx-auto flex w-full max-w-md items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 transition duration-150 hover:bg-white/[0.08] focus-within:bg-white/[0.08] focus-within:ring-1 focus-within:ring-sky-400/40 [-webkit-app-region:no-drag]">
           <Search size={14} className="text-neutral-500" />
           <input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus={startView === "timeline"}
-            placeholder='What was that thing… e.g. "pricing page on Tuesday"'
+            placeholder='Search timeline… e.g. "pricing page on Tuesday"'
             className="w-full bg-transparent text-[13px] text-neutral-100 outline-none placeholder:text-neutral-500" />
+          {query && !busy && (
+            <button type="button" onClick={() => { setQuery(""); setResults(null); input.current?.focus(); }}
+              aria-label="Clear search" className="rounded-full p-0.5 text-neutral-400 hover:bg-white/10 hover:text-neutral-100">
+              <X size={12} />
+            </button>
+          )}
           {busy ? <span className="size-3 animate-spin rounded-full border border-white/30 border-t-transparent" />
-            : <kbd className="rounded bg-white/[0.06] px-1.5 text-[10.5px] text-neutral-500">/</kbd>}
+            : !query ? <kbd className="rounded bg-white/[0.06] px-1.5 text-[10.5px] text-neutral-500">/</kbd> : null}
         </form>
         <span className="text-[12px] tabular-nums text-neutral-500">
           {view === "timeline" && shown.length ? `${Math.min(selected, shown.length - 1) + 1} / ${shown.length}` : ""}
@@ -414,7 +422,7 @@ export default function Timeline() {
       </header>
       <div className="flex min-h-0 flex-1">
         <AnimatePresence>
-          {results && <Results data={results} onPick={pick} onClose={() => setResults(null)} />}
+          {results && (view === "timeline" || view === "insights") && <Results data={results} onPick={pick} onClose={() => setResults(null)} />}
         </AnimatePresence>
         {view === "help" ? <Help /> : view === "settings" ? <Settings /> : view === "memory" ? <Memory /> : view === "insights" ? (
           <Insights data={ins} loading={insLoading} onJump={jump} onDay={(d) => load(d)} />

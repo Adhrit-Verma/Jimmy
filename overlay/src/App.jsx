@@ -88,18 +88,26 @@ function PillButton({ onClick, label, children, danger, active }) {
     <button
       type="button"
       onClick={onClick} aria-label={label} title={label}
-      className={`btn shrink-0 px-2.5 py-[3px] active:scale-[0.95] ${danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90" : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28 hover:text-sky-100" : ""}`}
+      className={`btn shrink-0 px-2.5 py-[3px] active:scale-[0.95] ${
+        danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90"
+        : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28 hover:text-sky-100"
+        : ""
+      }`}
     >
       {children}
     </button>
   );
 }
 
-function PillIconButton({ onClick, label, children, active, violet, danger }) {
+function PillIconButton({ onClick, label, children, active, violet, danger, onTip }) {
   return (
     <button
       type="button"
-      onClick={onClick} aria-label={label} title={label}
+      onClick={onClick} aria-label={label}
+      onMouseEnter={() => onTip?.(label)}
+      onMouseLeave={() => onTip?.("")}
+      onFocus={() => onTip?.(label)}
+      onBlur={() => onTip?.("")}
       className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 active:scale-[0.93] ${
         danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90"
         : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28"
@@ -157,6 +165,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
+  const [tip, setTip] = useState("");            // instant label for icon-only pill buttons
   const [dock, setDock] = useState(false);       // D66: the status dock (D67: it and the signals
                                                  // read the vitals themselves; the pill doesn't re-render)
   useEffect(() => {
@@ -166,8 +175,14 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
     return () => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); };
   }, []);
   useEffect(() => {
-    if (typing || answerOpen || enrolOpen) setDock(false);
+    if (typing || answerOpen || enrolOpen) {
+      setDock(false);
+      setTip("");
+    }
   }, [typing, answerOpen, enrolOpen]);
+  useEffect(() => {
+    if (!open || dock || typing) setTip("");
+  }, [open, dock, typing]);
   useEffect(() => {
     const el = innerRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
@@ -262,12 +277,13 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           }, 320);
         }}>
       <div
+        onClick={() => { if (compact) { clearTimeout(openTimer.current); setOpen(true); } }}
         style={{
           width: targetW != null ? `${targetW}px` : undefined,
           height: `${targetH}px`,
           transition: "width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
         }}
-        className={`relative flex items-center justify-center overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "opacity-85" : "opacity-100"}`}
+        className={`relative flex items-center justify-center overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "cursor-pointer opacity-85 hover:opacity-100" : "opacity-100"}`}
       >
         {mood === "listening" && (
           // Listening: a soft sky edge, faded in (opacity only).
@@ -289,13 +305,13 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             </span>
           )}
         </span>
-        <Signals compact={compact} />
+        <Signals compact={compact} onOpenDock={() => { clearTimeout(openTimer.current); setOpen(true); setDock(true); }} />
         {!compact && <span className="font-medium text-neutral-100">Jimmy</span>}
         {compact ? null : typing ? (
           <form onSubmit={submit} className="flex min-w-0 flex-1 items-center">
             <input
               ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onBlur={done}
-              placeholder={answerOpen ? "Follow up…" : 'Ask anything, or "focus on …", "pause 30 min"'}
+              placeholder={answerOpen ? "Follow up…" : 'Ask anything… (Ctrl+Alt+Space)'}
               className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-500"
             />
           </form>
@@ -349,19 +365,19 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               </PillButton>
               <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden />
               {state.focus ? (
-                <PillIconButton label="Clear your focus" violet onClick={() => bridge?.api("focus", { text: "" })}>
+                <PillIconButton label="Clear focus" violet onTip={setTip} onClick={() => bridge?.api("focus", { text: "" })}>
                   <Target size={12} />
                 </PillIconButton>
               ) : (
-                <PillIconButton label="Say what you mean to be doing" onClick={() => startTyping("focus on ")}>
+                <PillIconButton label="Set focus goal" onTip={setTip} onClick={() => startTyping("focus on ")}>
                   <Target size={12} />
                 </PillIconButton>
               )}
-              <PillIconButton label={curtain ? "Lift the curtain (Ctrl+Alt+L)" : "Privacy curtain (Ctrl+Alt+L)"} active={curtain}
+              <PillIconButton label={curtain ? "Lift curtain · Ctrl+Alt+L" : "Privacy curtain · Ctrl+Alt+L"} active={curtain} onTip={setTip}
                 onClick={() => bridge?.api("curtain", { on: !curtain })}>
                 {curtain ? <Eye size={12} /> : <EyeOff size={12} />}
               </PillIconButton>
-              <PillIconButton label={paused ? "Resume" : "Pause for 2 hours (Ctrl+Alt+J)"} active={paused}
+              <PillIconButton label={paused ? "Resume · Ctrl+Alt+J" : "Pause 2h · Ctrl+Alt+J"} active={paused} onTip={setTip}
                 onClick={() => bridge?.api(paused ? "resume" : "pause", { minutes: 120 })}>
                 {paused ? <Play size={12} /> : <Pause size={12} />}
               </PillIconButton>
@@ -370,7 +386,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                   <Power size={12} /> Sure?
                 </PillButton>
               ) : (
-                <PillIconButton label="Quit Jimmy" onClick={() => setArmed(true)}>
+                <PillIconButton label="Quit Jimmy" onTip={setTip} onClick={() => setArmed(true)}>
                   <Power size={12} />
                 </PillIconButton>
               )}
@@ -379,6 +395,18 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         </AnimatePresence>
         </div>
       </div>
+      <AnimatePresence>
+        {tip && open && !dock && !typing && (
+          <motion.div
+            key="pill-tip"
+            initial={{ opacity: 0, y: -3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }}
+            transition={{ duration: 0.12 }}
+            className="pointer-events-none mt-1.5 rounded-full bg-neutral-950/90 px-2.5 py-0.5 text-[11px] text-neutral-200 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09),0_8px_20px_-6px_rgba(0,0,0,0.7)]"
+          >
+            {tip}
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {dock && !typing && (
           <div key="dock-wrap" className="pt-2">
@@ -392,9 +420,10 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         {typing && (
           <motion.div
             key="suggest"
+            onMouseMove={spot}
             initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className={`pointer-events-auto mt-2 w-[460px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl p-1.5 ${surface}`}
+            className={`spot pointer-events-auto mt-2 w-[460px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl p-1.5 ${surface}`}
           >
             {items.map((s, i) => {
               const Icon = s.icon;
@@ -406,7 +435,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                   className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-[12.5px] transition-colors duration-100
                     ${sel === i ? "bg-white/[0.08] text-neutral-50" : "text-neutral-300"}`}
                 >
-                  <span className="disc size-6"><Icon size={12} className={sel === i ? "text-sky-300" : "text-neutral-400"} /></span>
+                  <span className={`disc size-6 ${sel === i ? "bg-sky-400/18 text-sky-300" : "text-neutral-400"}`}><Icon size={12} /></span>
                   <span className="truncate">{s.label}</span>
                   {s.recent && <span className="ml-auto text-[10.5px] text-neutral-600">recent</span>}
                 </button>
@@ -423,8 +452,11 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                 Everything <ArrowRight size={10} />
               </button>
             </div>
-            <div className="mt-0.5 flex gap-3 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] text-neutral-500">
-              <span>↑↓ choose</span><span>Tab fill</span><span>Enter ask</span><span>Esc close</span>
+            <div className="mt-0.5 flex flex-wrap gap-3 rounded-xl bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] text-neutral-500">
+              <span className="flex items-center gap-1"><kbd className="rounded bg-white/[0.08] px-1 py-px font-mono text-[10px] text-neutral-300 shadow-[inset_0_-1px_0_rgba(255,255,255,0.08)]">↑↓</kbd> choose</span>
+              <span className="flex items-center gap-1"><kbd className="rounded bg-white/[0.08] px-1 py-px font-mono text-[10px] text-neutral-300 shadow-[inset_0_-1px_0_rgba(255,255,255,0.08)]">Tab</kbd> fill</span>
+              <span className="flex items-center gap-1"><kbd className="rounded bg-white/[0.08] px-1 py-px font-mono text-[10px] text-neutral-300 shadow-[inset_0_-1px_0_rgba(255,255,255,0.08)]">Enter</kbd> ask</span>
+              <span className="flex items-center gap-1"><kbd className="rounded bg-white/[0.08] px-1 py-px font-mono text-[10px] text-neutral-300 shadow-[inset_0_-1px_0_rgba(255,255,255,0.08)]">Esc</kbd> close</span>
             </div>
           </motion.div>
         )}
@@ -794,7 +826,7 @@ export default function App() {
         if (!ev.awaiting) setMood(null);   // a question back keeps the pill listening
         same((a) => ({ ...a, status: ev.type === "answer_end" ? "done" : "error", error: ev.error }));
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS);
+        hideTimer.current = setTimeout(() => { setAnswer(null); bridge?.pointerOverUi(false); }, ANSWER_MS);
       }
     });
   }, []);
@@ -826,7 +858,7 @@ export default function App() {
       {!watched && !presence.curtain && <>
       <div
         onMouseEnter={() => clearTimeout(hideTimer.current)}
-        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS); }}
+        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => { setAnswer(null); bridge?.pointerOverUi(false); }, ANSWER_MS); }}
       >
         <Guard resetKey={answer?.id} onError={() => bridge?.pointerOverUi(false)}>
           <AnimatePresence>{answer && <Answer key={answer.id} answer={answer} onClose={closeAnswer}

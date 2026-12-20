@@ -60,7 +60,7 @@ function Skeleton() {
   ));
 }
 
-const iconBtn = "rounded-md bg-black/60 p-1 text-neutral-200 opacity-0 transition hover:bg-black/80 group-hover:opacity-100";
+const iconBtn = "rounded-md bg-black/60 p-1 text-neutral-200 opacity-0 transition hover:bg-black/80 group-hover:opacity-100 focus-visible:opacity-100";
 
 function Evidence({ answer, onOpen }) {
   const { evidence: items = [], terms, days, window: label, status } = answer;
@@ -125,6 +125,12 @@ function Evidence({ answer, onOpen }) {
                 {e.kind === "heard" ? "“" : ""}<Highlight text={e.excerpt} terms={terms} />{e.kind === "heard" ? "”" : ""}
               </p>
             )}
+            {!e.thumb && e.ts && (
+              <button type="button" onClick={() => bridge?.openTimeline("timeline", { ts: e.ts })}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] text-neutral-300 hover:bg-white/10">
+                <History size={11} /> Open in timeline
+              </button>
+            )}
           </motion.div>
         ))}
       </div>
@@ -139,7 +145,7 @@ function ScreenNow({ answer, onOpen }) {
       {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 w-[min(640px,48vw)] overflow-hidden rounded-2xl p-3 ${surface}`}
+      className={`pointer-events-auto absolute left-4 top-14 max-h-[calc(100%-5rem)] w-[min(640px,48vw)] overflow-hidden rounded-2xl p-3 ${surface}`}
     >
       <div className="mb-2 flex items-center gap-2 px-1 text-[11px] uppercase tracking-wider text-neutral-500">
         <MonitorSmartphone size={12} />
@@ -303,8 +309,8 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
             </div>
             <div className="text-[14px] text-neutral-200">{answer.question}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" title="Close" className="rounded-md p-1 text-neutral-500 hover:bg-white/10 hover:text-neutral-200">
-            <X size={14} />
+          <button onClick={onClose} aria-label="Close" title="Close" className="flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100">
+            <X size={13} />
           </button>
         </div>
         <div className="pb-3 pt-3">
@@ -391,6 +397,10 @@ function Lightbox({ items, index, setIndex, onClose }) {
       onClick={onClose}
       className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/60 p-10"
     >
+      <button type="button" onClick={onClose} aria-label="Close preview" title="Close"
+        className="pointer-events-auto absolute right-6 top-6 flex size-9 items-center justify-center rounded-full bg-neutral-900/85 text-neutral-200 ring-1 ring-white/15 transition hover:bg-neutral-800 hover:text-white">
+        <X size={17} />
+      </button>
       {items.length > 1 && (
         <>
           <button className={`${nav} left-6`} disabled={index === 0} aria-label="Previous"
