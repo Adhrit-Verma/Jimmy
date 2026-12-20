@@ -94,14 +94,35 @@ def test_curtain_meter_fft_and_beat():
     assert h_out["high"] > h_out["bass"] and h_out["high"] > h_out["mid"], h_out
 
 
+def test_clean_cover_art_trims_black_bars():
+    import base64
+    from PIL import Image
+    # Simulated Spotify letterboxed thumbnail: solid black outer bars around vibrant coral square.
+    img = Image.new("RGB", (120, 120), (0, 0, 0))
+    for y in range(25, 95):
+        for x in range(25, 95):
+            img.putpixel((x, y), (244, 63, 94))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    url, accent = media.clean_cover_art(buf.getvalue())
+    assert url.startswith("data:image/jpeg;base64,"), url[:40]
+    cleaned = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+    assert cleaned.size == (160, 160), cleaned.size
+    # Corner pixel must now be coral artwork, NOT black letterbox bar!
+    cr, cg, cb = cleaned.getpixel((5, 5))
+    assert cr > 180 and cg < 110, (cr, cg, cb)
+    assert accent[0] > accent[1] and accent[0] > 180, accent
+
+
 def test_bus_curtain_effects_lifecycle_and_wiring():
-    curtain_jsx = ROOT / "overlay" / "src" / "Curtain.jsx"
-    assert curtain_jsx.exists()
+    curtain_jsx = (ROOT / "overlay" / "src" / "Curtain.jsx").read_text(encoding="utf-8")
+    assert "function AmbientCard(" in curtain_jsx and "artGridRef" in curtain_jsx
     app = (ROOT / "overlay" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert 'import Curtain from "./Curtain.jsx"' in app
     assert 'ev.type === "curtain_audio"' in app and 'ev.type === "curtain_media"' in app
+    assert 'ev.type === "curtain_weather"' in app
     main = (ROOT / "overlay" / "main.cjs").read_text(encoding="utf-8")
-    assert 'name === "curtain"' in main
+    assert 'name === "curtain"' in main and "fetchCurtainWeather" in main
     bus = (ROOT / "ambient" / "bus.py").read_text(encoding="utf-8")
     assert bus.count("def _sync_curtain_effects(") == 1
     assert "self._sync_curtain_effects(on)" in bus

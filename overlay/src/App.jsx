@@ -85,26 +85,22 @@ function span(ms) {
 
 function PillButton({ onClick, label, children, danger, active }) {
   return (
-    <motion.button
-      initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      whileTap={{ scale: 0.94 }}
+    <button
+      type="button"
       onClick={onClick} aria-label={label} title={label}
-      className={`btn px-2.5 py-[3px] ${danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90" : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28 hover:text-sky-100" : ""}`}
+      className={`btn shrink-0 px-2.5 py-[3px] active:scale-[0.95] ${danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90" : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28 hover:text-sky-100" : ""}`}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
 function PillIconButton({ onClick, label, children, active, violet, danger }) {
   return (
-    <motion.button
-      initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      whileTap={{ scale: 0.92 }}
+    <button
+      type="button"
       onClick={onClick} aria-label={label} title={label}
-      className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${
+      className={`flex size-6 shrink-0 items-center justify-center rounded-full transition-colors duration-150 active:scale-[0.93] ${
         danger ? "bg-rose-500/85 text-white hover:bg-rose-400/90"
         : active ? "bg-sky-400/20 text-sky-200 hover:bg-sky-400/28"
         : violet ? "bg-violet-400/20 text-violet-200 hover:bg-violet-400/28"
@@ -112,7 +108,7 @@ function PillIconButton({ onClick, label, children, active, violet, danger }) {
       }`}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -151,11 +147,13 @@ function Timers({ timers }) {
 
 function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, enrolOpen, watched, curtain, contact, quiet }) {
   const [open, setOpen] = useState(false);
+  const [pointerInside, setPointerInside] = useState(false);
   // 1.0.10: the pill opens after the pointer rests on it, not as one passes over it (a game's
   // hidden cursor drifting to the top used to throw it open).
   const openTimer = useRef(null);
   const closeTimer = useRef(null);
-  const dockHover = useRef(false);
+  const innerRef = useRef(null);
+  const [pillW, setPillW] = useState(null);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
@@ -167,7 +165,18 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   useEffect(() => {
     return () => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); };
   }, []);
-  useEffect(() => { if (typing || answerOpen || enrolOpen) setDock(false); }, [typing, answerOpen, enrolOpen]);
+  useEffect(() => {
+    if (typing || answerOpen || enrolOpen) setDock(false);
+  }, [typing, answerOpen, enrolOpen]);
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => {
+      setPillW(Math.ceil(el.getBoundingClientRect().width));
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); };
+  }, []);
   const input = useRef(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -222,23 +231,53 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   if (quiet && compact) return null;
   const FlashIcon = flash ? FLASH_ICON[flash.icon] || Check : null;
 
+  const targetW = typing
+    ? Math.min(460, Math.max(300, window.innerWidth - 24))
+    : compact
+      ? Math.max(44, (pillW || 28) + 16)
+      : pillW
+        ? Math.min(window.innerWidth - 24, pillW + 24)
+        : undefined;
+  const targetH = compact ? 20 : 34;
+
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[6px] flex flex-col items-center gap-2">
-      {/* The pill holds the hover with a gentle close grace so slight drifts don't slam it shut. */}
+    <div className="pointer-events-none absolute inset-x-0 top-[6px] flex flex-col items-center">
+      {/* Unified hover wrapper covers both the pill and Dock so moving between them never flickers. */}
       <div className="pointer-events-auto flex flex-col items-center"
-        onMouseEnter={() => { hover.onMouseEnter(); clearTimeout(closeTimer.current); clearTimeout(openTimer.current); openTimer.current = setTimeout(() => setOpen(true), 250); }}
-        onMouseLeave={() => { clearTimeout(openTimer.current); clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => { if (!dockHover.current) { if (!typing) hover.onMouseLeave(); setOpen(false); setArmed(false); } }, 320); }}>
-      <motion.div
-        layout
-        transition={{ type: "spring", stiffness: 300, damping: 32, mass: 0.9 }}
-        className={`relative flex items-center gap-2 rounded-full text-[12px] ${surface}
-          ${compact ? "h-5 min-w-[44px] justify-center px-2 opacity-85" : typing ? "h-[34px] w-[460px] max-w-[calc(100vw-24px)] px-3" : "h-[34px] px-3"}`}
+        onMouseEnter={() => {
+          setPointerInside(true);
+          hover.onMouseEnter();
+          clearTimeout(closeTimer.current);
+          clearTimeout(openTimer.current);
+          openTimer.current = setTimeout(() => setOpen(true), 250);
+        }}
+        onMouseLeave={() => {
+          setPointerInside(false);
+          clearTimeout(openTimer.current);
+          clearTimeout(closeTimer.current);
+          closeTimer.current = setTimeout(() => {
+            if (!typing) hover.onMouseLeave();
+            setOpen(false);
+            setArmed(false);
+          }, 320);
+        }}>
+      <div
+        style={{
+          width: targetW != null ? `${targetW}px` : undefined,
+          height: `${targetH}px`,
+          transition: "width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+        }}
+        className={`relative flex items-center justify-center overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "opacity-85" : "opacity-100"}`}
       >
         {mood === "listening" && (
           // Listening: a soft sky edge, faded in (opacity only).
           <motion.span aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }}
             className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_rgba(56,189,248,0.45),0_0_18px_-2px_rgba(56,189,248,0.45)]" />
         )}
+        <div
+          ref={innerRef}
+          className={`flex shrink-0 items-center gap-2 whitespace-nowrap ${typing ? "w-full px-3" : ""}`}
+        >
         <span className="flex h-3 w-[14px] shrink-0 items-center justify-center">
           {mood === "listening" ? <Equalizer /> : contact && !curtain && !paused ? (
             // D39: Jimmy sees you looking at the screen: just ask, no name needed
@@ -264,8 +303,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
-              initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.16 }}
+              initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}
               onClick={() => !flash && !paused && startTyping()}
               className={`flex items-center gap-1.5 whitespace-nowrap ${flash || paused ? "" : "cursor-text"}`}
             >
@@ -290,7 +329,12 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         )}
         <AnimatePresence initial={false}>
           {(open || dock) && !typing && (
-            <motion.div key="menu" className="ml-0.5 flex items-center gap-1">
+            <motion.div
+              key="menu"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="ml-0.5 flex shrink-0 items-center gap-1"
+            >
               <PillButton label="Ask by typing (Ctrl+Alt+Space)" onClick={() => startTyping()}>
                 <MessageCircle size={12} /> Ask
               </PillButton>
@@ -333,22 +377,24 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
+        </div>
       </div>
       <AnimatePresence>
         {dock && !typing && (
-          <Dock key="dock" surface={surface} hoverProps={hover} owner={!!state.owner}
-            onHoverChange={(inside) => { dockHover.current = inside; if (inside) { clearTimeout(closeTimer.current); hover.onMouseEnter(); } }}
-            onClose={() => { dockHover.current = false; setDock(false); bridge?.pointerOverUi(false); }} />
+          <div key="dock-wrap" className="pt-2">
+            <Dock surface={surface} hoverProps={hover} owner={!!state.owner} pointerInside={pointerInside}
+              onClose={() => { setDock(false); if (!pointerInside) bridge?.pointerOverUi(false); }} />
+          </div>
         )}
       </AnimatePresence>
+      </div>
       <AnimatePresence>
         {typing && (
           <motion.div
             key="suggest"
             initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }}
-            transition={{ type: "spring", stiffness: 520, damping: 36 }}
-            className={`pointer-events-auto w-[460px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl p-1.5 ${surface}`}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className={`pointer-events-auto mt-2 w-[460px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl p-1.5 ${surface}`}
           >
             {items.map((s, i) => {
               const Icon = s.icon;
@@ -567,6 +613,7 @@ export default function App() {
   const [recent, setRecent] = useState([]);    // this session's typed questions; never saved
   const [presence, setPresence] = useState({ state: "off", curtain: false });   // D34
   const [curtainMedia, setCurtainMedia] = useState(null);
+  const [curtainWeather, setCurtainWeather] = useState(null);
   const curtainAudioRef = useRef({ active: false, level: 0, bass: 0, mid: 0, high: 0, beat: false });
   const [quiet, setQuiet] = useState("");      // 1.0.10: why Jimmy keeps out of the way (a game in front)
   const quietRef = useRef("");
@@ -666,6 +713,7 @@ export default function App() {
       if (ev.type === "presence") setPresence(ev);
       if (ev.type === "curtain_audio") curtainAudioRef.current = ev;
       if (ev.type === "curtain_media") setCurtainMedia(ev.media || null);
+      if (ev.type === "curtain_weather") setCurtainWeather(ev.weather || null);
       if (ev.type === "cursor") {
         clearTimeout(cursorTimer.current);
         if (ev.hide) setCursor(null);
@@ -765,7 +813,7 @@ export default function App() {
       <AnimatePresence>
         {presence.curtain && (
           <Curtain key="curtain" why={curtainWhy} busy={presence.why === "checking it's you"}
-            audioRef={curtainAudioRef} media={curtainMedia} />
+            audioRef={curtainAudioRef} media={curtainMedia} weather={curtainWeather} />
         )}
       </AnimatePresence>
       <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key="cursor" c={cursor} />}</AnimatePresence>

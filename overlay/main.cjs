@@ -126,6 +126,72 @@ function openUrl(url) {
   if (typeof url === "string" && /^https?:\/\/[^\s]+$/i.test(url)) shell.openExternal(url);
 }
 
+// Curtain location + weather (cached 30 min, zero API keys, silent on offline failure).
+let weatherCache = { at: 0, data: null };
+let weatherInflight = false;
+function wmoWeather(code) {
+  if (code === 0) return { label: "Clear", icon: "clear" };
+  if (code === 1 || code === 2) return { label: "Partly cloudy", icon: "partly" };
+  if (code === 3) return { label: "Overcast", icon: "cloudy" };
+  if (code === 45 || code === 48) return { label: "Fog", icon: "fog" };
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { label: "Rain", icon: "rain" };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { label: "Snow", icon: "snow" };
+  if (code >= 95) return { label: "Storm", icon: "storm" };
+  return { label: "Cloudy", icon: "cloudy" };
+}
+function fetchCurtainWeather() {
+  if (weatherCache.data && Date.now() - weatherCache.at < 30 * 60 * 1000) {
+    if (win && !win.isDestroyed()) win.webContents.send("event", { type: "curtain_weather", weather: weatherCache.data });
+    return;
+  }
+  if (weatherInflight || DEMO) return;
+  weatherInflight = true;
+  (async () => {
+    try {
+      const { net } = require("electron");
+      let city = "", lat = null, lon = null;
+      try {
+        const r = await net.fetch("https://ipwho.is/", { signal: AbortSignal.timeout(5000) });
+        const g = r.ok ? await r.json() : null;
+        if (g && g.success !== false && Number.isFinite(g.latitude) && Number.isFinite(g.longitude)) {
+          city = String(g.city || "");
+          lat = g.latitude;
+          lon = g.longitude;
+        }
+      } catch { /* fallback below */ }
+      if (lat == null || lon == null) {
+        const r = await net.fetch("https://get.geojs.io/v1/ip/geo.json", { signal: AbortSignal.timeout(5000) });
+        const g = r.ok ? await r.json() : null;
+        if (g && Number.isFinite(Number(g.latitude)) && Number.isFinite(Number(g.longitude))) {
+          city = String(g.city || "");
+          lat = Number(g.latitude);
+          lon = Number(g.longitude);
+        }
+      }
+      if (lat == null || lon == null) return;
+      const wr = await net.fetch(
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`,
+        { signal: AbortSignal.timeout(6000) },
+      );
+      if (!wr.ok) return;
+      const wd = await wr.json();
+      const cur = wd && wd.current;
+      if (!cur || !Number.isFinite(cur.temperature_2m)) return;
+      const info = wmoWeather(Number(cur.weather_code));
+      const weather = {
+        city,
+        temp_c: cur.temperature_2m,
+        label: info.label,
+        icon: info.icon,
+        is_day: cur.is_day ? 1 : 0,
+      };
+      weatherCache = { at: Date.now(), data: weather };
+      if (win && !win.isDestroyed()) win.webContents.send("event", { type: "curtain_weather", weather });
+    } catch { /* silent when offline */ }
+    finally { weatherInflight = false; }
+  })();
+}
+
 function send(event) {
   if (event.type === "vitals") {                     // D66: plus the overlay's own processes
     const ms = app.getAppMetrics();
@@ -144,6 +210,7 @@ function send(event) {
       // Down: cover the whole display, taskbar included. Up: back to the work area.
       const d = screen.getPrimaryDisplay();
       win.setBounds(on ? d.bounds : d.workArea);
+      if (on) fetchCurtainWeather();
     }
   }
   if (event.type === "close_all" && timeline && !timeline.isDestroyed()) timeline.close();   // D35
@@ -327,36 +394,47 @@ function demoUi(name) {
   if (name === "curtain") {
     const svgArt = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
       <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#0f766e"/><stop offset="48%" stop-color="#1db954"/><stop offset="100%" stop-color="#0b1320"/>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1e1b4b"/>
+          <stop offset="48%" stop-color="#f43f5e"/>
+          <stop offset="78%" stop-color="#fb923c"/>
+          <stop offset="100%" stop-color="#0f766e"/>
         </linearGradient>
-        <radialGradient id="r" cx="68%" cy="32%" r="55%">
-          <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.85"/><stop offset="100%" stop-color="#1db954" stop-opacity="0"/>
+        <radialGradient id="sun" cx="50%" cy="54%" r="36%">
+          <stop offset="0%" stop-color="#fef08a"/>
+          <stop offset="55%" stop-color="#fb7185" stop-opacity="0.7"/>
+          <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0"/>
         </radialGradient>
       </defs>
-      <rect width="240" height="240" fill="url(#g)"/>
-      <circle cx="152" cy="84" r="78" fill="url(#r)"/>
-      <circle cx="96" cy="148" r="64" fill="rgba(5,10,16,0.45)"/>
-      <circle cx="120" cy="120" r="24" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2.5"/>
+      <rect width="240" height="240" fill="url(#sky)"/>
+      <circle cx="120" cy="116" r="88" fill="url(#sun)"/>
+      <circle cx="120" cy="116" r="38" fill="#fde047"/>
+      <path d="M0 164 Q60 132 120 156 T240 148 L240 240 L0 240 Z" fill="#0d9488"/>
+      <path d="M0 186 Q72 162 140 184 T240 176 L240 240 L0 240 Z" fill="#134e4a"/>
+      <rect x="0" y="152" width="240" height="3" fill="rgba(255,255,255,0.28)"/>
     </svg>`;
     const art = `data:image/svg+xml;base64,${Buffer.from(svgArt).toString("base64")}`;
     send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
     send({ type: "presence", state: "present", curtain: true, manual: true, contact: false, why: "" });
     send({
+      type: "curtain_weather",
+      weather: { city: "New Delhi", temp_c: 22, label: "Clear", icon: "clear", is_day: 0 },
+    });
+    send({
       type: "curtain_media",
       media: {
         app: "Spotify", is_spotify: true, status: "playing",
         title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming",
-        position_s: 124, duration_s: 243, art, accent: [29, 185, 84],
+        position_s: 124, duration_s: 243, art, accent: [251, 113, 133],
       },
     });
     let step = 0;
     const pulse = () => {
       const t = step++ * 0.18;
       const beat = step % 12 === 2;
-      const bass = beat ? 0.92 : 0.34 + 0.22 * Math.abs(Math.sin(t));
-      const mid = 0.28 + 0.28 * Math.abs(Math.sin(t * 1.3 + 0.8));
-      const high = 0.22 + 0.24 * Math.abs(Math.cos(t * 1.9));
+      const bass = beat ? 0.92 : 0.42 + 0.24 * Math.abs(Math.sin(t));
+      const mid = 0.34 + 0.28 * Math.abs(Math.sin(t * 1.3 + 0.8));
+      const high = 0.26 + 0.24 * Math.abs(Math.cos(t * 1.9));
       send({ type: "curtain_audio", active: true, level: Math.min(1, bass * 0.65 + mid * 0.35), bass, mid, high, beat });
     };
     pulse();

@@ -183,10 +183,9 @@ const CAMERA = {
 const inS = (s) => (s < 60 ? `${s}s` : `${Math.ceil(s / 60)}m`);
 const shortModel = (m) => String(m || "").split("/").pop();
 
-export function Dock({ onClose, hoverProps, surface, owner, onHoverChange }) {
+export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true }) {
   const { v, u, hist } = useVitals();
   const [pinned, setPinned] = useState(false);
-  const [leaving, setLeaving] = useState(false);
   const [reported, setReported] = useState(false);
   const [wantCam, setWantCam] = useState(null);
 
@@ -197,13 +196,14 @@ export function Dock({ onClose, hoverProps, surface, owner, onHoverChange }) {
   const { userOff, idle, fault } = camInfo(cam);
   useEffect(() => { setWantCam(null); }, [userOff]);
 
+  const leaving = !pointerInside && !pinned;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
-    if (!leaving || pinned) return undefined;
+    if (!leaving) return undefined;
     const t = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS);
     return () => clearTimeout(t);
-  }, [leaving, pinned]);
+  }, [leaving]);
 
   const mic = v?.mic || {};
   const cpu = Math.round((v?.cpu || 0) + (v?.ui_cpu || 0));
@@ -241,13 +241,6 @@ export function Dock({ onClose, hoverProps, surface, owner, onHoverChange }) {
     <motion.div
       onMouseEnter={(e) => {
         hoverProps?.onMouseEnter?.(e);
-        onHoverChange?.(true);
-        setLeaving(false);
-      }}
-      onMouseLeave={(e) => {
-        hoverProps?.onMouseLeave?.(e);
-        onHoverChange?.(false);
-        if (!pinned) setLeaving(true);
       }}
       initial={{ opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -258,10 +251,10 @@ export function Dock({ onClose, hoverProps, surface, owner, onHoverChange }) {
       {/* 4.5 s leave auto-close hairline */}
       <div className="h-[2px] w-full overflow-hidden bg-white/[0.04]">
         <motion.div
-          key={leaving && !pinned ? "run" : "hold"}
+          key={leaving ? "run" : "hold"}
           initial={{ scaleX: 1 }}
-          animate={{ scaleX: leaving && !pinned ? 0 : 1 }}
-          transition={{ duration: leaving && !pinned ? AUTO_CLOSE_MS / 1000 : 0.15, ease: "linear" }}
+          animate={{ scaleX: leaving ? 0 : 1 }}
+          transition={{ duration: leaving ? AUTO_CLOSE_MS / 1000 : 0.15, ease: "linear" }}
           className="h-full w-full origin-left bg-sky-400/80"
         />
       </div>
@@ -301,7 +294,7 @@ export function Dock({ onClose, hoverProps, surface, owner, onHoverChange }) {
         <span className="ml-auto flex shrink-0 items-center gap-0.5">
           <button
             type="button"
-            onClick={() => { setPinned((p) => !p); setLeaving(false); }}
+            onClick={() => setPinned((p) => !p)}
             aria-label={pinned ? "Unpin status" : "Pin status open"}
             title={pinned ? "Pinned open (click to allow auto-close)" : "Pin open (disables 4.5s auto-close)"}
             className={`flex size-6 items-center justify-center rounded-full transition-colors ${pinned ? "bg-sky-400/20 text-sky-300" : "text-neutral-400 hover:bg-white/10 hover:text-neutral-100"}`}

@@ -56,15 +56,14 @@ _ART_SNIPPET = r"""
   if ($p.Thumbnail -ne $null) {
    $IR=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
    $st=Aw ($p.Thumbnail.OpenReadAsync()) $IR
-   if ($st -ne $null -and $st.Size -gt 0 -and $st.Size -le 524288) {
-    $sz=[uint32]$st.Size
-    $dr=New-Object Windows.Storage.Streams.DataReader($st.GetInputStreamAt(0))
-    [void](Aw ($dr.LoadAsync($sz)) ([uint32]))
-    $bytes=New-Object byte[] $sz
-    $dr.ReadBytes($bytes)
+   if ($st -ne $null -and $st.Size -gt 0 -and $st.Size -le 1048576) {
+    $ns=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+    $ms=New-Object System.IO.MemoryStream
+    $ns.CopyTo($ms)
+    $bytes=$ms.ToArray()
     $row.art_b64=[Convert]::ToBase64String($bytes)
     $row.art_mime=[string]$st.ContentType
-    $dr.Dispose()
+    $ms.Dispose(); $ns.Dispose()
    }
    if ($st -ne $null) { $st.Dispose() }
   }
@@ -213,6 +212,38 @@ def accent_from_image_bytes(raw: bytes) -> list[int]:
         return list(_DEFAULT_ACCENT)
 
 
+def clean_cover_art(raw: bytes, hint_mime: str = "") -> tuple[str, list[int]]:
+    """Auto-trim Spotify's solid-black letterbox frame, resize cleanly to 160x160 JPEG, and extract accent."""
+    accent = accent_from_image_bytes(raw)
+    try:
+        import numpy as np
+        from PIL import Image
+
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        arr = np.asarray(img)
+        h, w = arr.shape[:2]
+        # Trim outer rows/cols that are uniformly near-black (Spotify desktop wraps art in bars).
+        row_max = arr.max(axis=(1, 2))
+        col_max = arr.max(axis=(0, 2))
+        ys = np.where(row_max >= 14)[0]
+        xs = np.where(col_max >= 14)[0]
+        if ys.size and xs.size:
+            y0, y1 = int(ys[0]), int(ys[-1]) + 1
+            x0, x1 = int(xs[0]), int(xs[-1]) + 1
+            if (y1 - y0) >= h * 0.4 and (x1 - x0) >= w * 0.4 and (y0 > 0 or x0 > 0 or y1 < h or x1 < w):
+                img = img.crop((x0, y0, x1, y1))
+        resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
+        img = img.resize((160, 160), resampling)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=88, optimize=True)
+        out = buf.getvalue()
+        accent = accent_from_image_bytes(out)
+        return f"data:image/jpeg;base64,{base64.b64encode(out).decode('ascii')}", accent
+    except Exception:
+        mime = _mime_from_bytes(raw, hint_mime)
+        return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}", accent
+
+
 def _mime_from_bytes(raw: bytes, hint: str = "") -> str:
     if hint and hint.startswith("image/"):
         return hint
@@ -294,9 +325,7 @@ def now_playing(with_art: bool = False) -> list[dict]:
             if art_b64:
                 try:
                     raw_img = base64.b64decode(art_b64)
-                    mime = _mime_from_bytes(raw_img, str(item.get("art_mime") or ""))
-                    art_url = f"data:{mime};base64,{art_b64}"
-                    accent = accent_from_image_bytes(raw_img)
+                    art_url, accent = clean_cover_art(raw_img, str(item.get("art_mime") or ""))
                     _remember_art(ckey, art_url, accent)
                 except Exception:
                     pass
