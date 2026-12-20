@@ -123,6 +123,9 @@ class ContextBus:
         self._speaking = False
         self._curtain = False         # D34: the privacy curtain is down: nothing is captured
         self._manual_curtain = False
+        self._curtain_meter = None
+        self._media_watcher = None
+        self._curtain_media = None
         self._presence = {"state": "off"}
         self._presence_obj = None
         self._presence_lock = threading.Lock()      # D65: start_presence from a timer and a repair
@@ -578,6 +581,40 @@ class ContextBus:
             if not rest and getattr(self, "_audio", None):
                 self._apply_audio_policy(sensitive=getattr(self, "_sensitive", False))   # at once
         self._publish_presence()
+        self._sync_curtain_effects(on)
+
+    def _sync_curtain_effects(self, on: bool) -> None:
+        """Start/stop RAM-only audio metering and Spotify/media watcher strictly with the curtain."""
+        api = getattr(self, "_api", None)
+        if on and api:
+            if getattr(self, "_media_watcher", None) is None:
+                def _on_media(m: dict | None) -> None:
+                    self._curtain_media = m
+                    if getattr(self, "_api", None):
+                        self._api.publish({"type": "curtain_media", "media": m})
+                self._media_watcher = media.MediaWatcher(_on_media)
+                self._media_watcher.start()
+            if getattr(self, "_curtain_meter", None) is None:
+                from .audio import CurtainMeter
+                def _on_audio(lvl: dict) -> None:
+                    if getattr(self, "_api", None):
+                        self._api.publish({"type": "curtain_audio", **lvl})
+                self._curtain_meter = CurtainMeter(_on_audio)
+                self._curtain_meter.start()
+            return
+        mw = getattr(self, "_media_watcher", None)
+        if mw is not None:
+            mw.stop()
+            self._media_watcher = None
+        cm = getattr(self, "_curtain_meter", None)
+        if cm is not None:
+            cm.stop()
+            self._curtain_meter = None
+        if self._curtain_media is not None:
+            self._curtain_media = None
+        if api:
+            api.publish({"type": "curtain_audio", "active": False, "level": 0.0, "bass": 0.0, "mid": 0.0, "high": 0.0, "beat": False})
+            api.publish({"type": "curtain_media", "media": None})
 
     def _publish_presence(self) -> None:
         if getattr(self, "_api", None):
@@ -1630,6 +1667,7 @@ class ContextBus:
 
     def close(self, verbose: bool = False) -> None:
         self._running = False
+        self._sync_curtain_effects(False)
         self._stop_overlay()
         ollama = getattr(self, "_ollama", None)
         if ollama and ollama.poll() is None:          # D67: the Ollama Jimmy started goes with it

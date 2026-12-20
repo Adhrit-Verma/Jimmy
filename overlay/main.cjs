@@ -324,6 +324,45 @@ function demoGet(route) {
 
 function demoUi(name) {
   if (name === "dock" || name === "dock-error") return demoDock(name === "dock-error");
+  if (name === "curtain") {
+    const svgArt = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0f766e"/><stop offset="48%" stop-color="#1db954"/><stop offset="100%" stop-color="#0b1320"/>
+        </linearGradient>
+        <radialGradient id="r" cx="68%" cy="32%" r="55%">
+          <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.85"/><stop offset="100%" stop-color="#1db954" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect width="240" height="240" fill="url(#g)"/>
+      <circle cx="152" cy="84" r="78" fill="url(#r)"/>
+      <circle cx="96" cy="148" r="64" fill="rgba(5,10,16,0.45)"/>
+      <circle cx="120" cy="120" r="24" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2.5"/>
+    </svg>`;
+    const art = `data:image/svg+xml;base64,${Buffer.from(svgArt).toString("base64")}`;
+    send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
+    send({ type: "presence", state: "present", curtain: true, manual: true, contact: false, why: "" });
+    send({
+      type: "curtain_media",
+      media: {
+        app: "Spotify", is_spotify: true, status: "playing",
+        title: "Midnight City", artist: "M83", album: "Hurry Up, We're Dreaming",
+        position_s: 124, duration_s: 243, art, accent: [29, 185, 84],
+      },
+    });
+    let step = 0;
+    const pulse = () => {
+      const t = step++ * 0.18;
+      const beat = step % 12 === 2;
+      const bass = beat ? 0.92 : 0.34 + 0.22 * Math.abs(Math.sin(t));
+      const mid = 0.28 + 0.28 * Math.abs(Math.sin(t * 1.3 + 0.8));
+      const high = 0.22 + 0.24 * Math.abs(Math.cos(t * 1.9));
+      send({ type: "curtain_audio", active: true, level: Math.min(1, bass * 0.65 + mid * 0.35), bass, mid, high, beat });
+    };
+    pulse();
+    setInterval(pulse, 50);
+    return;
+  }
   send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
   if (name === "slow") {          // 1.0.7: the slow toast (B sends it 8 s into a request)
     send({ type: "thinking" });

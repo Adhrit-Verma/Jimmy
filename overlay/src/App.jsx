@@ -6,6 +6,7 @@ import {
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
 import { Dock, Signals, spot } from "./Dock.jsx";
+import Curtain from "./Curtain.jsx";
 import { VirtualCursor } from "./Cursor.jsx";   // D78
 import { KINDS, TRY } from "./Help.jsx";   // 1.0.7: each card kind in words, with its own colour
 
@@ -554,27 +555,6 @@ function EnrolPanel({ e }) {
   );
 }
 
-// D34: the privacy curtain. Opaque, over everything Jimmy can cover (the main
-// process grows the window to the whole display while it's down).
-function Curtain({ why, busy }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.35 } }}
-      transition={{ duration: 0.12 }}
-      className="pointer-events-none absolute inset-0 z-[100] flex items-center justify-center bg-neutral-950"
-    >
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(56,189,248,0.06),transparent_60%)]" />
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-        className="relative text-center">
-        <EyeOff size={30} className="mx-auto text-neutral-500" />
-        <div className="mt-3 text-[16px] font-medium text-neutral-200">Privacy curtain</div>
-        <div className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-neutral-500">
-          {busy && <Loader2 size={13} className="animate-spin text-sky-300" />}{why}</div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 export default function App() {
   const [state, setState] = useState({ paused: false, paused_until: 0, focus: null });
   const [cards, setCards] = useState([]);
@@ -586,6 +566,8 @@ export default function App() {
   const [flash, setFlash] = useState(null);    // D31: a moment of feedback in the pill
   const [recent, setRecent] = useState([]);    // this session's typed questions; never saved
   const [presence, setPresence] = useState({ state: "off", curtain: false });   // D34
+  const [curtainMedia, setCurtainMedia] = useState(null);
+  const curtainAudioRef = useRef({ active: false, level: 0, bass: 0, mid: 0, high: 0, beat: false });
   const [quiet, setQuiet] = useState("");      // 1.0.10: why Jimmy keeps out of the way (a game in front)
   const quietRef = useRef("");
   // a game took the screen: never keep catching its mouse (the pill may have gone from under it)
@@ -682,6 +664,8 @@ export default function App() {
       if (ev.type === "copy") say(ev.label || "Copied", "copy");
       if (ev.type === "close_all") { setOpenIndex(null); closeAnswer(); setCards([]); }   // "Jimmy, close your UI"
       if (ev.type === "presence") setPresence(ev);
+      if (ev.type === "curtain_audio") curtainAudioRef.current = ev;
+      if (ev.type === "curtain_media") setCurtainMedia(ev.media || null);
       if (ev.type === "cursor") {
         clearTimeout(cursorTimer.current);
         if (ev.hide) setCursor(null);
@@ -778,7 +762,12 @@ export default function App() {
 
   return (
     <>
-      <AnimatePresence>{presence.curtain && <Curtain key="curtain" why={curtainWhy} busy={presence.why === "checking it's you"} />}</AnimatePresence>
+      <AnimatePresence>
+        {presence.curtain && (
+          <Curtain key="curtain" why={curtainWhy} busy={presence.why === "checking it's you"}
+            audioRef={curtainAudioRef} media={curtainMedia} />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key="cursor" c={cursor} />}</AnimatePresence>
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">

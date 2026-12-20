@@ -853,3 +853,132 @@ class AudioPipeline:
                 self._pa.terminate()
             except Exception:
                 pass
+
+
+def analyze_pcm(samples: np.ndarray, sample_rate: int, avg_bass: float = 0.0) -> tuple[dict, float]:
+    """Compute RAM-only RMS level, 3 FFT bands (bass/mid/high), and beat flag from mono float samples.
+    No samples leave this function; used purely by CurtainMeter for the privacy curtain dots."""
+    x = np.asarray(samples, dtype=np.float32).ravel()
+    if x.size < 32 or sample_rate <= 0:
+        return {"active": False, "level": 0.0, "bass": 0.0, "mid": 0.0, "high": 0.0, "beat": False}, avg_bass * 0.88
+    if np.abs(x).max() > 1.5:
+        x = x / 32768.0
+    rms = float(np.sqrt(np.mean(x * x)))
+    level = float(min(1.0, rms * 5.0))
+    win = np.hanning(x.size).astype(np.float32)
+    spec = np.abs(np.fft.rfft(x * win))
+    norm = float(max(1.0, x.size * 0.25))
+    freqs = np.fft.rfftfreq(x.size, d=1.0 / sample_rate)
+
+    def band(lo: float, hi: float, gain: float) -> float:
+        mask = (freqs >= lo) & (freqs < hi)
+        if not np.any(mask):
+            return 0.0
+        return float(min(1.0, (float(np.mean(spec[mask])) / norm) * gain))
+
+    bass = band(20.0, 180.0, 6.0)
+    mid = band(180.0, 2000.0, 11.0)
+    high = band(2000.0, 10000.0, 18.0)
+    beat = bool(bass > max(0.14, avg_bass * 1.42) and rms > 0.012)
+    new_avg = avg_bass * 0.88 + bass * 0.12
+    active = bool(rms >= 0.004)
+    return {
+        "active": active,
+        "level": round(level, 3),
+        "bass": round(bass, 3),
+        "mid": round(mid, 3),
+        "high": round(high, 3),
+        "beat": beat,
+    }, new_avg
+
+
+class CurtainMeter:
+    """WASAPI output loopback audio-reactive meter for the privacy curtain.
+
+    Runs strictly while the curtain is down: reads ~40 ms chunks from the default output
+    loopback device, computes {level, bass, mid, high, beat} in RAM, discards PCM immediately,
+    and emits silence once before idling quietly. Never touches the microphone or writes audio.
+    """
+
+    def __init__(self, on_level: Callable[[dict], None]):
+        self.on_level = on_level
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._warned = False
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, daemon=True, name="curtain-meter")
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        t, self._thread = self._thread, None
+        if t and t is not threading.current_thread():
+            t.join(timeout=1.5)
+
+    def _run(self) -> None:
+        pa = stream = None
+        try:
+            import pyaudiowpatch as pya
+            pa = pya.PyAudio()
+            host = pa.get_host_api_info_by_type(pya.paWASAPI)
+            spk = pa.get_device_info_by_index(host["defaultOutputDevice"])
+            lb = next((d for d in pa.get_loopback_device_info_generator() if spk["name"] in d["name"]), None)
+            if lb is None:
+                lb = pa.get_default_wasapi_loopback()
+            rate = int(lb["defaultSampleRate"])
+            ch = max(1, int(lb["maxInputChannels"]))
+            chunk = max(256, int(rate * 0.042))
+            stream = pa.open(
+                format=pya.paFloat32,
+                channels=ch,
+                rate=rate,
+                input=True,
+                input_device_index=lb["index"],
+                frames_per_buffer=chunk,
+            )
+            avg_bass = 0.0
+            silent_since: float | None = None
+            sent_idle = False
+            while not self._stop.is_set():
+                try:
+                    raw = stream.read(chunk, exception_on_overflow=False)
+                except OSError:
+                    time.sleep(0.05)
+                    continue
+                if not raw:
+                    continue
+                arr = np.frombuffer(raw, dtype=np.float32)
+                if ch > 1 and arr.size >= ch:
+                    arr = arr[: (arr.size // ch) * ch].reshape(-1, ch).mean(axis=1)
+                lvl, avg_bass = analyze_pcm(arr, rate, avg_bass)
+                now = time.monotonic()
+                if lvl["active"]:
+                    silent_since = None
+                    sent_idle = False
+                    self.on_level(lvl)
+                else:
+                    if silent_since is None:
+                        silent_since = now
+                    if not sent_idle and now - silent_since >= 1.2:
+                        sent_idle = True
+                        self.on_level({"active": False, "level": 0.0, "bass": 0.0, "mid": 0.0, "high": 0.0, "beat": False})
+        except Exception as exc:
+            if not self._warned:
+                self._warned = True
+                print(f"[curtain-meter] unavailable: {type(exc).__name__}: {exc}")
+        finally:
+            if stream is not None:
+                try:
+                    stream.stop_stream()
+                    stream.close()
+                except Exception:
+                    pass
+            if pa is not None:
+                try:
+                    pa.terminate()
+                except Exception:
+                    pass

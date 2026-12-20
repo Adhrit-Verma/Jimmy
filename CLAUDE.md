@@ -137,6 +137,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage23.py  # 4 checks: D72 opt-in stats carry no text, start-with-Windows both ways, main-process errors logged
 .\.venv\Scripts\python.exe tests\test_stage24.py  # 6 checks: D73 startup entry name, name-only while curtained, quiet in games, Send now, report, Jim/Gym
 .\.venv\Scripts\python.exe tests\test_stage25.py  # 12 checks: D76 control state, several-part requests, `done` checked; D77 no-model path, playing checked, newest needs evidence, bot check, local last
+.\.venv\Scripts\python.exe tests\test_stage26.py  # 5 checks: Spotify detection/cover art, CurtainMeter FFT/beat, audio-reactive curtain wiring
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
@@ -246,7 +247,8 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/selfcheck.py` | D65: self-diagnosis and self-repair of the camera (setting, Windows privacy, other apps, pictures; repairs without a restart). Agent tools `diagnose` / `fix_problem`. `python -m ambient.selfcheck` reads only. |
 | `tests/test_stage17.py` | D65 check: the camera's repairs, the tools the agent finds, hidden consoles, the overlay and launcher changes. |
 | `overlay/src/Cursor.jsx` | D78: Jimmy's pointer (one per task, curved ease in-out, press ripples) and the typing bubble; timed by `bus.show_cursor` / `_at_target`. |
-| `overlay/src/Dock.jsx` | D66: the status dock (listening, camera, load, update, capture, brain) and the pill's live signals; fed by `vitals` (Python, every 2 s, plus the overlay's own load from main) and `update` (main). |
+| `overlay/src/Curtain.jsx` | D34+: the privacy curtain with Jimmy's audio-reactive dot field (canvas ripples + harmonic shimmer) and the bottom-left Spotify/media cover art status card. |
+| `overlay/src/Dock.jsx` | D66: the compact 5-row status popover (listening, camera, capture, brain, load, inline version, Send report, Face, Settings; 4.5 s leave auto-close + Pin) and the pill's live signals. |
 | `tests/test_stage18.py` | D66 check: vitals, process usage, "show status" by voice, the dock's wiring. |
 | `ambient/report.py` | D67: the diagnostic report (facts, no captures, user masked), the prefilled GitHub issue, `status.json`, the Claude Desktop config (`--claude`). |
 | `tests/test_stage19.py` | D67 check: the OpenCV switch before cv2 loads, the camera API fallback, Quit, the report, the MCP tool. |
