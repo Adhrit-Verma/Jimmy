@@ -127,6 +127,9 @@ def test_bus_curtain_effects_lifecycle_and_wiring():
     assert bus.count("def _sync_curtain_effects(") == 1
     assert "self._sync_curtain_effects(on)" in bus
     assert "self._sync_curtain_effects(False)" in bus
+    media_src = (ROOT / "ambient" / "media.py").read_text(encoding="utf-8")
+    assert "AsStreamForRead" in media_src and "$asR.Invoke(" in media_src
+    assert "$st.Size -gt 0" not in media_src and "DataReader" not in media_src
 
 
 if __name__ == "__main__":

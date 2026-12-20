@@ -56,16 +56,18 @@ _ART_SNIPPET = r"""
   if ($p.Thumbnail -ne $null) {
    $IR=[Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
    $st=Aw ($p.Thumbnail.OpenReadAsync()) $IR
-   if ($st -ne $null -and $st.Size -gt 0 -and $st.Size -le 1048576) {
-    $ns=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st)
+   if ($st -is [array]) { $st=$st[-1] }
+   if ($st -ne $null) {
+    $asR=([System.IO.WindowsRuntimeStreamExtensions].GetMethods()|?{$_.Name -eq 'AsStreamForRead' -and $_.GetParameters().Count -eq 1})[0]
+    $ns=$asR.Invoke($null,@($st))
     $ms=New-Object System.IO.MemoryStream
     $ns.CopyTo($ms)
     $bytes=$ms.ToArray()
-    $row.art_b64=[Convert]::ToBase64String($bytes)
-    $row.art_mime=[string]$st.ContentType
+    if ($bytes.Length -gt 0 -and $bytes.Length -le 2097152) {
+     $row.art_b64=[Convert]::ToBase64String($bytes)
+    }
     $ms.Dispose(); $ns.Dispose()
    }
-   if ($st -ne $null) { $st.Dispose() }
   }
  } catch {}
 """
