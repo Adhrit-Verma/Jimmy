@@ -9,7 +9,7 @@ const GAP = 18;
 const SPOTIFY_GREEN = [29, 185, 84];
 const JIMMY_SKY = [56, 189, 248];
 const JIMMY_VIOLET = [167, 139, 250];
-const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const WEEKDAYS3 = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 
 function rgbStr(rgb, a = 1) {
   return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`;
@@ -385,8 +385,8 @@ function DotField({ audioRef, accent, playing, artUrl }) {
             const centerClear = cNorm >= 1 ? 1 : 0.22 + 0.78 * (cNorm * cNorm);
             const blNorm = Math.hypot(Math.max(0, x - 40) / 365, Math.max(0, H - 36 - y) / 115);
             const blClear = x < 410 && y > H - 155 && blNorm < 1 ? 0.08 + 0.92 * (blNorm * blNorm) : 1;
-            const brNorm = Math.hypot(Math.max(0, W - 40 - x) / 305, Math.max(0, H - 36 - y) / 275);
-            const brClear = x > W - 350 && y > H - 315 && brNorm < 1 ? 0.08 + 0.92 * (brNorm * brNorm) : 1;
+            const brNorm = Math.hypot(Math.max(0, W - 40 - x) / 475, Math.max(0, H - 36 - y) / 160);
+            const brClear = x > W - 520 && y > H - 200 && brNorm < 1 ? 0.06 + 0.94 * (brNorm * brNorm) : 1;
             const uiClear = Math.min(centerClear, blClear, brClear);
 
             const artMask = ag ? ag.mask[idx] : 0;
@@ -620,7 +620,7 @@ function MediaCard({ media, audioRef }) {
   );
 }
 
-// Frameless monochrome white bottom-right Clock, Weather, Location & Calendar designed directly onto the curtain.
+// Frameless monochrome white bottom-right Horizon Ribbon: Clock, Weather/Location & 7-day Week Strip.
 function AmbientCard({ weather }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -629,21 +629,28 @@ function AmbientCard({ weather }) {
   }, []);
 
   const timeStr = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const dateStr = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" });
-  const monthLabel = now.toLocaleDateString([], { month: "long", year: "numeric" });
+  const monthShort = now.toLocaleDateString([], { month: "short" }).toUpperCase();
 
   const year = now.getFullYear();
   const month = now.getMonth();
   const today = now.getDate();
 
-  const cells = useMemo(() => {
-    const first = new Date(year, month, 1);
-    const offset = (first.getDay() + 6) % 7; // Monday = 0
+  const { weekDays, monthPct } = useMemo(() => {
+    const dow = (now.getDay() + 6) % 7; // Monday = 0
+    const monday = new Date(year, month, today - dow);
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const out = Array(offset).fill(null);
-    for (let d = 1; d <= daysInMonth; d++) out.push(d);
-    return out;
-  }, [year, month]);
+    const list = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      return {
+        num: d.getDate(),
+        label: WEEKDAYS3[i],
+        isToday: d.getFullYear() === year && d.getMonth() === month && d.getDate() === today,
+        isOtherMonth: d.getMonth() !== month,
+        isWeekend: i >= 5,
+      };
+    });
+    return { weekDays: list, monthPct: Math.max(0.03, Math.min(1, today / daysInMonth)) };
+  }, [year, month, today]);
 
   const WIcon = weatherIconFor(weather);
 
@@ -653,63 +660,90 @@ function AmbientCard({ weather }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.28, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-none absolute bottom-9 right-10 z-10 w-[264px] max-w-[calc(50vw-3.5rem)] text-neutral-100"
+      className="pointer-events-none absolute bottom-9 right-10 z-10 w-[448px] max-w-[calc(52vw-3rem)] text-white"
     >
+      {/* Seamless low-profile dark corner cushion (no edges, no card) */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-9 -right-10 -z-10 h-[340px] w-[420px]"
+        className="pointer-events-none absolute -bottom-9 -right-10 -z-10 h-[230px] w-[580px]"
         style={{
-          background: "radial-gradient(ellipse at 100% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.84) 48%, rgba(7,8,11,0) 80%)",
+          background: "radial-gradient(ellipse at 100% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.84) 48%, rgba(7,8,11,0) 78%)",
         }}
       />
 
-      <div className="flex items-end justify-between gap-4">
-        <div className="shrink-0">
-          <div className="whitespace-nowrap text-[27px] font-light leading-none tracking-[-0.025em] tabular-nums text-neutral-100">
-            {timeStr}
-          </div>
-          <div className="mt-1.5 whitespace-nowrap text-[11.5px] leading-none text-neutral-400">
-            {dateStr}
-          </div>
-        </div>
+      {/* Upper Tier: Live Clock / Weather & Location */}
+      <div className="flex items-baseline justify-end gap-4 drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
+        <span className="whitespace-nowrap text-[38px] font-extralight leading-none tracking-[-0.03em] tabular-nums text-white">
+          {timeStr}
+        </span>
         {weather && (
-          <div className="flex min-w-0 flex-col items-end text-right">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <WIcon size={15} strokeWidth={1.65} className="shrink-0 text-neutral-200" />
-              <span className="text-[20px] font-light leading-none tabular-nums text-neutral-100">
+          <>
+            <span className="text-[22px] font-extralight leading-none text-white/25" aria-hidden>/</span>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <WIcon size={17} strokeWidth={1.7} className="shrink-0 self-center text-neutral-100" />
+              <span className="whitespace-nowrap text-[24px] font-light leading-none tabular-nums text-white">
                 {Math.round(weather.temp_c)}°
               </span>
+              <span className="truncate text-[12.5px] leading-snug text-neutral-300/85">
+                {[weather.label, weather.city].filter(Boolean).join(" · ")}
+              </span>
             </div>
-            <div className="mt-1.5 max-w-[136px] truncate text-[11px] leading-none text-neutral-400">
-              {[weather.label, weather.city].filter(Boolean).join(" · ")}
-            </div>
-          </div>
+          </>
         )}
       </div>
 
-      <div className="my-2.5 h-px bg-white/[0.09]" />
+      {/* Lower Tier: Month Anchor + 7-Day Horizontal Week Strip */}
+      <div className="mt-3.5 flex items-center justify-between gap-3.5 border-t border-white/[0.14] pt-3">
+        <div className="shrink-0 text-left">
+          <div className="font-mono text-[12px] font-semibold leading-tight tracking-[0.1em] text-white">
+            {monthShort}
+          </div>
+          <div className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-neutral-400">
+            {year}
+          </div>
+        </div>
 
-      <div className="mb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-neutral-300">
-        {monthLabel}
+        <div className="flex items-center gap-1.5">
+          {weekDays.map((d) => (
+            <div
+              key={`${d.label}-${d.num}`}
+              className={`flex w-[44px] flex-col items-center gap-1 rounded-[10px] py-1.5 text-center ${
+                d.isToday
+                  ? "bg-white text-[#07080b] shadow-[0_0_16px_rgba(255,255,255,0.28)]"
+                  : ""
+              }`}
+            >
+              <span
+                className={`font-mono text-[9.5px] font-semibold leading-none tracking-[0.08em] ${
+                  d.isToday ? "text-[#07080b]/65" : "text-neutral-400/80"
+                }`}
+              >
+                {d.label}
+              </span>
+              <span
+                className={`text-[16px] leading-none tabular-nums ${
+                  d.isToday
+                    ? "font-bold text-[#07080b]"
+                    : d.isOtherMonth
+                      ? "font-normal text-neutral-500/70"
+                      : d.isWeekend
+                        ? "font-medium text-neutral-300/75"
+                        : "font-medium text-neutral-100"
+                }`}
+              >
+                {d.num}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-7 gap-y-[1px] text-center">
-        {WEEKDAYS.map((w, i) => (
-          <span key={i} className="py-0.5 text-[9.5px] font-medium text-neutral-500">
-            {w}
-          </span>
-        ))}
-        {cells.map((d, i) => (
-          <span
-            key={i}
-            className={`mx-auto flex size-[20px] items-center justify-center rounded-full text-[10.5px] tabular-nums ${
-              d === today
-                ? "bg-neutral-100 font-semibold text-[#07080b]"
-                : d ? "text-neutral-400" : ""
-            }`}
-          >
-            {d || ""}
-          </span>
-        ))}
+
+      {/* Month Progress Hairline */}
+      <div className="mt-2.5 h-[2px] w-full overflow-hidden rounded-full bg-white/[0.12]">
+        <div
+          className="h-full origin-left rounded-full bg-white/85"
+          style={{ transform: `scaleX(${monthPct})` }}
+        />
       </div>
     </motion.div>
   );
