@@ -107,7 +107,7 @@ def test_clean_cover_art_trims_black_bars():
     url, accent = media.clean_cover_art(buf.getvalue())
     assert url.startswith("data:image/jpeg;base64,"), url[:40]
     cleaned = Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
-    assert cleaned.size == (160, 160), cleaned.size
+    assert cleaned.size == (320, 320), cleaned.size
     # Corner pixel must now be coral artwork, NOT black letterbox bar!
     cr, cg, cb = cleaned.getpixel((5, 5))
     assert cr > 180 and cg < 110, (cr, cg, cb)
@@ -117,6 +117,8 @@ def test_clean_cover_art_trims_black_bars():
 def test_bus_curtain_effects_lifecycle_and_wiring():
     curtain_jsx = (ROOT / "overlay" / "src" / "Curtain.jsx").read_text(encoding="utf-8")
     assert "function AmbientCard(" in curtain_jsx and "artGridRef" in curtain_jsx
+    assert "const GAP = 18;" in curtain_jsx and "revealCanvas" not in curtain_jsx
+    assert "rgba(13, 13, 16" not in curtain_jsx, "curtain corner UI should be frameless, not floating cards"
     app = (ROOT / "overlay" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert 'import Curtain from "./Curtain.jsx"' in app
     assert 'ev.type === "curtain_audio"' in app and 'ev.type === "curtain_media"' in app

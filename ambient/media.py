@@ -215,7 +215,7 @@ def accent_from_image_bytes(raw: bytes) -> list[int]:
 
 
 def clean_cover_art(raw: bytes, hint_mime: str = "") -> tuple[str, list[int]]:
-    """Auto-trim Spotify's solid-black letterbox frame, resize cleanly to 160x160 JPEG, and extract accent."""
+    """Auto-trim Spotify's solid-black letterbox frame, resize cleanly to 320x320 JPEG, and extract accent."""
     accent = accent_from_image_bytes(raw)
     try:
         import numpy as np
@@ -235,7 +235,7 @@ def clean_cover_art(raw: bytes, hint_mime: str = "") -> tuple[str, list[int]]:
             if (y1 - y0) >= h * 0.4 and (x1 - x0) >= w * 0.4 and (y0 > 0 or x0 > 0 or y1 < h or x1 < w):
                 img = img.crop((x0, y0, x1, y1))
         resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
-        img = img.resize((160, 160), resampling)
+        img = img.resize((320, 320), resampling)
         buf = io.BytesIO()
         img.save(buf, format="JPEG", quality=88, optimize=True)
         out = buf.getvalue()

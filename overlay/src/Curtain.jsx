@@ -4,7 +4,8 @@ import {
   Cloud, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, EyeOff, Loader2, Moon, Music, Sun,
 } from "lucide-react";
 
-const GAP = 36;
+// 2x density on each axis (+1 intermediate dot between every 36 px pair along X and Y).
+const GAP = 18;
 const SPOTIFY_GREEN = [29, 185, 84];
 const JIMMY_SKY = [56, 189, 248];
 const JIMMY_VIOLET = [167, 139, 250];
@@ -20,14 +21,14 @@ function fmtTime(sec) {
   return `${m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function SpotifyMark({ size = 13 }) {
+function SpotifyMark({ size = 12 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
       <circle cx="12" cy="12" r="11" fill="#1DB954" />
       <path
         d="M7.2 9.4c3.4-1 7.2-.8 10.2.8M7.9 12.6c2.8-.8 5.9-.6 8.3.7M8.5 15.6c2.2-.6 4.6-.4 6.5.6"
         fill="none"
-        stroke="#0a0a0d"
+        stroke="#07080b"
         strokeWidth="1.9"
         strokeLinecap="round"
       />
@@ -48,38 +49,39 @@ function weatherIconFor(weather) {
   }
 }
 
-// Lift dark-but-colored cover art pixels so they remain legible inside dark-mode dots.
-function liftRgb(r, g, b) {
-  const max = Math.max(r, g, b);
-  if (max < 12) return [r + 18, g + 20, b + 24];
-  const min = Math.min(r, g, b);
-  const sat = max > 0 ? (max - min) / max : 0;
-  const targetMin = sat > 0.25 ? 115 : 85;
-  if (max < targetMin) {
-    const scale = targetMin / max;
-    return [
-      Math.min(255, Math.round(r * scale)),
-      Math.min(255, Math.round(g * scale)),
-      Math.min(255, Math.round(b * scale)),
-    ];
-  }
-  return [r, g, b];
+// Enhance vibrancy & perceptual gamma for LED dot pixels while preserving true dark-shadow contrast
+// (near-black pixels stay dark so silhouettes, faces, and high-contrast covers read crisply).
+function tunePixelRgb(r, g, b) {
+  const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (luma < 0.025) return [r, g, b, 0];
+  // Mild saturation boost around perceptual luma + gentle 0.84 display gamma.
+  const gray = luma * 255;
+  const sat = 1.22;
+  const boost = (c) => {
+    const v = Math.max(0, Math.min(255, gray + (c - gray) * sat));
+    return Math.min(255, Math.round(Math.pow(v / 255, 0.84) * 255));
+  };
+  const nr = boost(r);
+  const ng = boost(g);
+  const nb = boost(b);
+  const nluma = Math.min(1, (0.2126 * nr + 0.7152 * ng + 0.0722 * nb) / 255);
+  return [nr, ng, nb, nluma];
 }
 
-// Live audio-reactive dot matrix with exact fixed GAP=36 spacing (zero positional shift).
-// When Spotify/media provides cover art, the dots themselves light up in the album artwork's colors.
+// Pure dot-matrix audio visualizer (no background image layer):
+// Combines the original Jimmy harmonic shimmer & concentric beat ripples across the whole curtain
+// with a high-density GAP=18 LED pixel matrix that renders cover art purely through lit dots.
 function DotField({ audioRef, accent, playing, artUrl }) {
   const canvasRef = useRef(null);
   const reduced = useReducedMotion();
   const accentRef = useRef(accent);
   const playingRef = useRef(playing);
   const artImgRef = useRef(null);
-  const artGridRef = useRef(null); // { cols, rows, rgb: Uint8Array, mask: Float32Array }
+  const artGridRef = useRef(null); // { cols, rows, rgb: Uint8Array, luma: Float32Array, mask: Float32Array }
   const rebuildRef = useRef(null);
   accentRef.current = accent;
   playingRef.current = playing;
 
-  // Load cover art image whenever media.art changes.
   useEffect(() => {
     if (!artUrl) {
       artImgRef.current = null;
@@ -110,6 +112,7 @@ function DotField({ audioRef, accent, playing, artUrl }) {
     const ctx = cv.getContext("2d");
     const base = document.createElement("canvas");
     const sampler = document.createElement("canvas");
+
     let W = 0;
     let H = 0;
     let dpr = 1;
@@ -122,64 +125,84 @@ function DotField({ audioRef, accent, playing, artUrl }) {
     let smoothBass = 0;
     let smoothMid = 0;
     let smoothHigh = 0;
+    let visPresence = 0;
     const waves = [];
 
     const buildArtGrid = () => {
       const img = artImgRef.current;
-      if (!img || cols <= 0 || rows <= 0) {
+      if (!img || cols <= 0 || rows <= 0 || W <= 0 || H <= 0) {
         artGridRef.current = null;
         return;
       }
-      sampler.width = cols;
-      sampler.height = rows;
+
+      // 2x supersampled grid (2x2 sub-samples per dot) preserves fine lines, claws, eyes, and lettering.
+      const SS = 2;
+      const sCols = cols * SS;
+      const sRows = rows * SS;
+      sampler.width = sCols;
+      sampler.height = sRows;
       const sc = sampler.getContext("2d", { willReadFrequently: true });
-      sc.clearRect(0, 0, cols, rows);
+      sc.clearRect(0, 0, sCols, sRows);
 
-      // Fit square cover art centered on screen covering ~94% of the smaller axis.
-      const sidePx = Math.min(W, H) * 0.94;
-      const sideCols = sidePx / GAP;
+      // Fit cover art end-to-end across the full screen width without stretching;
+      // align to the top so top and middle stay visible while any bottom overflow crops naturally.
       const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
-      const drawW = aspect >= 1 ? sideCols * aspect : sideCols;
-      const drawH = aspect >= 1 ? sideCols : sideCols / aspect;
-      const dx = (cols - drawW) * 0.5;
-      const dy = (rows - drawH) * 0.5;
-      sc.drawImage(img, dx, dy, drawW, drawH);
+      const artW = W;
+      const artH = W / aspect;
+      const artX = 0;
+      const artY = artH < H ? (H - artH) * 0.5 : 0;
 
-      const data = sc.getImageData(0, 0, cols, rows).data;
+      const sDrawX = ((artX - x0) / GAP + 0.5) * SS;
+      const sDrawY = ((artY - GAP * 0.5) / GAP + 0.5) * SS;
+      const sDrawW = (artW / GAP) * SS;
+      const sDrawH = (artH / GAP) * SS;
+      sc.drawImage(img, sDrawX, sDrawY, sDrawW, sDrawH);
+
+      const data = sc.getImageData(0, 0, sCols, sRows).data;
       const rgb = new Uint8Array(cols * rows * 3);
+      const luma = new Float32Array(cols * rows);
       const mask = new Float32Array(cols * rows);
-      const baseRgb = accentRef.current || SPOTIFY_GREEN;
-
-      const cx = (cols - 1) * 0.5;
-      const cy = (rows - 1) * 0.5;
-      const halfW = sideCols * 0.52;
-      const halfH = sideCols * 0.52;
 
       for (let ry = 0; ry < rows; ry++) {
+        const dotY = GAP * 0.5 + ry * GAP;
+        if (dotY < artY - GAP || dotY > artY + artH + GAP) continue;
         for (let rx = 0; rx < cols; rx++) {
-          const i = ry * cols + rx;
-          const p = i * 4;
-          const alpha = data[p + 3] / 255;
-          // Smooth radial/box feather so cover art blends naturally into outer wing dots.
-          const nx = Math.abs(rx - cx) / Math.max(1, halfW);
-          const ny = Math.abs(ry - cy) / Math.max(1, halfH);
-          const edge = Math.max(nx, ny);
-          const feather = edge <= 0.78 ? 1 : Math.max(0, 1 - (edge - 0.78) / 0.34);
-          const w = alpha * feather;
-          mask[i] = w;
-          if (w > 0.02) {
-            const [lr, lg, lb] = liftRgb(data[p], data[p + 1], data[p + 2]);
-            rgb[i * 3] = Math.round(lr * w + baseRgb[0] * (1 - w));
-            rgb[i * 3 + 1] = Math.round(lg * w + baseRgb[1] * (1 - w));
-            rgb[i * 3 + 2] = Math.round(lb * w + baseRgb[2] * (1 - w));
-          } else {
-            rgb[i * 3] = baseRgb[0];
-            rgb[i * 3 + 1] = baseRgb[1];
-            rgb[i * 3 + 2] = baseRgb[2];
+          const idx = ry * cols + rx;
+
+          // Pool 2x2 subpixels: blend peak-luminance detail (62%) with mean (38%) so thin details stay crisp.
+          let sumR = 0, sumG = 0, sumB = 0, sumA = 0;
+          let peakL = -1, peakR = 0, peakG = 0, peakB = 0;
+          for (let sy = 0; sy < SS; sy++) {
+            const py = ry * SS + sy;
+            for (let sx = 0; sx < SS; sx++) {
+              const px = rx * SS + sx;
+              const p = (py * sCols + px) * 4;
+              const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
+              sumR += r; sumG += g; sumB += b; sumA += a;
+              const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              if (l > peakL) {
+                peakL = l; peakR = r; peakG = g; peakB = b;
+              }
+            }
           }
+          const invN = 1 / (SS * SS);
+          const alpha = (sumA * invN) / 255;
+          if (alpha <= 0.02) continue;
+
+          const mr = sumR * invN, mg = sumG * invN, mb = sumB * invN;
+          const br = Math.round(peakR * 0.62 + mr * 0.38);
+          const bg = Math.round(peakG * 0.62 + mg * 0.38);
+          const bb = Math.round(peakB * 0.62 + mb * 0.38);
+          const [tr, tg, tb, tl] = tunePixelRgb(br, bg, bb);
+
+          rgb[idx * 3] = tr;
+          rgb[idx * 3 + 1] = tg;
+          rgb[idx * 3 + 2] = tb;
+          luma[idx] = tl;
+          mask[idx] = alpha;
         }
       }
-      artGridRef.current = { cols, rows, rgb, mask };
+      artGridRef.current = { cols, rows, rgb, luma, mask };
     };
 
     const drawStatic = () => {
@@ -194,11 +217,13 @@ function DotField({ audioRef, accent, playing, artUrl }) {
           for (let rx = 0; rx < cols; rx++) {
             const i = ry * cols + rx;
             const m = ag.mask[i];
-            if (m < 0.05) continue;
+            const l = ag.luma[i];
+            if (m < 0.05 || l < 0.03) continue;
             const x = x0 + rx * GAP;
-            ctx.fillStyle = `rgba(${ag.rgb[i * 3]},${ag.rgb[i * 3 + 1]},${ag.rgb[i * 3 + 2]},${(m * 0.55).toFixed(3)})`;
+            const v = m * (0.25 + 0.75 * l);
+            ctx.fillStyle = `rgba(${ag.rgb[i * 3]},${ag.rgb[i * 3 + 1]},${ag.rgb[i * 3 + 2]},${Math.min(0.85, v).toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(x, y, 1.3 + m * 1.9, 0, Math.PI * 2);
+            ctx.arc(x, y, 0.9 + v * 2.4, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -216,14 +241,14 @@ function DotField({ audioRef, accent, playing, artUrl }) {
       cv.height = base.height = Math.round(H * dpr);
       const b = base.getContext("2d");
       b.setTransform(dpr, 0, 0, dpr, 0, 0);
-      b.fillStyle = "rgba(255,255,255,0.08)";
+      b.fillStyle = "rgba(255,255,255,0.068)";
       b.beginPath();
       for (let ry = 0; ry < rows; ry++) {
         const y = GAP / 2 + ry * GAP;
         for (let rx = 0; rx < cols; rx++) {
           const x = x0 + rx * GAP;
-          b.moveTo(x + 1.15, y);
-          b.arc(x, y, 1.15, 0, Math.PI * 2);
+          b.moveTo(x + 0.85, y);
+          b.arc(x, y, 0.85, 0, Math.PI * 2);
         }
       }
       b.fill();
@@ -235,78 +260,86 @@ function DotField({ audioRef, accent, playing, artUrl }) {
       if (reduced) drawStatic();
     };
 
-    const spawnWave = (now, k = 0.9, fromCard = false) => {
+    const spawnWave = (now, rgb, k = 0.88, fromWidget = true) => {
       if (waves.length >= 4) waves.shift();
+      // Emit sound ripples from the bottom-left Spotify widget (album sleeve center) across the full diagonal.
       waves.push({
-        x: fromCard ? 120 : W * 0.5,
-        y: fromCard ? H - 84 : H * 0.5,
+        x: fromWidget ? 70 : W * 0.5,
+        y: fromWidget ? H - 66 : H * 0.5,
+        rgb,
         t0: now,
-        dur: 1600,
-        reach: Math.hypot(W, H) * 0.78,
-        band: 105,
+        dur: fromWidget ? 2100 : 1600,
+        reach: Math.hypot(W, H) * (fromWidget ? 1.06 : 0.74),
+        band: 96,
         k,
       });
     };
 
     const frame = (now) => {
       const a = audioRef?.current || {};
+      const hasMeter = "active" in a;
       const live = !!a.active;
       const play = playingRef.current;
-      const targetLevel = live ? a.level || 0 : play ? 0.24 + 0.08 * Math.sin(now * 0.0026) : 0;
-      const targetBass = live ? a.bass || 0 : play ? 0.22 + 0.14 * Math.max(0, Math.sin(now * 0.004)) : 0;
-      const targetMid = live ? a.mid || 0 : play ? 0.18 + 0.08 * Math.sin(now * 0.003 + 1.1) : 0;
-      const targetHigh = live ? a.high || 0 : play ? 0.14 + 0.06 * Math.sin(now * 0.0052 + 2.2) : 0;
+      const fallback = !hasMeter && play;
+      const targetLevel = live ? a.level || 0 : fallback ? 0.28 + 0.1 * Math.sin(now * 0.0028) : 0;
+      const targetBass = live ? a.bass || 0 : fallback ? 0.24 + 0.14 * Math.max(0, Math.sin(now * 0.0042)) : 0;
+      const targetMid = live ? a.mid || 0 : fallback ? 0.2 + 0.08 * Math.sin(now * 0.0031 + 1.2) : 0;
+      const targetHigh = live ? a.high || 0 : fallback ? 0.14 + 0.06 * Math.sin(now * 0.0055 + 2.4) : 0;
 
-      smoothLevel += (targetLevel - smoothLevel) * 0.18;
-      smoothBass += (targetBass - smoothBass) * 0.22;
-      smoothMid += (targetMid - smoothMid) * 0.18;
-      smoothHigh += (targetHigh - smoothHigh) * 0.16;
+      // Asymmetric audio attack/release: crisp rise when sound enters, graceful decay when sound stops.
+      smoothLevel += (targetLevel - smoothLevel) * (targetLevel > smoothLevel ? 0.2 : 0.085);
+      smoothBass += (targetBass - smoothBass) * (targetBass > smoothBass ? 0.24 : 0.095);
+      smoothMid += (targetMid - smoothMid) * (targetMid > smoothMid ? 0.2 : 0.085);
+      smoothHigh += (targetHigh - smoothHigh) * (targetHigh > smoothHigh ? 0.18 : 0.085);
 
-      if (a.beat && now - lastBeat > 220) {
-        lastBeat = now;
-        spawnWave(now, Math.min(1, 0.58 + smoothBass * 0.65), play);
-      } else if (!live && play && now - lastBeat > 1750) {
-        lastBeat = now;
-        spawnWave(now, 0.62, true);
-      }
+      const soundOn = live || fallback;
+      const targetVis = soundOn ? 1 : 0;
+      visPresence += (targetVis - visPresence) * (soundOn ? 0.075 : 0.042);
+      if (visPresence < 0.002 && !soundOn) visPresence = 0;
 
-      drawStatic();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const rgbFallback = accentRef.current || JIMMY_SKY;
+      const rgb = accentRef.current || JIMMY_SKY;
       const ag = artGridRef.current && artGridRef.current.cols === cols && artGridRef.current.rows === rows
         ? artGridRef.current
         : null;
 
-      // Subtle living corner aura under bottom-left Spotify card.
-      if (smoothLevel > 0.02 || play) {
-        const g1 = ctx.createRadialGradient(130, H - 90, 12, 130, H - 90, 440);
-        g1.addColorStop(0, rgbStr(rgbFallback, 0.11 + smoothBass * 0.14));
-        g1.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g1;
-        ctx.fillRect(0, 0, W, H);
+      if (a.beat && now - lastBeat > 220) {
+        lastBeat = now;
+        spawnWave(now, rgb, Math.min(1, 0.58 + smoothBass * 0.65), true);
+      } else if (fallback && now - lastBeat > 1750) {
+        lastBeat = now;
+        spawnWave(now, rgb, 0.66, true);
       }
 
-      // Advance waves list.
+      // Start from clean resting dot grid on pure #07080b black (zero background image layer).
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(base, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
       for (let i = waves.length - 1; i >= 0; i--) {
         if ((now - waves[i].t0) / waves[i].dur >= 1) waves.splice(i, 1);
       }
 
-      const energy = Math.min(1, smoothLevel * 0.95 + smoothMid * 0.55);
-      const hasAnyEffect = energy > 0.02 || waves.length > 0 || (ag && play);
+      const energy = Math.min(1, smoothLevel * 0.92 + smoothMid * 0.52);
+      const hasAnyEffect = (visPresence > 0.004 && energy > 0.004) || (visPresence > 0.004 && waves.length > 0);
 
       if (hasAnyEffect) {
-        const t = now * 0.0021;
+        const t = now * 0.0022;
         const cx = W * 0.5;
         const cy = H * 0.5;
+        const ox = 70;
+        const oy = H - 66;
 
-        // Precompute wave fronts once per frame.
         const activeWaves = waves.map((w) => {
           const p = (now - w.t0) / w.dur;
+          const front = (1 - Math.pow(1 - p, 2.2)) * w.reach;
           return {
             x: w.x,
             y: w.y,
-            front: (1 - Math.pow(1 - p, 2.2)) * w.reach,
+            rgb: w.rgb,
+            front,
+            lo: front - w.band * 2,
+            hi: front + w.band * 2,
             invBand: 1 / w.band,
             fade: (1 - p) * w.k,
           };
@@ -314,50 +347,97 @@ function DotField({ audioRef, accent, playing, artUrl }) {
 
         for (let ry = 0; ry < rows; ry++) {
           const y = GAP / 2 + ry * GAP;
-          const dyc = y - cy;
+          const dy = y - cy;
+          const dyo = y - oy;
           for (let rx = 0; rx < cols; rx++) {
             const x = x0 + rx * GAP;
             const idx = ry * cols + rx;
-            const dxc = x - cx;
-            const dist = Math.hypot(dxc, dyc);
+            const dx = x - cx;
+            const dist = Math.hypot(x - ox, dyo);
 
-            // Harmonic ambient pulse across the fixed grid.
-            const harmonic = Math.sin(dist * 0.015 - t * 2.0 + smoothHigh * 1.8) * 0.5 + 0.5;
-            const weave = Math.sin(x * 0.01 + t * 1.3) * Math.cos(y * 0.01 - t * 1.0) * 0.5 + 0.5;
-            let e = (harmonic * 0.6 + weave * 0.4) * energy * (ag ? 0.65 : 0.48);
+            // First-version ambient harmonic audio shimmer + concentric Gaussian beat ripples.
+            const harmonic = Math.sin(dist * 0.016 - t * 2.1 + smoothHigh * 2.0) * 0.5 + 0.5;
+            const waveX = Math.sin(x * 0.011 + t * 1.4) * Math.cos(y * 0.011 - t * 1.1) * 0.5 + 0.5;
+            const shimmer = (harmonic * 0.6 + waveX * 0.4) * energy;
 
-            // Add concentric beat wave intensity (NO x/y displacement — dot distance stays exact!).
+            let ripple = 0;
+            let pushX = 0;
+            let pushY = 0;
             for (let wi = 0; wi < activeWaves.length; wi++) {
               const w = activeWaves[wi];
-              const d = Math.hypot(x - w.x, y - w.y);
+              const wx = x - w.x;
+              const wy = y - w.y;
+              if (Math.abs(wy) > w.hi || Math.abs(wx) > w.hi) continue;
+              const d = Math.hypot(wx, wy);
+              if (d < w.lo || d > w.hi) continue;
               const diff = (d - w.front) * w.invBand;
-              if (diff > -2 && diff < 2) {
-                e += Math.exp(-diff * diff) * w.fade * 0.85;
+              const rw = Math.exp(-diff * diff) * w.fade;
+              ripple += rw;
+              if (d > 1) {
+                const p = (rw * 3.2) / d;
+                pushX += wx * p;
+                pushY += wy * p;
               }
             }
 
-            // Cover art base visibility inside the dot matrix when music is playing.
+            // Softly calm dot intensity directly underneath the 3 frameless text lockups so typography stays razor-legible.
+            const cNorm = Math.hypot(dx / 170, (dy - 4) / 56);
+            const centerClear = cNorm >= 1 ? 1 : 0.22 + 0.78 * (cNorm * cNorm);
+            const blNorm = Math.hypot(Math.max(0, x - 40) / 365, Math.max(0, H - 36 - y) / 115);
+            const blClear = x < 410 && y > H - 155 && blNorm < 1 ? 0.08 + 0.92 * (blNorm * blNorm) : 1;
+            const brNorm = Math.hypot(Math.max(0, W - 40 - x) / 305, Math.max(0, H - 36 - y) / 275);
+            const brClear = x > W - 350 && y > H - 315 && brNorm < 1 ? 0.08 + 0.92 * (brNorm * brNorm) : 1;
+            const uiClear = Math.min(centerClear, blClear, brClear);
+
             const artMask = ag ? ag.mask[idx] : 0;
-            if (ag && play) {
-              e = Math.max(e, artMask * (0.28 + smoothBass * 0.34));
-            } else if (ag && artMask > 0.05) {
-              e = Math.max(e, artMask * 0.16);
-            }
+            const artLuma = ag ? ag.luma[idx] : 0;
 
-            if (e < 0.045) continue;
-            const clamped = Math.min(1, e);
-            const radius = 1.15 + clamped * (ag && artMask > 0.1 ? 3.55 : 2.85);
+            // First-version outer audio shimmer + concentric beat wave energy & color.
+            const wingE = Math.min(1, shimmer * 0.44 + ripple * 0.88);
+            const wingCol = ripple > shimmer * 0.55 || harmonic > 0.62 ? rgb : JIMMY_VIOLET;
 
-            if (ag) {
+            if (ag && artMask > 0.01) {
+              // Cover-art dots only light up in color when audio waves (shimmer / beat ripples) hit them.
+              const lumaCurve = Math.pow(artLuma, 0.7);
+              const waveHit = shimmer * 0.95 + ripple * 1.15;
+              const artE = artLuma > 0.03
+                ? Math.min(1, waveHit * (0.32 + 0.9 * lumaCurve))
+                : wingE * 0.22;
+
+              const e = (artE * artMask + wingE * (1 - artMask)) * uiClear * visPresence;
+              if (e < 0.008) continue;
+
               const p = idx * 3;
-              ctx.fillStyle = `rgba(${ag.rgb[p]},${ag.rgb[p + 1]},${ag.rgb[p + 2]},${Math.min(0.96, clamped).toFixed(3)})`;
+              const surge = ripple > 0.12 ? Math.min(38, Math.round(ripple * 28 * visPresence)) : 0;
+              const ar = artLuma > 0.03 ? Math.min(255, ag.rgb[p] + surge) : wingCol[0];
+              const agc = artLuma > 0.03 ? Math.min(255, ag.rgb[p + 1] + surge) : wingCol[1];
+              const ab = artLuma > 0.03 ? Math.min(255, ag.rgb[p + 2] + surge) : wingCol[2];
+
+              const colMix = artLuma > 0.03 ? artMask : artMask * 0.35;
+              const r = Math.round(ar * colMix + wingCol[0] * (1 - colMix));
+              const g = Math.round(agc * colMix + wingCol[1] * (1 - colMix));
+              const b = Math.round(ab * colMix + wingCol[2] * (1 - colMix));
+
+              const artRad = 0.85 + e * (1.35 + 2.2 * lumaCurve);
+              const wingRad = 0.85 + e * 2.05;
+              const radius = artRad * artMask + wingRad * (1 - artMask);
+              // Smooth zero-cliff alpha ramp so dots fade all the way to 0 without popping.
+              const smoothAlpha = Math.min(0.97, Math.pow(e, 0.82) * 0.98);
+              const kPush = (1 - artMask * 0.55) * visPresence;
+
+              ctx.fillStyle = `rgba(${r},${g},${b},${smoothAlpha.toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(x + pushX * kPush, y + pushY * kPush, radius, 0, Math.PI * 2);
+              ctx.fill();
             } else {
-              const col = harmonic > 0.6 ? rgbFallback : JIMMY_VIOLET;
-              ctx.fillStyle = rgbStr(col, Math.min(0.88, clamped));
+              const e = wingE * uiClear * visPresence;
+              if (e < 0.008) continue;
+              const smoothAlpha = Math.min(0.86, Math.pow(e, 0.85) * 0.92);
+              ctx.fillStyle = rgbStr(wingCol, smoothAlpha);
+              ctx.beginPath();
+              ctx.arc(x + pushX * visPresence, y + pushY * visPresence, 0.85 + e * 2.05, 0, Math.PI * 2);
+              ctx.fill();
             }
-            ctx.beginPath();
-            ctx.arc(x, y, radius, 0, Math.PI * 2);
-            ctx.fill();
           }
         }
       }
@@ -423,12 +503,12 @@ function LiveEq({ audioRef, color, active }) {
   }, [audioRef, active, reduced]);
 
   return (
-    <span className="flex h-3.5 items-end gap-[2.5px]" aria-hidden>
+    <span className="flex h-3 items-end gap-[2px]" aria-hidden>
       {[0, 1, 2, 3].map((i) => (
         <span
           key={i}
           ref={(el) => { barsRef.current[i] = el; }}
-          className="block h-full w-[2.5px] origin-bottom rounded-full"
+          className="block h-full w-[2px] origin-bottom rounded-full"
           style={{ background: color, transform: active ? "scaleY(0.35)" : "scaleY(0.22)" }}
         />
       ))}
@@ -436,10 +516,9 @@ function LiveEq({ audioRef, color, active }) {
   );
 }
 
-// Premium bottom-left cover art status card shown while Spotify / media is active under the curtain.
+// Frameless bottom-left Now Playing lockup designed directly onto the curtain (no card container).
 function MediaCard({ media, audioRef }) {
   const accent = media.accent || (media.is_spotify ? SPOTIFY_GREEN : JIMMY_SKY);
-  const accentCss = rgbStr(accent, 1);
   const playing = media.status === "playing";
   const hasDur = Number(media.duration_s) > 0;
   const [pos, setPos] = useState(Number(media.position_s) || 0);
@@ -461,27 +540,26 @@ function MediaCard({ media, audioRef }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 12, scale: 0.98 }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-none absolute bottom-8 left-8 z-10 w-[348px] max-w-[calc(100vw-4rem)] overflow-hidden rounded-2xl p-3"
-      style={{
-        background: "rgba(13, 13, 16, 0.86)",
-        boxShadow: `inset 0 1px 0 ${rgbStr(accent, 0.24)}, inset 0 0 0 1px rgba(255,255,255,0.06), 0 22px 54px -16px rgba(0,0,0,0.85)`,
-        backdropFilter: "blur(22px) saturate(1.3)",
-      }}
+      className="pointer-events-none absolute bottom-9 left-10 z-10 max-w-[calc(50vw-3.5rem)]"
     >
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-10 -top-12 size-44 rounded-full opacity-[0.22] blur-2xl"
-        style={{ background: accentCss }}
+        className="pointer-events-none absolute -bottom-9 -left-10 -z-10 h-[230px] w-[500px]"
+        style={{
+          background: "radial-gradient(ellipse at 0% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.82) 42%, rgba(7,8,11,0) 78%)",
+        }}
       />
 
-      <div className="relative flex items-center gap-3.5">
+      <div className="flex items-center gap-4">
         <div
-          className="relative size-[68px] shrink-0 overflow-hidden rounded-xl"
-          style={{ boxShadow: `0 8px 24px -8px ${rgbStr(accent, 0.55)}, inset 0 0 0 1px rgba(255,255,255,0.08)` }}
+          className="relative size-[60px] shrink-0 overflow-hidden rounded-[10px]"
+          style={{
+            boxShadow: "0 12px 28px -8px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.12)",
+          }}
         >
           {media.art ? (
             <img
@@ -494,45 +572,44 @@ function MediaCard({ media, audioRef }) {
             <div
               className="flex h-full w-full items-center justify-center"
               style={{
-                background: `radial-gradient(circle at 30% 25%, ${rgbStr(accent, 0.45)}, rgba(16,18,24,0.96) 72%)`,
+                background: `radial-gradient(circle at 30% 25%, ${rgbStr(accent, 0.38)}, rgba(14,15,20,0.96) 74%)`,
               }}
             >
-              {media.is_spotify ? <SpotifyMark size={28} /> : <Music size={24} className="text-neutral-200" />}
+              {media.is_spotify ? <SpotifyMark size={24} /> : <Music size={22} className="text-neutral-200" />}
             </div>
           )}
         </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-neutral-300">
-              {media.is_spotify ? <SpotifyMark size={13} /> : <Music size={12} style={{ color: accentCss }} />}
-              <span className="truncate">{media.app || (media.is_spotify ? "Spotify" : "Now playing")}</span>
-            </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.01em] text-neutral-400">
+            {media.is_spotify ? <SpotifyMark size={12} /> : <Music size={11.5} className="text-neutral-300" />}
+            <span className="truncate">{media.app || (media.is_spotify ? "Spotify" : "Now playing")}</span>
+            <span className="text-neutral-600">·</span>
             {playing ? (
-              <LiveEq audioRef={audioRef} color={accentCss} active={playing} />
+              <LiveEq audioRef={audioRef} color="rgba(245,245,245,0.88)" active={playing} />
             ) : (
-              <span className="rounded-full bg-white/[0.08] px-2 py-[1px] text-[10.5px] text-neutral-400">Paused</span>
+              <span className="text-neutral-500">Paused</span>
             )}
           </div>
 
-          <div className="mt-1 truncate text-[14.5px] font-semibold leading-tight tracking-[-0.01em] text-neutral-50">
+          <div className="mt-1 max-w-[280px] truncate text-[15.5px] font-medium leading-tight tracking-[-0.015em] text-neutral-100">
             {media.title}
           </div>
           {subtitle && (
-            <div className="mt-0.5 truncate text-[12.5px] leading-snug text-neutral-400">
+            <div className="mt-0.5 max-w-[280px] truncate text-[12.5px] leading-snug text-neutral-400">
               {subtitle}
             </div>
           )}
 
           {hasDur && (
-            <div className="mt-2 flex items-center gap-2">
-              <div className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/[0.1]">
+            <div className="mt-2.5 flex items-center gap-2.5">
+              <div className="h-[1.5px] w-[168px] overflow-hidden rounded-full bg-white/[0.15]">
                 <div
-                  className="h-full origin-left rounded-full transition-transform duration-700 ease-linear"
-                  style={{ background: accentCss, transform: `scaleX(${pct})` }}
+                  className="h-full origin-left rounded-full bg-neutral-100/90 transition-transform duration-700 ease-linear"
+                  style={{ transform: `scaleX(${pct})` }}
                 />
               </div>
-              <span className="shrink-0 text-[10.5px] tabular-nums text-neutral-400">
+              <span className="shrink-0 text-[10.5px] tabular-nums text-neutral-500">
                 {fmtTime(pos)} / {fmtTime(media.duration_s)}
               </span>
             </div>
@@ -543,7 +620,7 @@ function MediaCard({ media, audioRef }) {
   );
 }
 
-// Monochrome white bottom-right Clock, Calendar, Location & Weather widget matching "Privacy curtain".
+// Frameless monochrome white bottom-right Clock, Weather, Location & Calendar designed directly onto the curtain.
 function AmbientCard({ weather }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -572,32 +649,34 @@ function AmbientCard({ weather }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 12, scale: 0.98 }}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.28, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-      className="pointer-events-none absolute bottom-8 right-8 z-10 w-[292px] max-w-[calc(100vw-4rem)] rounded-2xl p-3.5 text-neutral-100"
-      style={{
-        background: "rgba(13, 13, 16, 0.84)",
-        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.09), inset 0 0 0 1px rgba(255,255,255,0.06), 0 22px 54px -16px rgba(0,0,0,0.85)",
-        backdropFilter: "blur(22px) saturate(1.1)",
-      }}
+      className="pointer-events-none absolute bottom-9 right-10 z-10 w-[264px] max-w-[calc(50vw-3.5rem)] text-neutral-100"
     >
-      {/* Top Row: Live Clock + Weather / Location */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[26px] font-light leading-none tracking-[-0.02em] tabular-nums text-neutral-100">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-9 -right-10 -z-10 h-[340px] w-[420px]"
+        style={{
+          background: "radial-gradient(ellipse at 100% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.84) 48%, rgba(7,8,11,0) 80%)",
+        }}
+      />
+
+      <div className="flex items-end justify-between gap-4">
+        <div className="shrink-0">
+          <div className="whitespace-nowrap text-[27px] font-light leading-none tracking-[-0.025em] tabular-nums text-neutral-100">
             {timeStr}
           </div>
-          <div className="mt-1.5 text-[11.5px] leading-none text-neutral-400">
+          <div className="mt-1.5 whitespace-nowrap text-[11.5px] leading-none text-neutral-400">
             {dateStr}
           </div>
         </div>
         {weather && (
-          <div className="flex shrink-0 flex-col items-end text-right">
-            <div className="flex items-center gap-1.5">
-              <WIcon size={16} strokeWidth={1.7} className="text-neutral-200" />
-              <span className="text-[21px] font-light leading-none tabular-nums text-neutral-100">
+          <div className="flex min-w-0 flex-col items-end text-right">
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <WIcon size={15} strokeWidth={1.65} className="shrink-0 text-neutral-200" />
+              <span className="text-[20px] font-light leading-none tabular-nums text-neutral-100">
                 {Math.round(weather.temp_c)}°
               </span>
             </div>
@@ -608,25 +687,23 @@ function AmbientCard({ weather }) {
         )}
       </div>
 
-      {/* Hairline Divider */}
-      <div className="my-2.5 border-t border-white/[0.08]" />
+      <div className="my-2.5 h-px bg-white/[0.09]" />
 
-      {/* Compact Mini Calendar */}
-      <div className="mb-1.5 text-[11px] font-medium text-neutral-300">
+      <div className="mb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-neutral-300">
         {monthLabel}
       </div>
-      <div className="grid grid-cols-7 gap-y-0.5 text-center">
+      <div className="grid grid-cols-7 gap-y-[1px] text-center">
         {WEEKDAYS.map((w, i) => (
-          <span key={i} className="py-0.5 text-[10px] font-medium text-neutral-500">
+          <span key={i} className="py-0.5 text-[9.5px] font-medium text-neutral-500">
             {w}
           </span>
         ))}
         {cells.map((d, i) => (
           <span
             key={i}
-            className={`mx-auto flex size-[22px] items-center justify-center rounded-full text-[11px] tabular-nums ${
+            className={`mx-auto flex size-[20px] items-center justify-center rounded-full text-[10.5px] tabular-nums ${
               d === today
-                ? "bg-neutral-100 font-semibold text-neutral-950"
+                ? "bg-neutral-100 font-semibold text-[#07080b]"
                 : d ? "text-neutral-400" : ""
             }`}
           >
@@ -652,24 +729,31 @@ export default function Curtain({ why, busy, audioRef, media, weather }) {
       className="pointer-events-none absolute inset-0 z-[100] flex items-center justify-center bg-[#07080b]"
     >
       <DotField audioRef={audioRef} accent={accent} playing={playing} artUrl={media?.art || null} />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background: accent
-            ? `radial-gradient(ellipse at center, rgba(7,8,11,0.52) 0%, rgba(7,8,11,0.12) 48%, rgba(7,8,11,0.45) 100%)`
-            : "radial-gradient(ellipse at center, rgba(56,189,248,0.06), transparent 58%)",
-        }}
-      />
+      {!accent && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ background: "radial-gradient(ellipse at center, rgba(56,189,248,0.06), transparent 58%)" }}
+        />
+      )}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-        className="relative text-center"
+        className="relative z-10 text-center"
       >
-        <EyeOff size={30} className="mx-auto text-neutral-300" />
-        <div className="mt-3 text-[16px] font-medium text-neutral-100">Privacy curtain</div>
-        <div className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-neutral-400">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-24 -inset-y-12 -z-10"
+          style={{
+            background: "radial-gradient(ellipse at center, rgba(7,8,11,0.84) 0%, rgba(7,8,11,0.46) 48%, rgba(7,8,11,0) 76%)",
+          }}
+        />
+        <EyeOff size={30} className="mx-auto text-neutral-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]" />
+        <div className="mt-3 text-[16px] font-medium text-neutral-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+          Privacy curtain
+        </div>
+        <div className="mt-1 flex items-center justify-center gap-1.5 text-[13px] text-neutral-400 drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
           {busy && <Loader2 size={13} className="animate-spin text-sky-300" />}
           {why}
         </div>
