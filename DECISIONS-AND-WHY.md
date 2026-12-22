@@ -3184,3 +3184,42 @@ Jimmy's code and app.asar under 1.5 MB.
 
 **Left for the software:** encrypting captures at rest (SCOPE has it: "before this leaves one
 machine"), code signing, and a smaller shell than Electron if the download matters.
+
+---
+
+## D82 — Captures encrypted at rest; a pause for as long as you say; the 38 GB microphone (2026-12-22)
+
+The reviewer's software list (D81), items 1, 3 and 5.
+
+**Encryption.** Windows 11 Home has no EFS, and telling people to switch on BitLocker isn't an answer, so
+Jimmy does it. Databases: SQLCipher (`sqlcipher3`, 2.5 MB, FTS5 included), because it also covers the
+write-ahead log and temporary pages; encrypting single columns would have broken full-text search.
+Its random 32-byte key is wrapped by DPAPI. Screenshots: DPAPI per file, 3.2 ms, no new dependency.
+Everything goes through `jimmy/vault.py`.
+
+- **What it stops:** another Windows account, a stolen disk, a copied folder. **What it doesn't:** a
+  program running as you. The site says both. The wiki (`okf/`) stays plain text, by design.
+- **Conversion never risks the data:** sole connection, a copy, row counts per table and an integrity
+  check, then `os.replace`. In use, no space or any doubt: left plain, tried at the next start.
+- **An unreadable key deletes nothing:** files are renamed `*.locked-<time>` and Jimmy starts fresh.
+- **Measured:** 43 read paths identical before and after (`equiv_db`); 9.6 MB converted in 0.19 s;
+  a full-text match 0.19 -> 0.28 ms; 200 commits 28 -> 47 ms. In a real 75 s run no database, log or
+  screenshot was readable.
+
+**Pause.** The pill's Pause asks: 15 min, 1 hour, 2 hours, until I resume. Voice takes "until I
+resume" too. The end time is saved, because an automatic update restarts Jimmy and used to end a pause
+silently. Ctrl+Alt+J stays 2 hours.
+
+**The leak, found on the way.** At 18:36 the installed Jimmy reached 38 GB and took `dwm.exe`, Chrome and
+Teams down. When a microphone goes away, PortAudio closes the stream; the capture loop caught the
+error and read again at once, forever, and every failed read leaks a little. Reproduced: a million
+reads and 155 MB a second, the rate Windows logged. In the code since Stage 1. Jimmy was also deaf until
+restarted. Now one failed read ends the session, and a new one opens the microphone Windows has, every
+2 s until there is one.
+
+**Footprint** (same harness, old code and new, first minute, no camera): working set 976 MB
+old, 978-980 MB new (a dev copy; not comparable with the site's 614 MB, taken on the installed copy). CPU 0.64 %
+old; new 0.74 % and 0.91 % (8 stretches of speech), and 2.37 % in a run that shared the PC with an npm command.
+The site keeps its 2.2.5 numbers until an installed 2.3.0 is measured.
+
+**Left for the owner:** a code-signing certificate, and whether the setup should download the face models.

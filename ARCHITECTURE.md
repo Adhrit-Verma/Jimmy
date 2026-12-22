@@ -53,6 +53,10 @@ the product and deserves to be built against real captured data.
 imports `jimmy`), never the reverse at load time. `Jimmy.default()` is the one
 place that imports the plugin.
 
+**Every database and screenshot goes through `jimmy/vault.py`** (D82): SQLCipher with a random key
+that DPAPI wraps (`captures.key`), and DPAPI on each screenshot. Nothing else calls
+`sqlite3.connect` or reads a thumbnail's bytes; a test checks it.
+
 **Two processes, one database file each, no server.** `ambient run` writes
 `ambient.db`; `jimmy chat` reads it concurrently. SQLite WAL mode allows exactly
 that. The spec's FastAPI bridge existed to join a Node Jimmy to a Python sidecar;

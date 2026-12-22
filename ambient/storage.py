@@ -15,6 +15,8 @@ import shutil
 import time
 from pathlib import Path
 
+from jimmy import vault
+
 from . import config
 
 DAY_MS = 86_400_000
@@ -61,7 +63,7 @@ def usage() -> dict:
     if install.INSTALLED:
         out["runtime"] = _size(data / "runtime") + _size(data / "ollama")   # D61: Jimmy's Python, local AI
     out["total"] = sum(out.values())
-    return {"bytes": out, "data_dir": str(data), "retention_days": config.RETENTION_DAYS,
+    return {"bytes": out, "encrypted": vault.encrypted(config.DB_PATH), "data_dir": str(data), "retention_days": config.RETENTION_DAYS,
             "storage_cap_gb": config.STORAGE_CAP_GB}
 
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Camera, CameraOff, Check, Download, Eye, FileText, FolderOpen, Gauge, HardDrive, Loader2, Power, RefreshCw, RotateCcw, ScanFace, Send, Sparkles, Trash2, Zap } from "lucide-react";
+import { Camera, CameraOff, Check, Download, Eye, FileText, FolderOpen, Gauge, HardDrive, Lock, Loader2, Power, RefreshCw, RotateCcw, ScanFace, Send, Sparkles, Trash2, Zap } from "lucide-react";
 
 // D60: Settings → Storage & performance, in the timeline window. What Jimmy uses, the
 // limits (applied at once), the profile (at the next start), the caches, start with Windows.
@@ -169,7 +169,11 @@ export default function Settings() {
           </div>
           <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-neutral-400">
             <HardDrive size={14} className="text-sky-300" /> <span className="truncate">{s.data_dir}</span>
-            <button onClick={() => bridge?.openData(s.data_dir)} className="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"><FolderOpen size={13} /> Open</button>
+            {s.encrypted && (
+              <span title="The capture database, Jimmy's memory and the screenshots. Another account, or another PC, can't open them."
+                className="ml-auto flex shrink-0 items-center gap-1.5 text-emerald-300/90"><Lock size={13} /> Encrypted, only your Windows account opens it</span>
+            )}
+            <button onClick={() => bridge?.openData(s.data_dir)} className="ml-auto shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"><FolderOpen size={13} /> Open</button>
           </div>
         </Section>
 

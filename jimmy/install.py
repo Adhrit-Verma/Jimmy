@@ -75,6 +75,7 @@ DEFAULTS = {"profile": "balanced", "retention_days": 30, "storage_cap_gb": 20, "
             "provider": "", "whisper_model": "", "whisper_device": "",   # "" = the code's default
             "auto_update": True, "camera_index": 0,                    # D64: the overlay's updater reads it
             "camera_mode": "idle",
+            "encrypt_captures": True,                                 # D82: jimmy/vault.py
             "share_stats": False, "install_id": ""}                    # D72: opt-in daily numbers                                     # D71: "idle" or "always"
 
 

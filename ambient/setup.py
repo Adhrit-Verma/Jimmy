@@ -41,7 +41,7 @@ def verify() -> int:
     import importlib
     from jimmy import install  # noqa: F401  (registers CUDA DLL folders, like a real start)
     failed = 0
-    for mod in ("numpy", "cv2", "onnxruntime", "ctranslate2", "faster_whisper", "uiautomation",
+    for mod in ("numpy", "cv2", "onnxruntime", "ctranslate2", "faster_whisper", "uiautomation", "sqlcipher3",
                 "pyaudiowpatch", "windows_capture", "webrtcvad", "httpx", "PIL"):
         t = time.perf_counter()
         try:

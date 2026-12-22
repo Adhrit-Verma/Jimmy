@@ -138,6 +138,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage24.py  # 6 checks: D73 startup entry name, name-only while curtained, quiet in games, Send now, report, Jim/Gym
 .\.venv\Scripts\python.exe tests\test_stage25.py  # 12 checks: D76 control state, several-part requests, `done` checked; D77 no-model path, playing checked, newest needs evidence, bot check, local last
 .\.venv\Scripts\python.exe tests\test_stage26.py  # 8 checks: Spotify detection/cover art, CurtainMeter FFT/beat, audio-reactive curtain wiring
+.\.venv\Scripts\python.exe tests\test_stage27.py  # 8 checks: D82 encryption at rest, pauses, a lost microphone
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
@@ -207,6 +208,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/plugin.py` | the ambient layer as a Jimmy plugin: time phrases → bounded search + activity; D39 `date_range` (months, day ranges) for forgetting. |
 | `jimmy/config.py` | core tunables: endpoint, model, context budget. |
 | `jimmy/llm.py` | **the only LLM client in the repo.** Streaming, one warm connection, `<think>` stripping. |
+| `jimmy/vault.py` | D82: encryption at rest: `connect()` (the only way to open a database), `read`/`write` for screenshots, one-time conversion, the DPAPI-wrapped key. |
 | `jimmy/memory.py` | Jimmy's memory (`data/jimmy.db`): remembered facts, chat turns, and the safe `fts_query`. |
 | `jimmy/core.py` | `Jimmy.ask` (whole answer: `str`) and `Jimmy.ask_stream` (`Iterator[str]`): gather from memory + plugins → bounded context → LLM. The prompt lives here. |
 | `jimmy/__main__.py` | CLI: `chat`, `ask`, `remember`, `doctor`. |
@@ -258,6 +260,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/telemetry.py` | D72: the opt-in daily summary (numbers from `traces`, `clean()` is the boundary), written to `<data>\telemetry`; the overlay uploads it once a day. `python -m ambient.telemetry <day>` previews. |
 | `server/` | D72: the `jimmy-stats` Cloudflare Worker (`src/worker.js`, `schema.sql`, `wrangler.toml`; deploy with `npx wrangler deploy` in `server/`) and `pull.py` (download the rollup to `data/stats/`, print a digest; token in `data/stats/.token`). D73: `/v1/diag` takes the diagnostic reports users send by hand; `pull.py` saves them to `data/stats/diag/`; apply `schema.sql` (idempotent) before deploying. |
 | `tests/test_stage23.py` | D72 check: no captured text in a summary, off by default, start-with-Windows saved and applied both ways, main-process errors go to crash.log. |
+| `tests/test_stage27.py` | D82 check: nothing readable on disk, conversion and its failures, a lost key, screenshots, pauses across a restart, a lost microphone. |
 | `tests/eval_desktop.py` + `eval_desktop_app.ps1` | D76: the real agent on a real WPF window (never takes the focus), judged by the app's own state file. Run it after any change to `act.py`, `agent.py` or the prompt; `--hands` needs no key. |
 | `tests/test_stage25.py` | D76 check, offline: scripted models, an invented window. |
 | `tests/test_stage24.py` | D73 check: one startup entry name (a fake Electron app in Node), the name heard while curtained, quiet in games, Send now's whole-day rule, the report's requests, Jim/Gym/Jamie. |
@@ -708,6 +711,12 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   screen's 165 Hz. Ease by elapsed time (`1 - exp(-dt / tau)`), never by a fixed share per frame.
 - **The pill's width is written straight to the element** (D80, `fit()` in `Pill`): through React state
   it came a render late and the pill changed its mind mid-way.
+- **Open Jimmy's databases only with `vault.connect`, screenshots only with `vault.read`** (D82): they're
+  encrypted. A script that calls `sqlite3.connect` on them says "file is not a database". A copy needs
+  `captures.key` beside it, and opens only in this Windows account.
+- **A failed PortAudio read means the stream is dead** (D82): never retry it. Each retry leaks, about
+  155 MB/s in a tight loop: on 2026-12-22 a disconnected headset cost 38 GB and crashed `dwm.exe`. Reopen with a new
+  `PyAudio()` (the device list is read once per session).
 - **`vitals.quiet`** (D73, `power.fullscreen()`): a game in front. The overlay hides the pill and drops
   cards but REMIND/DEADLINE; anything new that pops up on its own must check it too.
 - **Run `tests\run_all.py`, not a hand loop** (D68): it reads exit codes and output; CI runs it

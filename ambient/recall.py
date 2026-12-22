@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from jimmy import config as jcfg
+from jimmy import config as jcfg, vault
 from jimmy.core import LLMError, embed
 from jimmy.memory import fts_query
 
@@ -236,7 +236,7 @@ def timeline_hooks(store: Store) -> dict:
         path = (config.DATA_DIR / p["path"]).resolve()
         if config.THUMB_DIR.resolve() not in path.parents or not path.is_file():
             return None
-        data = _small(str(path), int(p["w"])) if p.get("w") else path.read_bytes()
+        data = _small(str(path), int(p["w"])) if p.get("w") else vault.read(path)
         return {"data": "data:image/jpeg;base64," + base64.b64encode(data).decode()}
 
     def get_insights(p: dict) -> dict:
@@ -260,7 +260,7 @@ def _small(path: str, width: int) -> bytes:
     base64 over IPC was ~150 KB a tile (D31). Undecodable files come back as-is.
     ponytail: keyed by path, so a file rewritten in place would serve stale; thumbs never are."""
     import cv2
-    raw = Path(path).read_bytes()
+    raw = vault.read(path)
     img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     width = max(64, min(1280, width))
     if img is None or img.shape[1] <= width:

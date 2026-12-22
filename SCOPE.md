@@ -36,7 +36,7 @@ column on purpose.
 | Action execution | Non-negotiable 1: nothing runs without explicit approval. Stage 3+. |
 | Multi-monitor capture | Single monitor is enough to prove the pipeline. `--monitor` exists. |
 | Retention / pruning policy | Needs a real day's footprint to size. See "Owed". |
-| Encryption at rest | Not in the spec. Raise it before this leaves one machine. |
+| Encryption at rest | ~~Not in the spec.~~ Built in D82 (2.3.0). |
 
 ## Stage 2 — in scope, and built
 
@@ -117,8 +117,8 @@ are why the flag is off, not merely a nice-to-have alongside it.
   today the only pause is Ctrl-C.
 
 **Before this leaves one machine:**
-- Encryption at rest, and a considered answer on what a backup of this database
-  means.
+- ~~Encryption at rest~~ (D82). What a backup of this database means is still open: the key
+  (`captures.key`) opens only in the Windows account that made it, so a copied folder is no backup.
 
 ---
 
@@ -382,7 +382,9 @@ human call before it moves into a stage. When one is adopted, log it in
   2 s tick.
 - **Retention policy** sized from a real day. Probably: keep text forever, age
   out thumbnails.
-- **Encryption at rest** before this ever syncs or backs up anywhere.
+- **An export or backup that opens elsewhere**, now that captures are encrypted for one account (D82).
+- **Code-signing the setup**: needs a certificate and a verified identity (the owner's call).
+- **A smaller download**: Electron is 84 % of it; the face models (38 MB) could come during setup.
 - **Recording indicator + per-call opt-out**, required before loopback is enabled.
 
 **Code health:**

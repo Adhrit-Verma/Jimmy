@@ -133,7 +133,7 @@ JIMMY = [
     ("step", "Next or previous item in Jimmy's panel or timeline.", {"by": _I}, ["by"]),
     ("close", "Close the one thing Jimmy has open (a picture, an answer).", {}, []),
     ("curtain", "Draw (on) or lift (off) the privacy curtain.", {"on": _B}, ["on"]),
-    ("pause", "Stop capturing for some minutes.", {"minutes": _N}, []),
+    ("pause", "Stop capturing for some minutes (-1: until they resume).", {"minutes": _N}, []),
     ("resume", "Start capturing again.", {}, []),
     ("focus", "Set what the user is working on now.", {"text": _S}, ["text"]),
     ("unfocus", "Clear the focus.", {}, []),

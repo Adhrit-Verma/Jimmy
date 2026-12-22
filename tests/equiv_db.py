@@ -36,6 +36,8 @@ def snap(tag: str) -> None:
         shutil.copy(ROOT / "data" / "ambient.db", FROZEN)
     work = WORK / f"work-{tag}.db"
     shutil.copy(FROZEN, work)
+    if (ROOT / "data" / "captures.key").exists():            # D82: the frozen copy may be encrypted
+        shutil.copy(ROOT / "data" / "captures.key", WORK / "captures.key")
     s = Store(work)
     out = {}
     recall._furniture["at"] = 0

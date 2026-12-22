@@ -24,7 +24,7 @@ from typing import Callable
 
 import numpy as np
 
-from jimmy import config as jcfg
+from jimmy import config as jcfg, vault
 from jimmy.core import LLMError, Snippet
 from jimmy.memory import fts_query
 
@@ -181,7 +181,9 @@ _CMD = (
                         r"reminders? (?:list|page|window)|goals?(?: list)?)(?:\s+(?:tab|window|page))?\W*$", re.I)),
     ("pause", re.compile(r"^(?:please\s+)?(?:pause|stop (?:listening|recording|capturing|watching)|go private)"
                          r"(?:\s+(?:for\s+)?(\d+|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half an?)"
-                         r"\s*(m|mins?|minutes?|h|hrs?|hours?))?\W*$", re.I)),
+                         r"\s*(m|mins?|minutes?|h|hrs?|hours?))?"
+                         r"(?P<open>\s+(?:until|till)\s+(?:i\s+(?:resume|(?:say|tell you)(?:\s+(?:so|otherwise|resume))?"
+                         r"|come back|return)|i['’]?m\s+back|further notice)|\s+indefinitely)?\W*$", re.I)),
     ("resume", re.compile(r"^(?:please\s+)?(?:resume|unpause|start (?:listening|recording|capturing)(?: again)?)\W*$",
                           re.I)),
     ("unfocus", re.compile(r"^(?:(?:clear|stop|end|drop|cancel|remove)\s+(?:my\s+|the\s+)?focus(?:ing)?"
@@ -511,6 +513,8 @@ def command(text: str) -> tuple[str, object] | None:
         if not m:
             continue
         if kind == "pause":
+            if m["open"]:
+                return kind, -1                 # D82: until you say so
             n = m[1] and (float(m[1]) if m[1].isdigit() else _NUMS.get(m[1].lower(), 1))
             return kind, (n * (60 if m[2][0].lower() == "h" else 1) if n else None)
         if kind == "volume":
@@ -706,7 +710,7 @@ def screen_image(item: dict) -> str | None:
         return None
     path = config.DATA_DIR / rel
     try:
-        return "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode()
+        return "data:image/jpeg;base64," + base64.b64encode(vault.read(path)).decode()
     except OSError:
         return None
 
@@ -1495,7 +1499,8 @@ class Asker:
             return "I can't do that from here."
         if kind == "pause":
             act["pause"](arg or 120)
-            said = f"Paused for {insights.dur((arg or 120) * 60_000)}."
+            said = (f"Paused for {insights.dur((arg or 120) * 60_000)}." if (arg or 120) > 0
+                    else "Paused until you say \u201cJimmy, resume\u201d.")
         elif kind == "resume":
             act["resume"]()
             said = "Listening again."
@@ -1877,7 +1882,7 @@ class Asker:
                if str(args.get("seconds", "")).replace(".", "", 1).isdigit() else None,
                "forget": ("forget", str(args.get("when") or "")) if _forget_ok(str(args.get("when") or "")) else None,
                "curtain": ("curtain" if args.get("on", True) is not False else "uncurtain", None),
-               "pause": ("pause", float(args["minutes"]) if str(args.get("minutes", "")).replace(".", "", 1).isdigit()
+               "pause": ("pause", -1 if str(args.get("minutes", "")).startswith("-1") else float(args["minutes"]) if str(args.get("minutes", "")).replace(".", "", 1).isdigit()
                          else None),
                "focus": ("focus", str(args.get("text", "")).strip() or None),
                "open": ("help", None) if args.get("view") == "help" else

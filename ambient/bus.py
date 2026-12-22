@@ -16,9 +16,13 @@ from pathlib import Path
 
 import numpy as np
 
+from jimmy import vault
+
 from . import config, media, power, screen, selfcheck
 from .db import Store, now_ms
 from .redact import Exclusions, FaceStage, is_own_window
+
+PAUSE_OPEN_MS = 3650 * 86_400_000        # D82: "until I resume"; the overlay reads > 1 year as that
 
 
 def _later(seconds: float, fn, **kwargs) -> None:
@@ -859,7 +863,7 @@ class ContextBus:
         now = self.screen_now()
         if not now or not now["frame"].get("thumb_path"):
             return ""
-        img = cv2.imread(str(config.DATA_DIR / now["frame"]["thumb_path"]))
+        img = screen.read_thumb(now["frame"]["thumb_path"])
         if img is None:
             return ""
         _, _, bounds = self.agent_window()
@@ -883,7 +887,7 @@ class ContextBus:
         now = self.screen_now()
         if not now or not now["frame"].get("thumb_path"):
             return "I can't see this window (it's one I don't capture, or nothing's captured yet)."
-        img = cv2.imread(str(config.DATA_DIR / now["frame"]["thumb_path"]))
+        img = screen.read_thumb(now["frame"]["thumb_path"])
         if img is None:
             return "I can't see this window right now."
         k = img.shape[1] / (getattr(self, "_screen_w", None) or img.shape[1])
@@ -969,6 +973,14 @@ class ContextBus:
             said = f"That didn't work: {type(exc).__name__}."
         print(f"[act] {data['target'].kind} {data['target'].name!r}: {said}")
         return said
+
+    def _encrypt_old_files(self) -> None:
+        """D82: the screenshots from before encryption, once, in the background."""
+        power.background()
+        try:
+            vault.convert_files(config.THUMB_DIR, stop=lambda: not self._running)
+        except Exception as exc:
+            print(f"[vault] screenshots: {type(exc).__name__}: {exc}")
 
     def _maybe_compact(self) -> None:
         """D39: tidy the database while you're away, at most once a day."""
@@ -1216,16 +1228,31 @@ class ContextBus:
             print(f"[bus] focus: {text or '(cleared)'}")
 
     def pause(self, minutes: float, by: str = "api") -> None:
-        self.paused_until = now_ms() + int(minutes * 60_000)
-        print(f"[bus] paused for {minutes:.0f} min by {by}")
-        self._log_state("pause", by, f"{minutes:.0f} min")
+        """`minutes` <= 0: until you resume (D82)."""
+        self._set_paused(now_ms() + int(minutes * 60_000 if minutes > 0 else PAUSE_OPEN_MS))
+        said = f"{minutes:.0f} min" if minutes > 0 else "until resumed"
+        print(f"[bus] paused {'for ' if minutes > 0 else ''}{said} by {by}")
+        self._log_state("pause", by, said)
+
+    def _set_paused(self, until: int) -> None:
+        self.paused_until = until
+        mem = self._intent_memory()
+        if mem is not None and hasattr(mem, "set_setting"):
+            mem.set_setting("paused_until", until)       # D82: an update's restart mustn't end a pause
+
+    def _restore_pause(self) -> None:
+        mem = self._intent_memory()
+        until = int(float(mem.setting("paused_until", 0) or 0)) if mem else 0
+        if until > now_ms():
+            self.paused_until = until
+            print("[bus] still paused from before the restart")
 
     def resume(self, by: str = "api") -> None:
         """D45: says who resumed. On 2026-10-05 a 10-minute pause ended after 98 s and
         nothing recorded why."""
         was = self.paused_until
-        self.paused_until = 0
-        print(f"[bus] resumed by {by}" + (f" ({(was - now_ms()) / 60_000:.0f} min early)" if was > now_ms() else ""))
+        self._set_paused(0)
+        print(f"[bus] resumed by {by}" + (f" ({(was - now_ms()) / 60_000:.0f} min early)" if 0 < was - now_ms() < PAUSE_OPEN_MS / 2 else ""))
         self._log_state("resume", by, "")
 
     def _log_state(self, what: str, by: str, said: str) -> None:
@@ -1556,6 +1583,8 @@ class ContextBus:
                 self._start_overlay()
             except Exception as exc:  # the overlay is optional; capture must go on
                 print(f"[overlay] disabled: {type(exc).__name__}: {exc}")
+        self._restore_pause()
+        threading.Thread(target=self._encrypt_old_files, daemon=True, name="vault").start()
         if config.RETENTION_DAYS or config.STORAGE_CAP_GB:      # D60: the user's limits, at startup too
             threading.Thread(target=self._enforce_storage, daemon=True, name="storage").start()
         if self._api:                       # D66: the status dock's numbers

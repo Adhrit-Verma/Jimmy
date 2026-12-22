@@ -458,7 +458,7 @@ says what to measure before you leave it on.
 | Ask | Say *"Jimmy, …"*, or **Ctrl + Alt + Space** to type |
 | Ask without the name | Look at the screen and ask. *"Jimmy, eye calibration"* tunes it to you (~20 s); *"only answer to your name"* turns it off, *"listen without your name"* back on |
 | Scroll the window you're on | *"Jimmy, scroll down"* (then just *"scroll up"*, *"scroll down"*): the page or chat in front moves, wherever your pointer is |
-| Pause capture (and resume) | **Ctrl + Alt + J**, or hover the pill → **Pause 2h**. While paused nothing is stored, but *"Jimmy, resume"* still works |
+| Pause capture (and resume) | **Ctrl + Alt + J** (2 hours), or hover the pill → **Pause**: 15 min, 1 hour, 2 hours or until you resume (also *"Jimmy, pause until I resume"*). It outlasts a restart. While paused nothing is stored, but *"Jimmy, resume"* still works |
 | Open the timeline | **Ctrl + Alt + T**, or hover the pill → **Timeline** |
 | See where the day went | **Ctrl + Alt + I**, or hover the pill → **Insights** |
 | Privacy curtain | Draws itself when you walk away. By hand: **Ctrl + Alt + L** |
@@ -679,6 +679,10 @@ These are **absent code paths**, not settings that happen to be off.
 | Face **count** per frame | Face identity, names, cross-day links |
 | Your own face template, only if you say *"remember my face"* (DPAPI-encrypted, this PC only) | A `faces` table or a `people` table. Neither exists, and a test asserts they don't |
 
+- **Captures are encrypted on disk** (D82): `ambient.db` and `jimmy.db` with SQLCipher (AES-256), its key
+  and every screenshot with Windows DPAPI. Another account, a stolen drive or a copied folder can't
+  open them; a program running as you can. `"encrypt_captures": false` in `settings.json` converts back.
+  The wiki (`okf\`) stays plain text, for you to edit.
 - **Faces are blurred before anything is written.** The clean frame exists only inside one tick.
   The blur is verified against the detector, not by eye: a test re-runs face detection on the saved
   JPEG and requires zero hits. Faces are looked for at the full 1280 px thumbnail size, so small

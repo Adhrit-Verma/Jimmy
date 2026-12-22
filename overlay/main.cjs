@@ -387,7 +387,7 @@ function demoGet(route) {
       compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
   }
   if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
-  if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
+  if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
     models: 1.6e9, runtime: 0.4e9, memory: 0.02e9, logs: 0.01e9 }, settings: { retention_days: 90, storage_cap_gb: 50, profile: "balanced",
     webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600 } };
   if (route === "memory") return { reminders: [{ id: 1, text: "Call the bank", due_ts: at(17, 0) }], goals: [{ id: 1, text: "Ship 1.0.7", state: "open" }],

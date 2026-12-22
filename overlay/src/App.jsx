@@ -78,6 +78,10 @@ class Guard extends Component {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
+// D82: "until I resume" is a pause years long (bus.PAUSE_OPEN_MS).
+const pausedFor = (until, end) => (until - Date.now() > 365 * 86_400_000 ? "until you resume" : end(span(until - Date.now())));
+const PAUSES = [[15, "15 min"], [60, "1 hour"], [120, "2 hours"], [-1, "Until I resume"]];
+
 function span(ms) {
   const m = Math.max(0, Math.round(ms / 60_000));
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
@@ -163,6 +167,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
+  const [pausing, setPausing] = useState(false); // D82: Pause asks for how long
   const [tip, setTip] = useState("");            // instant label for icon-only pill buttons
   const [dock, setDock] = useState(false);       // D66: the status dock (D67: it and the signals
                                                  // read the vitals themselves; the pill doesn't re-render)
@@ -180,6 +185,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   }, [typing, answerOpen, enrolOpen]);
   useEffect(() => {
     if (!open || dock || typing) setTip("");
+    if (!open || typing) setPausing(false);
   }, [open, dock, typing]);
   // The pill's width follows its content. 2.2.5: written straight to the element before the frame
   // is painted; through React state it came a render late, so it set off towards the old width
@@ -247,7 +253,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   };
 
   const status = curtain ? <span className="text-neutral-300">Curtain down</span>
-    : paused ? <span className="text-amber-300/90">Paused · {span(state.paused_until - Date.now())} left</span>
+    : paused ? <span className="text-amber-300/90">Paused · {pausedFor(state.paused_until, (t) => `${t} left`)}</span>
     : mood === "listening" ? <span className="text-sky-200">{prompt || "Listening… ask away"}</span>
     : mood === "thinking" ? <Shine text="Thinking…" />
     : mood === "answering" ? <Shine text="Answering…" />
@@ -354,7 +360,20 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           </span>
         )}
         <AnimatePresence mode="popLayout" initial={false}>
-          {(open || dock) && !typing && (
+          {(open || dock) && !typing && pausing && (
+            <motion.div key="pause"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
+              className="ml-0.5 flex shrink-0 items-center gap-1"
+            >
+              <span className="mr-1 text-neutral-400">Pause for</span>
+              {PAUSES.map(([minutes, label]) => (
+                <PillButton key={minutes} label={minutes > 0 ? `Pause for ${label}` : "Pause until you resume it"}
+                  onClick={() => { setPausing(false); bridge?.api("pause", { minutes }); }}>{label}</PillButton>
+              ))}
+              <PillIconButton label="Don't pause" onTip={setTip} onClick={() => { setTip(""); setPausing(false); }}><X size={12} /></PillIconButton>
+            </motion.div>
+          )}
+          {(open || dock) && !typing && !pausing && (
             <motion.div
               key="menu"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -387,8 +406,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                 onClick={() => bridge?.api("curtain", { on: !curtain })}>
                 {curtain ? <Eye size={12} /> : <EyeOff size={12} />}
               </PillIconButton>
-              <PillIconButton label={paused ? "Resume · Ctrl+Alt+J" : "Pause 2h · Ctrl+Alt+J"} active={paused} onTip={setTip}
-                onClick={() => bridge?.api(paused ? "resume" : "pause", { minutes: 120 })}>
+              <PillIconButton label={paused ? "Resume · Ctrl+Alt+J" : "Pause… · Ctrl+Alt+J for 2 hours"} active={paused} onTip={setTip}
+                onClick={() => { setTip(""); if (paused) bridge?.api("resume"); else setPausing(true); }}>
                 {paused ? <Play size={12} /> : <Pause size={12} />}
               </PillIconButton>
               {armed ? (
@@ -740,7 +759,7 @@ export default function App() {
       if (ev.type !== "answer_delta" && pend.current.text) flushDelta();   // keep the order
       if (ev.type === "state") {
         const p = prev.current;
-        if (p && p.paused !== ev.paused) say(ev.paused ? `Paused for ${span(ev.paused_until - Date.now())}` : "Capturing again", ev.paused ? "pause" : "resume");
+        if (p && p.paused !== ev.paused) say(ev.paused ? `Paused ${pausedFor(ev.paused_until, (t) => `for ${t}`)}` : "Capturing again", ev.paused ? "pause" : "resume");
         else if (p && (p.focus?.text || null) !== (ev.focus?.text || null)) say(ev.focus ? `Focus: ${ev.focus.text}` : "Focus cleared", "focus");
         prev.current = ev;
         setState(ev);

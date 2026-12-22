@@ -682,36 +682,55 @@ class SilenceWatch:
 
 
 class _CaptureThread(threading.Thread):
-    def __init__(self, pa, device: dict, source: str, sink: queue.Queue, stop: threading.Event,
+    def __init__(self, pick: Callable[[object], dict], source: str, sink: queue.Queue, stop: threading.Event,
                  paused: threading.Event, on_start: Callable[[str], None] | None = None):
         super().__init__(daemon=True, name=f"audio-{source}")
-        self.pa, self.device, self.source, self.sink, self.stop = pa, device, source, sink, stop
+        self.pick, self.source, self.sink, self.stop = pick, source, sink, stop
         self.paused, self.on_start = paused, on_start
+        self.ready = threading.Event()         # the first try to open is over, either way
         self.error: str | None = None
 
     def run(self) -> None:
-        rate = int(self.device["defaultSampleRate"])
-        ch = min(2, int(self.device["maxInputChannels"]))
+        """D82: listen, and when the device goes (a headset unplugged), open what Windows has now.
+        PortAudio closes a stream on any read error, and reading a closed one fails at once *and
+        leaks*: the old "try again" loop took 155 MB/s until Windows ran out of memory."""
+        import pyaudiowpatch
+        self.watch = SilenceWatch()
+        while not self.stop.is_set():
+            pa = None
+            try:
+                with _PA:
+                    pa = pyaudiowpatch.PyAudio()      # a new session: the device list is read once in each
+                self._listen(pa)
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"
+                if error != self.error:               # once, not every two seconds
+                    print(f"[audio] {self.source}: {error}; trying again until there's a device")
+                self.error = error
+            finally:
+                self.ready.set()
+                if pa is not None:
+                    with _PA:
+                        pa.terminate()
+            self.stop.wait(AUDIO_RETRY_S)
+
+    def _listen(self, pa) -> None:
+        device = self.pick(pa)
+        rate = int(device["defaultSampleRate"])
+        ch = min(2, int(device["maxInputChannels"]))
         chunker = VadChunker(self.source)
         block = int(rate * chunker.frame_ms / 1000) * 4
         chunker.on_start = self.on_start
-        watch = SilenceWatch()
-        try:
-            stream = self.pa.open(format=self.pa.get_format_from_width(2),  # int16
-                                  channels=ch, rate=rate, input=True,
-                                  frames_per_buffer=block,
-                                  input_device_index=int(self.device["index"]))
-        except Exception as exc:
-            self.error = f"{type(exc).__name__}: {exc}"
-            print(f"[audio] {self.source}: could not open {self.device['name']!r}: {self.error}")
-            return
-        print(f"[audio] {self.source}: listening on {self.device['name']!r}")
+        stream = pa.open(format=pa.get_format_from_width(2),  # int16
+                         channels=ch, rate=rate, input=True,
+                         frames_per_buffer=block,
+                         input_device_index=int(device["index"]))
+        print(f"[audio] {self.source}: listening on {device['name']!r}")
+        self.error = None
+        self.ready.set()
         try:
             while not self.stop.is_set():
-                try:
-                    raw = stream.read(block, exception_on_overflow=False)
-                except Exception:
-                    continue
+                raw = stream.read(block, exception_on_overflow=False)
                 if self.paused.is_set():
                     # Keep draining the device so it doesn't overflow, but the
                     # audio goes nowhere -- and neither does the utterance that
@@ -720,18 +739,32 @@ class _CaptureThread(threading.Thread):
                     continue
                 ts = int(time.time() * 1000) - (block * 1000 // rate)
                 pcm = to_mono16k(raw, rate, ch)
-                note = watch.feed(float(np.abs(pcm).max()) if pcm.size else 0.0, time.monotonic())
+                note = self.watch.feed(float(np.abs(pcm).max()) if pcm.size else 0.0, time.monotonic())
                 if note:
                     print(f"[audio] {self.source}: {note}")
                 for seg in chunker.push(pcm, ts):
                     self.sink.put(seg)
-            for seg in chunker.flush():
-                self.sink.put(seg)
         finally:
+            for seg in chunker.flush():               # what was said before it stopped
+                self.sink.put(seg)
             try:
-                stream.stop_stream(); stream.close()
+                stream.stop_stream()
+                stream.close()
             except Exception:
                 pass
+
+
+AUDIO_RETRY_S = 2.0
+_PA = threading.Lock()             # PortAudio's start and stop aren't thread-safe
+
+
+def pick_loopback(p) -> dict:
+    import pyaudiowpatch as pa
+    spk = p.get_device_info_by_index(p.get_host_api_info_by_type(pa.paWASAPI)["defaultOutputDevice"])
+    lb = next((d for d in p.get_loopback_device_info_generator() if spk["name"] in d["name"]), None)
+    if lb is None:
+        raise RuntimeError("no device matching default output")
+    return lb
 
 
 class AudioPipeline:
@@ -753,7 +786,6 @@ class AudioPipeline:
         self.paused = threading.Event()   # set by the bus while a sensitive surface is focused
         self._threads: list[_CaptureThread] = []
         self._worker: threading.Thread | None = None
-        self._pa = None
         self.transcriber: Transcriber | None = None
         self.errors: list[str] = []
         # D50 (V2): while `name_only()` (paused), a segment goes to Whisper only if the
@@ -762,43 +794,24 @@ class AudioPipeline:
         self.wake: WakeWord | None = None
         self.skipped = 0                   # paused segments the wake word kept from Whisper
 
-    def _devices(self) -> list[tuple[dict, str]]:
-        import pyaudiowpatch as pa
-        out = []
-        info = self._pa.get_host_api_info_by_type(pa.paWASAPI)
-        if self.want_mic:
-            try:
-                out.append((pick_mic(self._pa), "mic"))
-            except Exception as exc:
-                self.errors.append(f"mic: {exc}")
-        if self.want_loopback:
-            try:
-                spk = self._pa.get_device_info_by_index(info["defaultOutputDevice"])
-                lb = next((d for d in self._pa.get_loopback_device_info_generator()
-                           if spk["name"] in d["name"]), None)
-                if lb:
-                    out.append((lb, "loopback"))
-                else:
-                    self.errors.append("loopback: no device matching default output")
-            except Exception as exc:
-                self.errors.append(f"loopback: {exc}")
-        return out
-
     def _started(self, source: str) -> None:
         self.joiner.started(source, int(time.time() * 1000))
         if self._on_start:
             self._on_start(source)
 
     def start(self) -> None:
-        import pyaudiowpatch as pa
-        self._pa = pa.PyAudio()
         self.transcriber = Transcriber()
         self.wake = WakeWord.load()
         self.joiner.detector = TurnDetector.load()
-        for dev, source in self._devices():
-            t = _CaptureThread(self._pa, dev, source, self._q, self._stop, self.paused, self.on_start)
-            t.start()
-            self._threads.append(t)
+        for want, pick, source in ((self.want_mic, pick_mic, "mic"), (self.want_loopback, pick_loopback, "loopback")):
+            if want:
+                t = _CaptureThread(pick, source, self._q, self._stop, self.paused, self.on_start)
+                t.start()
+                self._threads.append(t)
+        for t in self._threads:
+            t.ready.wait(5)
+            if t.error:
+                self.errors.append(f"{t.source}: {t.error}")
         self._worker = threading.Thread(target=self._drain, daemon=True, name="transcribe")
         self._worker.start()
 
@@ -848,11 +861,6 @@ class AudioPipeline:
             t.join(timeout=2)
         if self._worker:
             self._worker.join(timeout=15)
-        if self._pa:
-            try:
-                self._pa.terminate()
-            except Exception:
-                pass
 
 
 def analyze_pcm(samples: np.ndarray, sample_rate: int, avg_bass: float = 0.0) -> tuple[dict, float]:
@@ -936,7 +944,8 @@ class CurtainMeter:
         pa = stream = None
         try:
             import pyaudiowpatch as pya
-            pa = pya.PyAudio()
+            with _PA:
+                pa = pya.PyAudio()
             host = pa.get_host_api_info_by_type(pya.paWASAPI)
             spk = pa.get_device_info_by_index(host["defaultOutputDevice"])
             lb = next((d for d in pa.get_loopback_device_info_generator() if spk["name"] in d["name"]), None)
@@ -974,8 +983,7 @@ class CurtainMeter:
                     heard = time.monotonic()
                     raw = stream.read(chunk, exception_on_overflow=False)
                 except OSError:
-                    time.sleep(0.05)
-                    continue
+                    return                             # the device went: _run opens the one there now
                 if not raw:
                     continue
                 arr = np.frombuffer(raw, dtype=np.float32)
@@ -1006,7 +1014,5 @@ class CurtainMeter:
                 except Exception:
                     pass
             if pa is not None:
-                try:
+                with _PA:
                     pa.terminate()
-                except Exception:
-                    pass

@@ -473,7 +473,7 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
                   <button type="button" onClick={() => ask("I'm not on a call")} className="btn px-2 py-[2px] text-[11px]">Not a call</button>
                 )}
                 <button type="button" onClick={() => bridge?.api(mic.paused ? "resume" : "pause", { minutes: 120 })} className="btn px-2.5 py-[2px] text-[11px]">
-                  {mic.paused ? "Resume" : "Pause"}
+                  {mic.paused ? "Resume" : "Pause 2h"}
                 </button>
               </>
             }

@@ -316,6 +316,12 @@ waiting reminders, active goals and memories (text + id, ≤ 12 each). A screen
 question sends the window's latest thumbnail (blurred, never excluded) to a vision
 model with its text. Both only with a key set.
 
+**At rest (D82):** both databases (and their write-ahead logs) are SQLCipher files; thumbnails are
+DPAPI blobs named `.jpg`. A plain database is converted on first open: copy, compare row counts,
+check integrity, then replace; in use, no space or any mismatch leaves it plain until the next start.
+Old thumbnails are encrypted in the background once (`thumbs/.encrypted` marks it done).
+`vault.read` takes either kind.
+
 A separate file from `ambient.db` on purpose: captures will be pruned by a
 retention policy one day, and memory must not be.
 

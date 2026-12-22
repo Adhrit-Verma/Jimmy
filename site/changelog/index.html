@@ -33,6 +33,14 @@
 <div class="prose" style="max-width:52rem">
 <ol class="log">
   <li><time datetime="2026-12-22">2026-12-22</time><div>
+    <h3>Captures encrypted, and a serious memory leak fixed<span class="ver">2.3.0</span></h3>
+    <ul>
+      <li>Everything Jimmy captures is encrypted on disk: the databases (AES-256) and the screenshots. Only your Windows account on this PC can open them. What you already have is converted once, on the first start.</li>
+      <li>Fixed: when a microphone disconnected, such as a headset switched off, Jimmy could fill the PC's memory within minutes and take other apps down with it. It now moves to the microphone Windows has, and keeps listening.</li>
+      <li>Pause from the pill for 15 minutes, 1 hour, 2 hours or until you resume, or say "Jimmy, pause until I resume". A pause now lasts through a restart or an update.</li>
+    </ul>
+  </div></li>
+  <li><time datetime="2026-12-22">2026-12-22</time><div>
     <h3>The pill and the curtain at full speed<span class="ver">2.2.5</span></h3>
     <ul>
       <li>The graphics card draws the curtain's dots: 165 frames a second on a 165 Hz laptop screen, where it managed 98.</li>

@@ -33,12 +33,12 @@
 <div class="prose">
 <section id="stores">
   <h2>What Jimmy stores</h2>
-  <p>All of it is in one data folder on your PC only: the folder you picked on first start, or <code>data</code> inside the Jimmy folder for a source install.</p>
+  <p>All of it is in one data folder on your PC only: the folder you picked on first start, or <code>data</code> inside the Jimmy folder for a source install. Since version 2.3 both databases and the screenshots are encrypted, and only your Windows account on this PC can open them. If Windows loses that key (a reset of your password by an administrator, or a new Windows), they can't be opened again.</p>
   <ul>
     <li>A capture database: window app and title, window text, transcribed speech near your mic, and the number of faces in each frame.</li>
     <li>Blurred screenshots, about 80–88 KB each.</li>
     <li>Jimmy's own database: things you asked it to remember, reminders, goals, conversation turns and a decision log of each request.</li>
-    <li>Your wiki: short pages about your projects, interests and habits, built from the above, which you can confirm or delete.</li>
+    <li>Your wiki: short pages about your projects, interests and habits, built from the above, which you can confirm or delete. These are plain text files, so you can read and edit them.</li>
     <li>A log of the console, where captured text appears only as its length, never as text.</li>
     <li>Keys you typed into the installed app's setup, encrypted with Windows DPAPI. (A source install reads keys from <code>.env</code> or your environment.)</li>
     <li>Only if you say <em>"remember my face"</em>: your face template, encrypted with Windows DPAPI so only your Windows account on this PC can read it.</li>
@@ -67,7 +67,7 @@
   <h2>Your choices</h2>
   <ul>
     <li><strong>Sharing is off</strong> until you switch it on, and you can switch it off again at any time. A diagnostic report goes only when you press its button, or when you open the prefilled GitHub issue yourself.</li>
-    <li><strong>Pause</strong> with Ctrl + Alt + J; nothing is stored while paused. The <strong>curtain</strong> stops capture when you're away. The <strong>camera</strong> can be switched off.</li>
+    <li><strong>Pause</strong> from the pill or with Ctrl + Alt + J; nothing is stored while paused. The <strong>curtain</strong> stops capture when you're away. The <strong>camera</strong> can be switched off.</li>
     <li><strong>Forget</strong> any span: <em>"Jimmy, delete everything from September"</em> shows what goes and asks first.</li>
     <li><strong>Exclude</strong> more windows in <code>data\exclusions.txt</code>.</li>
     <li><strong>Keep everything local</strong> by running without a model key.</li>

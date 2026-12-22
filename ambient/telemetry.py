@@ -11,13 +11,13 @@ uploads the files once a day and moves them to telemetry/sent/; the user can rea
 from __future__ import annotations
 
 import json
-import sqlite3
 import statistics
 import time
 import uuid
 from contextlib import closing
 from pathlib import Path
 
+from jimmy import vault
 from jimmy.memory import Memory
 
 from . import config
@@ -54,10 +54,10 @@ def summarize(day: str, db: Path, version: str, settings: dict, crashes: int = 0
     t0 = int(time.mktime(time.strptime(day, "%Y-%m-%d")) * 1000)
     rows = []
     try:
-        with closing(sqlite3.connect(f"file:{db}?mode=ro", uri=True)) as c:   # `with` alone never closes it
+        with closing(vault.connect(db, readonly=True)) as c:   # `with` alone never closes it
             rows = c.execute("select via, route, ms, steps, said from traces where ts >= ? and ts < ?",
                              (t0, t0 + 86_400_000)).fetchall()
-    except sqlite3.Error:
+    except (vault.Locked, OSError, *vault.Error):
         pass
     routes: dict[str, list[int]] = {}
     vias: dict[str, int] = {}

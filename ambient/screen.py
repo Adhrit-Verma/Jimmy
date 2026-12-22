@@ -16,6 +16,8 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
+from jimmy import vault
+
 from . import config
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -420,6 +422,14 @@ class ScreenSource:
         return np.ascontiguousarray(arr[:, :, :3]) if arr.shape[2] == 4 else arr
 
 
+def read_thumb(rel: str) -> np.ndarray | None:
+    """A stored picture, decrypted (D82). None if it's gone or can't be read."""
+    try:
+        return cv2.imdecode(np.frombuffer(vault.read(config.DATA_DIR / rel), np.uint8), cv2.IMREAD_COLOR)
+    except (OSError, cv2.error):
+        return None
+
+
 def save_thumb(bgr: np.ndarray, ts_ms: int, thumb_dir: Path | None = None, width: int | None = None) -> str:
     """Write the (already blurred) frame as a small JPEG. Returns a relative path.
     `width` (D52): narrower than THUMB_WIDTH for a frame whose text didn't change."""
@@ -437,5 +447,7 @@ def save_thumb(bgr: np.ndarray, ts_ms: int, thumb_dir: Path | None = None, width
     opts = [cv2.IMWRITE_JPEG_QUALITY, config.THUMB_JPEG_QUALITY]
     if config.THUMB_JPEG_OPTIMIZE:
         opts += [cv2.IMWRITE_JPEG_OPTIMIZE, 1, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]
-    cv2.imwrite(str(path), bgr, opts)
+    ok, jpg = cv2.imencode(".jpg", bgr, opts)
+    if ok:
+        vault.write(path, jpg.tobytes())         # D82: encrypted
     return str(path.relative_to(root.parent)) if root.parent in path.parents else str(path)

@@ -6,12 +6,13 @@ Schema follows AMBIENT_LAYER.md. Note what is absent: no `faces` table and no
 from __future__ import annotations
 
 import json
-import sqlite3
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any, Iterable
+
+from jimmy import vault
 
 # `evidence` is declared TEXT rather than the spec's JSON: SQLite gives an
 # unrecognised type name NUMERIC affinity, which would coerce numeric-looking
@@ -96,8 +97,7 @@ class Store:
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self.generation = 0              # D40: bumped when rows are deleted (forget)
-        self.conn = sqlite3.connect(self.path, check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        self.conn = vault.connect(self.path)      # D82: encrypted at rest
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
@@ -556,7 +556,8 @@ class Store:
             c.commit()
         for rel in thumbs:
             p = self._thumb(rel)
-            p.unlink(missing_ok=True)
+            with vault.files:
+                p.unlink(missing_ok=True)
             try:
                 p.parent.rmdir()                # the day's folder, once it's empty
             except OSError:
@@ -595,7 +596,7 @@ class Store:
             self.conn.commit()
             try:
                 self.conn.execute("PRAGMA optimize")    # refresh the planner's statistics (D38)
-            except sqlite3.Error:
+            except vault.Error:
                 pass
             self.conn.close()
 

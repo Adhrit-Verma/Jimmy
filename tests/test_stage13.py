@@ -911,8 +911,8 @@ def test_d52_small_thumbnails_for_unchanged_text():
     with tempfile.TemporaryDirectory() as d:
         big = screen.save_thumb(img, 1_000, Path(d) / "thumbs")
         little = screen.save_thumb(img, 2_000, Path(d) / "thumbs", width=config.THUMB_SMALL_WIDTH)
-        w_big = cv2.imread(str(Path(d) / big)).shape[1]
-        w_small = cv2.imread(str(Path(d) / little)).shape[1]
+        w_big = screen.read_thumb(Path(d) / big).shape[1]
+        w_small = screen.read_thumb(Path(d) / little).shape[1]
     assert (w_big, w_small) == (config.THUMB_WIDTH, 480), (w_big, w_small)
     src = (Path(__file__).resolve().parents[1] / "ambient" / "bus.py").read_text(encoding="utf-8")
     assert "screen.save_thumb(blurred, ts, width=" in src, "still only the blurred frame (invariant 4)"
