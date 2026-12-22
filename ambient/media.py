@@ -379,6 +379,8 @@ class MediaWatcher:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._last_sig: tuple | None = None
+        self._gone = 0                 # polls in a row with nothing playing
+        self._sent_at = 0.0
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -399,13 +401,19 @@ class MediaWatcher:
         while not self._stop.is_set():
             try:
                 cur = active_media(now_playing(with_art=True))
+                # Between two tracks Windows reports nothing for a moment: that isn't "stopped".
+                self._gone = 0 if cur else self._gone + 1
+                if self._gone == 1 and self._last_sig is not None:
+                    self._stop.wait(1.0)
+                    continue
                 sig = None if not cur else (
                     cur.get("app"), cur.get("status"), cur.get("title"), cur.get("artist"),
                     cur.get("album"), int((cur.get("position_s") or 0) // 4),
                     int(cur.get("duration_s") or 0), bool(cur.get("art")),
                 )
-                if sig != self._last_sig:
-                    self._last_sig = sig
+                # Said again every 10 s: an overlay that was still loading missed the first one.
+                if sig != self._last_sig or (cur and time.monotonic() - self._sent_at > 10):
+                    self._last_sig, self._sent_at = sig, time.monotonic()
                     self.on_change(cur)
             except Exception:
                 pass

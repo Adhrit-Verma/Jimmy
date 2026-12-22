@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState } from "react";
+import { Component, useEffect, useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
@@ -160,7 +160,6 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // hidden cursor drifting to the top used to throw it open).
   const openTimer = useRef(null);
   const closeTimer = useRef(null);
-  const innerRef = useRef(null);
   const [pillW, setPillW] = useState(null);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
@@ -183,14 +182,15 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   useEffect(() => {
     if (!open || dock || typing) setTip("");
   }, [open, dock, typing]);
-  useEffect(() => {
-    const el = innerRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => {
-      setPillW(Math.ceil(el.getBoundingClientRect().width));
-    });
-    ro.observe(el);
-    return () => { ro.disconnect(); };
+  // A callback ref: the pill leaves the page in a game and comes back as a new element, and an
+  // observer set once on mount kept measuring the old one. offsetWidth ignores animation scale.
+  // While typing the content is stretched to the pill, so that width isn't kept.
+  const observer = useRef(null);
+  const innerRef = useCallback((el) => {
+    observer.current?.disconnect();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    observer.current = new ResizeObserver(() => { if (!el.dataset.typing) setPillW(el.offsetWidth); });
+    observer.current.observe(el);
   }, []);
   const input = useRef(null);
   const [, tick] = useState(0);
@@ -292,7 +292,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         )}
         <div
           ref={innerRef}
-          className={`flex shrink-0 items-center gap-2 whitespace-nowrap ${typing ? "w-full px-3" : ""}`}
+          data-typing={typing || undefined}
+          className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap ${typing ? "w-full px-3" : ""}`}
         >
         <span className="flex h-3 w-[14px] shrink-0 items-center justify-center">
           {mood === "listening" ? <Equalizer /> : contact && !curtain && !paused ? (
@@ -316,7 +317,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             />
           </form>
         ) : (
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             <motion.span
               key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
               initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
@@ -343,7 +344,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             <span className="shrink-0 text-violet-300/60">· {span(Date.now() - state.focus.ts)}</span>
           </span>
         )}
-        <AnimatePresence initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {(open || dock) && !typing && (
             <motion.div
               key="menu"
@@ -409,10 +410,10 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
       </AnimatePresence>
       <AnimatePresence>
         {dock && !typing && (
-          <div key="dock-wrap" className="pt-2">
+          <motion.div key="dock-wrap" className="pt-2" exit={{ opacity: 0, y: -4, transition: { duration: 0.14 } }}>
             <Dock surface={surface} hoverProps={hover} owner={!!state.owner} pointerInside={pointerInside}
               onClose={() => { setDock(false); if (!pointerInside) bridge?.pointerOverUi(false); }} />
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
       </div>
@@ -646,7 +647,7 @@ export default function App() {
   const [presence, setPresence] = useState({ state: "off", curtain: false });   // D34
   const [curtainMedia, setCurtainMedia] = useState(null);
   const [curtainWeather, setCurtainWeather] = useState(null);
-  const curtainAudioRef = useRef({ active: false, level: 0, bass: 0, mid: 0, high: 0, beat: false });
+  const curtainAudioRef = useRef({ active: false });      // no `at`: the meter hasn't spoken yet
   const [quiet, setQuiet] = useState("");      // 1.0.10: why Jimmy keeps out of the way (a game in front)
   const quietRef = useRef("");
   // a game took the screen: never keep catching its mouse (the pill may have gone from under it)
@@ -743,7 +744,7 @@ export default function App() {
       if (ev.type === "copy") say(ev.label || "Copied", "copy");
       if (ev.type === "close_all") { setOpenIndex(null); closeAnswer(); setCards([]); }   // "Jimmy, close your UI"
       if (ev.type === "presence") setPresence(ev);
-      if (ev.type === "curtain_audio") curtainAudioRef.current = ev;
+      if (ev.type === "curtain_audio") curtainAudioRef.current = { ...ev, at: performance.now() };
       if (ev.type === "curtain_media") setCurtainMedia(ev.media || null);
       if (ev.type === "curtain_weather") setCurtainWeather(ev.weather || null);
       if (ev.type === "cursor") {

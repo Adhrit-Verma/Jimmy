@@ -1,6 +1,6 @@
 {
   "name": "jimmy-overlay",
-  "version": "2.2.3",
+  "version": "2.2.4",
   "description": "Jimmy, the ambient assistant for Windows",
   "main": "main.cjs",
   "scripts": {

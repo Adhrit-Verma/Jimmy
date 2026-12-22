@@ -127,6 +127,27 @@ function DotField({ audioRef, accent, playing, artUrl }) {
     let smoothHigh = 0;
     let visPresence = 0;
     const waves = [];
+    // A song change: the dots of the last cover melt into the next one, and the colour follows.
+    const FADE_MS = 900;
+    let fromGrid = null;
+    let fadeAt = 0;
+    let shown = null;              // what's on screen now (a mix while fading)
+    let mix = null;
+    let tint = null;
+    const blend = (a, b, k) => {
+      if (!mix || mix.cols !== b.cols || mix.rows !== b.rows) {
+        mix = { cols: b.cols, rows: b.rows, rgb: new Uint8Array(b.rgb.length),
+                luma: new Float32Array(b.luma.length), mask: new Float32Array(b.mask.length) };
+      }
+      for (let i = 0; i < b.mask.length; i++) {
+        mix.mask[i] = a.mask[i] + (b.mask[i] - a.mask[i]) * k;
+        mix.luma[i] = a.luma[i] + (b.luma[i] - a.luma[i]) * k;
+      }
+      for (let i = 0; i < b.rgb.length; i++) mix.rgb[i] = a.rgb[i] + (b.rgb[i] - a.rgb[i]) * k;
+      return mix;
+    };
+    const blank = (g) => ({ cols: g.cols, rows: g.rows, rgb: g.rgb,
+                            luma: new Float32Array(g.luma.length), mask: new Float32Array(g.mask.length) });
 
     const buildArtGrid = () => {
       const img = artImgRef.current;
@@ -256,7 +277,14 @@ function DotField({ audioRef, accent, playing, artUrl }) {
     };
 
     rebuildRef.current = () => {
+      const before = shown;
       buildArtGrid();
+      const next = artGridRef.current;
+      // copy: `shown` may be the mix buffer the next frame writes into
+      fromGrid = before && (!next || (before.cols === next.cols && before.rows === next.rows))
+        ? { cols: before.cols, rows: before.rows, rgb: before.rgb.slice(), luma: before.luma.slice(), mask: before.mask.slice() }
+        : null;
+      fadeAt = performance.now();
       if (reduced) drawStatic();
     };
 
@@ -277,10 +305,12 @@ function DotField({ audioRef, accent, playing, artUrl }) {
 
     const frame = (now) => {
       const a = audioRef?.current || {};
-      const hasMeter = "active" in a;
-      const live = !!a.active;
+      // The meter's frames come every 40 ms while there's sound: an old one is silence, not a
+      // level frozen at its last value. No word from it at all while music plays: move anyway.
+      const age = a.at ? now - a.at : Infinity;
+      const live = !!a.active && age < 400;
       const play = playingRef.current;
-      const fallback = !hasMeter && play;
+      const fallback = play && age > 1500;
       const targetLevel = live ? a.level || 0 : fallback ? 0.28 + 0.1 * Math.sin(now * 0.0028) : 0;
       const targetBass = live ? a.bass || 0 : fallback ? 0.24 + 0.14 * Math.max(0, Math.sin(now * 0.0042)) : 0;
       const targetMid = live ? a.mid || 0 : fallback ? 0.2 + 0.08 * Math.sin(now * 0.0031 + 1.2) : 0;
@@ -297,10 +327,19 @@ function DotField({ audioRef, accent, playing, artUrl }) {
       visPresence += (targetVis - visPresence) * (soundOn ? 0.075 : 0.042);
       if (visPresence < 0.002 && !soundOn) visPresence = 0;
 
-      const rgb = accentRef.current || JIMMY_SKY;
-      const ag = artGridRef.current && artGridRef.current.cols === cols && artGridRef.current.rows === rows
-        ? artGridRef.current
-        : null;
+      const want = accentRef.current || JIMMY_SKY;
+      tint = tint ? tint.map((v, i) => v + (want[i] - v) * 0.05) : [...want];
+      const rgb = tint.map(Math.round);
+      const fits = (g) => g && g.cols === cols && g.rows === rows;
+      let ag = fits(artGridRef.current) ? artGridRef.current : null;
+      const k = fadeAt ? Math.min(1, (now - fadeAt) / FADE_MS) : 1;
+      if (k < 1) {
+        const from = fits(fromGrid) ? fromGrid : null;
+        const eased = k * k * (3 - 2 * k);
+        if (ag) ag = blend(from || blank(ag), ag, eased);
+        else if (from) ag = blend(from, blank(from), eased);
+      }
+      shown = ag;
 
       if (a.beat && now - lastBeat > 220) {
         lastBeat = now;
@@ -321,7 +360,7 @@ function DotField({ audioRef, accent, playing, artUrl }) {
       }
 
       const energy = Math.min(1, smoothLevel * 0.92 + smoothMid * 0.52);
-      const hasAnyEffect = (visPresence > 0.004 && energy > 0.004) || (visPresence > 0.004 && waves.length > 0);
+      const hasAnyEffect = visPresence > 0.004 && (energy > 0.004 || waves.length > 0);
 
       if (hasAnyEffect) {
         const t = now * 0.0022;
@@ -477,7 +516,7 @@ function LiveEq({ audioRef, color, active }) {
     const smooth = [0.22, 0.3, 0.25, 0.18];
     const tick = (now) => {
       const a = audioRef?.current || {};
-      const live = !!a.active;
+      const live = !!a.active && now - a.at < 400;
       const targets = live
         ? [
             0.2 + (a.bass || 0) * 0.8,
@@ -517,6 +556,11 @@ function LiveEq({ audioRef, color, active }) {
 }
 
 // Frameless bottom-left Now Playing lockup designed directly onto the curtain (no card container).
+const swap = {
+  initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 },
+  transition: { duration: 0.32, ease: [0.22, 1, 0.36, 1] },
+};
+
 function MediaCard({ media, audioRef }) {
   const accent = media.accent || (media.is_spotify ? SPOTIFY_GREEN : JIMMY_SKY);
   const playing = media.status === "playing";
@@ -561,23 +605,29 @@ function MediaCard({ media, audioRef }) {
             boxShadow: "0 12px 28px -8px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.12)",
           }}
         >
+          <AnimatePresence initial={false}>
           {media.art ? (
-            <img
+            <motion.img
+              key={media.art}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
               src={media.art}
               alt=""
               draggable={false}
-              className="h-full w-full object-cover"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
-            <div
-              className="flex h-full w-full items-center justify-center"
+            <motion.div
+              key="none"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }}
+              className="absolute inset-0 flex items-center justify-center"
               style={{
                 background: `radial-gradient(circle at 30% 25%, ${rgbStr(accent, 0.38)}, rgba(14,15,20,0.96) 74%)`,
               }}
             >
               {media.is_spotify ? <SpotifyMark size={24} /> : <Music size={22} className="text-neutral-200" />}
-            </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
 
         <div className="min-w-0">
@@ -592,14 +642,18 @@ function MediaCard({ media, audioRef }) {
             )}
           </div>
 
-          <div className="mt-1 max-w-[280px] truncate text-[15.5px] font-medium leading-tight tracking-[-0.015em] text-neutral-100">
-            {media.title}
+          <div className="relative w-[280px]">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div key={`${media.title}-${media.artist}`} {...swap}>
+                <div className="mt-1 truncate text-[15.5px] font-medium leading-tight tracking-[-0.015em] text-neutral-100">
+                  {media.title}
+                </div>
+                {subtitle && (
+                  <div className="mt-0.5 truncate text-[12.5px] leading-snug text-neutral-400">{subtitle}</div>
+                )}
+              </motion.div>
+            </AnimatePresence>
           </div>
-          {subtitle && (
-            <div className="mt-0.5 max-w-[280px] truncate text-[12.5px] leading-snug text-neutral-400">
-              {subtitle}
-            </div>
-          )}
 
           {hasDur && (
             <div className="mt-2.5 flex items-center gap-2.5">
@@ -751,7 +805,22 @@ function AmbientCard({ weather }) {
 
 // D34: the privacy curtain. Opaque, over everything Jimmy can cover (the main
 // process grows the window to the whole display while it's down).
-export default function Curtain({ why, busy, audioRef, media, weather }) {
+// The next song's cover often arrives a poll after its title: keep the last one until then,
+// rather than blank dots in between.
+function useHeldArt(media) {
+  const art = media?.art || null;
+  const [held, setHeld] = useState(art);
+  useEffect(() => {
+    if (art) { setHeld(art); return undefined; }
+    const t = setTimeout(() => setHeld(null), media ? 4000 : 600);
+    return () => { clearTimeout(t); };
+  }, [art, media]);
+  return art || (media ? held : null);
+}
+
+export default function Curtain({ why, busy, audioRef, media: now, weather }) {
+  const art = useHeldArt(now);
+  const media = now && { ...now, art };
   const accent = media?.accent || (media?.is_spotify ? SPOTIFY_GREEN : null);
   const playing = media?.status === "playing";
   return (
@@ -795,7 +864,7 @@ export default function Curtain({ why, busy, audioRef, media, weather }) {
 
       <AnimatePresence>
         {media && media.title && (
-          <MediaCard key={`${media.app}-${media.title}-${media.artist}`} media={media} audioRef={audioRef} />
+          <MediaCard key="media" media={media} audioRef={audioRef} />
         )}
       </AnimatePresence>
 

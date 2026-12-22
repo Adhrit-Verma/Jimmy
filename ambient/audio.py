@@ -920,6 +920,11 @@ class CurtainMeter:
             t.join(timeout=1.5)
 
     def _run(self) -> None:
+        while not self._stop.is_set():
+            self._listen()                     # returns on silence-for-long or an error
+            self._stop.wait(0.5)
+
+    def _listen(self) -> None:
         pa = stream = None
         try:
             import pyaudiowpatch as pya
@@ -943,8 +948,22 @@ class CurtainMeter:
             avg_bass = 0.0
             silent_since: float | None = None
             sent_idle = False
+            heard = time.monotonic()
             while not self._stop.is_set():
                 try:
+                    # Loopback delivers nothing while nothing plays: a blocking read hung
+                    # here, past stop(). After 4 s of nothing, open again: the output may
+                    # have moved (headphones), and the old device never says so.
+                    if stream.get_read_available() < chunk:
+                        quiet = time.monotonic() - heard
+                        if quiet >= 1.2 and not sent_idle:
+                            sent_idle = True
+                            self.on_level({"active": False, "level": 0.0, "bass": 0.0, "mid": 0.0, "high": 0.0, "beat": False})
+                        if quiet >= 4.0:
+                            return
+                        self._stop.wait(0.02)
+                        continue
+                    heard = time.monotonic()
                     raw = stream.read(chunk, exception_on_overflow=False)
                 except OSError:
                     time.sleep(0.05)
