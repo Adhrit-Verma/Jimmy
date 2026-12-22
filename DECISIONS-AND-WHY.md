@@ -3159,3 +3159,28 @@ smooth. This time the real page ran in a transparent window on the owner's lapto
   so Spotify at 5 % barely moved a dot, and loud music held the level at 1.0, unmoving. That's the likeliest "doesn't work properly at the start".
 - **Spotify's window title is the cheap signal** for when to ask Windows about the song; an overlay
   that connects under the curtain is told the song at once.
+
+---
+
+## D81 — The site answers a first reader's four questions (2026-12-22)
+
+A first reader of the site, shared by the owner: he had to scroll halfway to learn what Jimmy does;
+asked how heavy it is, how easy it is to switch off for 15 minutes, why the download is 170 MB, and
+said that for something this heavy he might as well be downloading spyware: say how it's encrypted.
+
+**Site:** the first screen now says what Jimmy does in one sentence and three examples, and the
+pinned "Is it on?" scroll is 270vh instead of 360vh. New sections: **Light** (the numbers below, and
+the three ways to switch off: Ctrl+Alt+J pauses 120 min (`api.toggle-pause`), "pause for N minutes",
+Quit) and **Trust** (public code built by CI with SHA-256, no account, what DPAPI encrypts, and
+that captures are **not** encrypted by Jimmy and the setup isn't code-signed). The setup step explains
+its size; four FAQ answers.
+
+**Measured (2026-12-22, the installed 2.2.5, Balanced profile, plugged in, in use):** Jimmy's
+processes (pythonw + Jimmy.exe) used **0.70 %** of the 16-thread CPU over 60 s, **614 MB** working set;
+the GPU held 1,179 MiB in all, the speech model's ~1 GB of it (D36). No Ollama model was loaded.
+
+**The setup, unpacked** (the 1.0.6 build folder on this PC, 447 MB; the 2.0.0 setup is the same 168 MB): Electron ~376 MB (84 %), YuNet + SFace 38 MB, uv 33 MB,
+Jimmy's code and app.asar under 1.5 MB.
+
+**Left for the software:** encrypting captures at rest (SCOPE has it: "before this leaves one
+machine"), code signing, and a smaller shell than Electron if the download matters.
