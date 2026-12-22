@@ -1,4 +1,4 @@
-import { Component, useEffect, useCallback, useRef, useState } from "react";
+import { Component, useEffect, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
@@ -160,7 +160,6 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // hidden cursor drifting to the top used to throw it open).
   const openTimer = useRef(null);
   const closeTimer = useRef(null);
-  const [pillW, setPillW] = useState(null);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
@@ -182,16 +181,33 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   useEffect(() => {
     if (!open || dock || typing) setTip("");
   }, [open, dock, typing]);
-  // A callback ref: the pill leaves the page in a game and comes back as a new element, and an
-  // observer set once on mount kept measuring the old one. offsetWidth ignores animation scale.
-  // While typing the content is stretched to the pill, so that width isn't kept.
+  // The pill's width follows its content. 2.2.5: written straight to the element before the frame
+  // is painted; through React state it came a render late, so it set off towards the old width
+  // and then changed its mind. offsetWidth ignores animation scale.
+  const shape = useRef({});
+  const pillEl = useRef(null);
+  const innerEl = useRef(null);
+  const fit = useCallback(() => {
+    const p = pillEl.current, el = innerEl.current;
+    if (!p || !el) return;
+    const { typing: t, compact: c } = shape.current;
+    const inner = el.offsetWidth;
+    const w = t ? Math.min(460, Math.max(300, window.innerWidth - 24))
+      : c ? Math.max(44, inner + 16) : Math.min(window.innerWidth - 24, inner + 24);
+    p.style.width = `${w}px`;
+    p.style.paddingInline = `${t ? 12 : Math.max(8, (w - inner) / 2)}px`;
+  }, []);
+  // A callback ref: the pill leaves the page in a game and comes back as a new element. The
+  // observer is for what changes without the pill rendering (the signals, a timer).
   const observer = useRef(null);
   const innerRef = useCallback((el) => {
     observer.current?.disconnect();
-    if (!el || typeof ResizeObserver === "undefined") return;
-    observer.current = new ResizeObserver(() => { if (!el.dataset.typing) setPillW(el.offsetWidth); });
+    innerEl.current = el;
+    if (!el) return;
+    observer.current = new ResizeObserver(fit);
     observer.current.observe(el);
-  }, []);
+  }, [fit]);
+  useLayoutEffect(fit);
   const input = useRef(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -243,17 +259,9 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const compact = !open && !dock && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
   // 1.0.10: a game or a full-screen video in front: no pill until something happens (you say
   // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
+  shape.current = { typing, compact };
   if (quiet && compact) return null;
   const FlashIcon = flash ? FLASH_ICON[flash.icon] || Check : null;
-
-  const targetW = typing
-    ? Math.min(460, Math.max(300, window.innerWidth - 24))
-    : compact
-      ? Math.max(44, (pillW || 28) + 16)
-      : pillW
-        ? Math.min(window.innerWidth - 24, pillW + 24)
-        : undefined;
-  const targetH = compact ? 20 : 34;
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[6px] flex flex-col items-center">
@@ -277,13 +285,10 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           }, 320);
         }}>
       <div
+        ref={pillEl}
         onClick={() => { if (compact) { clearTimeout(openTimer.current); setOpen(true); } }}
-        style={{
-          width: targetW != null ? `${targetW}px` : undefined,
-          height: `${targetH}px`,
-          transition: "width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
-        }}
-        className={`relative flex items-center justify-center overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "cursor-pointer opacity-85 hover:opacity-100" : "opacity-100"}`}
+        style={{ height: compact ? 20 : 34 }}
+        className={`pill relative flex items-center justify-start overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "cursor-pointer opacity-85 hover:opacity-100" : "opacity-100"}`}
       >
         {mood === "listening" && (
           // Listening: a soft sky edge, faded in (opacity only).
@@ -292,8 +297,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         )}
         <div
           ref={innerRef}
-          data-typing={typing || undefined}
-          className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap ${typing ? "w-full px-3" : ""}`}
+          className={`relative flex h-[34px] shrink-0 items-center gap-2 whitespace-nowrap ${typing ? "w-full" : ""}`}
         >
         <span className="flex h-3 w-[14px] shrink-0 items-center justify-center">
           {mood === "listening" ? <Equalizer /> : contact && !curtain && !paused ? (
@@ -307,8 +311,26 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           )}
         </span>
         <Signals compact={compact} onOpenDock={() => { clearTimeout(openTimer.current); setOpen(true); setDock(true); }} />
-        {!compact && <span className="font-medium text-neutral-100">Jimmy</span>}
-        {compact ? null : typing ? (
+        {/* Leaving text fades where it stood while the pill closes over it; it used to vanish at once. */}
+        <AnimatePresence mode="popLayout" initial={false}>
+          {!compact && (
+            <motion.span key="name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }} className="font-medium text-neutral-100">Jimmy</motion.span>
+          )}
+          {!compact && !typing && (
+            <motion.span
+              key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
+              initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}
+              onClick={() => !flash && !paused && startTyping()}
+              className={`flex items-center gap-1.5 whitespace-nowrap ${flash || paused ? "" : "cursor-text"}`}
+            >
+              {flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
+                <span className="text-neutral-50">{flash.text}</span></> : status}
+            </motion.span>
+          )}
+        </AnimatePresence>
+        {typing && (
           <form onSubmit={submit} className="flex min-w-0 flex-1 items-center">
             <input
               ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onBlur={done}
@@ -316,19 +338,6 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-500"
             />
           </form>
-        ) : (
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
-              initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.14 }}
-              onClick={() => !flash && !paused && startTyping()}
-              className={`flex items-center gap-1.5 whitespace-nowrap ${flash || paused ? "" : "cursor-text"}`}
-            >
-              {flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
-                <span className="text-neutral-50">{flash.text}</span></> : status}
-            </motion.span>
-          </AnimatePresence>
         )}
         {watched && !typing && !compact && (
           <span className="flex items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[11.5px] text-amber-200">
@@ -349,7 +358,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             <motion.div
               key="menu"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.18 }}
               className="ml-0.5 flex shrink-0 items-center gap-1"
             >
               <PillButton label="Ask by typing (Ctrl+Alt+Space)" onClick={() => startTyping()}>
@@ -832,6 +841,15 @@ export default function App() {
     });
   }, []);
 
+  // 2.2.5: the first time a piece appears, Windows loads its fonts and the graphics card compiles the
+  // curtain's dots: 40-110 ms, right in the middle of its opening animation. Drawn once, unseen, a
+  // moment after the start instead.
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    const on = setTimeout(() => setWarm(true), 700), off = setTimeout(() => setWarm(false), 1700);
+    return () => { clearTimeout(on); clearTimeout(off); };
+  }, []);
+
   function drop(id) { setCards((cs) => cs.filter((c) => c.id !== id)); }
   const watched = presence.state === "watched" && !presence.curtain;   // someone else is looking
   const away = presence.curtain || presence.state === "away";
@@ -849,6 +867,15 @@ export default function App() {
             audioRef={curtainAudioRef} media={curtainMedia} weather={curtainWeather} />
         )}
       </AnimatePresence>
+      {warm && !presence.curtain && (
+        <div aria-hidden inert className="pointer-events-none absolute inset-0 opacity-[0.002]">
+          <Curtain why={curtainWhy} audioRef={curtainAudioRef} weather={curtainWeather}
+            media={{ title: "Jimmy", artist: "Jimmy", app: "Spotify", is_spotify: true, status: "playing", duration_s: 60 }} />
+          <Dock surface={surface} onClose={() => {}} />
+          <span className="text-[12px] font-medium">Jimmy</span> <Shine text="Thinking…" />
+          <PillButton label="">Ask Status Timeline Insights <Target size={12} /></PillButton>
+        </div>
+      )}
       <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key="cursor" c={cursor} />}</AnimatePresence>
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">

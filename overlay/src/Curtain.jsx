@@ -68,442 +68,292 @@ function tunePixelRgb(r, g, b) {
   return [nr, ng, nb, nluma];
 }
 
-// Pure dot-matrix audio visualizer (no background image layer):
-// Combines the original Jimmy harmonic shimmer & concentric beat ripples across the whole curtain
-// with a high-density GAP=18 LED pixel matrix that renders cover art purely through lit dots.
+// 2.2.5: the GPU draws the dots. One point per dot, all its maths in the vertex shader; the canvas
+// version filled ~6,000 arcs one by one and held the curtain at ~98 of 165 frames a second. The
+// resting grid is a CSS background, which is also what's left where there is no WebGL.
+const MAX_WAVES = 10;             // a wave lives 2.1 s and beats are >= 220 ms apart: none is cut short
+const VERT = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform sampler2D uFrom, uTo;     // rows 0..n: colour + mask; rows n..2n: luma
+uniform ivec2 uGrid; uniform vec2 uSize; uniform float uX0, uDpr, uMix, uEnergy, uVis, uHigh, uStill;
+uniform vec3 uPhase, uTint; uniform vec4 uWave[${MAX_WAVES}];   // x, y, front, strength
+out vec4 vCol; out float vR, vS;
+const vec3 VIOLET = vec3(${JIMMY_VIOLET.join(".,")}.) / 255.;
+void main() {
+  ivec2 c = ivec2(gl_VertexID % uGrid.x, gl_VertexID / uGrid.x);
+  vec2 p = vec2(uX0, ${GAP / 2}.) + vec2(c) * ${GAP}.;
+  vec4 a = texelFetch(uFrom, c, 0), b = texelFetch(uTo, c, 0);
+  float mask = mix(a.a, b.a, uMix);
+  vec3 art = mask > 0. ? mix(a.rgb * a.a, b.rgb * b.a, uMix) / mask : vec3(0.);
+  ivec2 lc = c + ivec2(0, uGrid.y);
+  float luma = mix(texelFetch(uFrom, lc, 0).r, texelFetch(uTo, lc, 0).r, uMix);
+  float lit = smoothstep(.01, .06, luma);
+  float alpha, r; vec3 col; vec2 push = vec2(0.);
+  if (uStill > .5) {
+    float v = mask * (.25 + .75 * luma);
+    alpha = min(.85, v) * lit; r = .9 + v * 2.4; col = art;
+  } else {
+    float harmonic = sin(length(p - vec2(70., uSize.y - 66.)) * .016 - uPhase.x + uHigh * 2.) * .5 + .5;
+    float cross = sin(p.x * .011 + uPhase.y) * cos(p.y * .011 - uPhase.z) * .5 + .5;
+    float shimmer = (harmonic * .6 + cross * .4) * uEnergy, ripple = 0.;
+    for (int i = 0; i < ${MAX_WAVES}; i++) {
+      vec4 w = uWave[i];
+      if (w.w <= 0.) continue;
+      vec2 o = p - w.xy; float d = length(o), q = (d - w.z) / 96.;
+      if (abs(q) > 2.4) continue;
+      float rw = exp(-q * q) * w.w;
+      ripple += rw;
+      if (d > 1.) push += o * rw * 3.2 / d;
+    }
+    // calmer under the three lockups, so the text stays legible
+    float cn = length((p - uSize * .5 - vec2(0., 4.)) / vec2(170., 56.));
+    float clear = cn >= 1. ? 1. : .22 + .78 * cn * cn;
+    float bl = length(max(vec2(0.), vec2(p.x - 40., uSize.y - 36. - p.y)) / vec2(365., 115.));
+    if (bl < 1.) clear = min(clear, .08 + .92 * bl * bl);
+    float br = length(max(vec2(0.), uSize - vec2(40., 36.) - p) / vec2(475., 160.));
+    if (br < 1.) clear = min(clear, .06 + .94 * br * br);
+    // colours slide into each other; a hard switch made single dots flicker
+    float wing = min(1., shimmer * .44 + ripple * .88), curve = pow(luma, .7);
+    vec3 wingCol = mix(VIOLET, uTint, max(smoothstep(.3, .8, ripple / (shimmer + .001)), smoothstep(.5, .74, harmonic)));
+    float artE = mix(wing * .22, min(1., (shimmer * .95 + ripple * 1.15) * (.32 + .9 * curve)), lit);
+    float e = mix(wing, artE, mask) * clear * uVis;
+    alpha = min(.97, pow(e, .83) * .97) * smoothstep(.004, .02, e);
+    r = .85 + e * mix(2.05, 1.35 + 2.2 * curve, mask);
+    col = mix(wingCol, min(vec3(1.), art + min(.15, ripple * .11 * uVis)), mask * lit);
+    push *= (1. - mask * .55) * uVis;
+  }
+  vec2 q = (p + push) / uSize * 2. - 1.;
+  vR = r * uDpr; vS = ceil(vR * 2. + 2.);
+  gl_PointSize = vS;
+  gl_Position = alpha <= .004 ? vec4(2., 2., 2., 1.) : vec4(q.x, -q.y, 0., 1.);
+  vCol = vec4(col * alpha, alpha);
+}`;
+const FRAG = `#version 300 es
+precision highp float;
+in vec4 vCol; in float vR, vS; out vec4 o;
+void main() { o = vCol * clamp(vR + .5 - length(gl_PointCoord - .5) * vS, 0., 1.); }`;
+
+function makeGl(cv) {
+  const gl = cv.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false });
+  if (!gl || gl.isContextLost()) return null;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.error("curtain dots:", gl.getProgramInfoLog(prog) || gl.getShaderInfoLog(gl.getAttachedShaders(prog)[0]));
+    return null;
+  }
+  gl.useProgram(prog);
+  gl.bindVertexArray(gl.createVertexArray());
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const u = {};
+  for (const n of ["uFrom", "uTo", "uGrid", "uSize", "uX0", "uDpr", "uMix", "uEnergy", "uVis", "uHigh", "uStill", "uPhase", "uTint", "uWave"])
+    u[n] = gl.getUniformLocation(prog, n);
+  const tex = [0, 1].map((i) => {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + i);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    return t;
+  });
+  gl.uniform1i(u.uFrom, 0);
+  gl.uniform1i(u.uTo, 1);
+  return { gl, u, tex };
+}
+
+// The cover as one texel per dot: colour + mask, then (below) its luma. 2x2 samples per dot, the
+// brightest weighted 62 %, keep fine lines and lettering.
+function artGrid(img, W, H, x0, cols, rows) {
+  const out = new Uint8Array(cols * rows * 8);
+  if (!img) return out;
+  const c = document.createElement("canvas");
+  const w = c.width = cols * 2, h = c.height = rows * 2;
+  const sc = c.getContext("2d", { willReadFrequently: true });
+  // full width, unstretched, aligned to the top; what overflows below is cropped
+  const artH = (W * (img.naturalHeight || 1)) / (img.naturalWidth || 1);
+  const artY = artH < H ? (H - artH) / 2 : 0;
+  sc.drawImage(img, (-x0 / GAP + 0.5) * 2, (artY / GAP) * 2, (W / GAP) * 2, (artH / GAP) * 2);
+  const data = sc.getImageData(0, 0, w, h).data;
+  const lumaAt = cols * rows * 4;
+  for (let i = 0; i < cols * rows; i++) {
+    const at = (Math.floor(i / cols) * 2 * w + (i % cols) * 2) * 4;
+    const sum = [0, 0, 0, 0];
+    let best = -1, peak = at;
+    for (const p of [at, at + 4, at + w * 4, at + w * 4 + 4]) {
+      for (let k = 0; k < 4; k++) sum[k] += data[p + k] / 4;
+      const l = 0.2126 * data[p] + 0.7152 * data[p + 1] + 0.0722 * data[p + 2];
+      if (l > best) { best = l; peak = p; }
+    }
+    if (sum[3] <= 5) continue;
+    const [r, g, b, l] = tunePixelRgb(...[0, 1, 2].map((k) => Math.round(data[peak + k] * 0.62 + sum[k] * 0.38)));
+    out.set([r, g, b, sum[3]], i * 4);
+    out[lumaAt + i * 4] = l * 255;
+  }
+  return out;
+}
+
+// Pure dot-matrix audio visualizer (no background image layer): Jimmy's harmonic shimmer and beat
+// ripples across the curtain, the cover art lit only where the sound passes through it.
 function DotField({ audioRef, accent, playing, artUrl }) {
   const canvasRef = useRef(null);
   const reduced = useReducedMotion();
-  const accentRef = useRef(accent);
-  const playingRef = useRef(playing);
-  const artImgRef = useRef(null);
-  const artGridRef = useRef(null); // { cols, rows, rgb: Uint8Array, luma: Float32Array, mask: Float32Array }
-  const rebuildRef = useRef(null);
-  accentRef.current = accent;
-  playingRef.current = playing;
+  const now = useRef({});
+  now.current = { accent, playing };
+  const artGridRef = useRef(null);       // (img | null) => cross-fade to it
+  const artImg = useRef(null);
 
   useEffect(() => {
-    if (!artUrl) {
-      artImgRef.current = null;
-      artGridRef.current = null;
-      rebuildRef.current?.();
-      return undefined;
-    }
     let alive = true;
+    const show = (img) => { if (alive) { artImg.current = img; artGridRef.current?.(img); } };
+    if (!artUrl) { show(null); return undefined; }
     const img = new Image();
-    img.onload = () => {
-      if (!alive) return;
-      artImgRef.current = img;
-      rebuildRef.current?.();
-    };
-    img.onerror = () => {
-      if (!alive) return;
-      artImgRef.current = null;
-      artGridRef.current = null;
-      rebuildRef.current?.();
-    };
     img.src = artUrl;
+    img.decode().then(() => show(img), () => show(null));
     return () => { alive = false; };
   }, [artUrl]);
 
   useEffect(() => {
     const cv = canvasRef.current;
-    if (!cv || !cv.getContext) return undefined;
-    const ctx = cv.getContext("2d");
-    const base = document.createElement("canvas");
-    const sampler = document.createElement("canvas");
-
-    let W = 0;
-    let H = 0;
-    let dpr = 1;
-    let cols = 0;
-    let rows = 0;
-    let x0 = 0;
-    let rafId = 0;
-    let lastBeat = 0;
-    let smoothLevel = 0;
-    let smoothBass = 0;
-    let smoothMid = 0;
-    let smoothHigh = 0;
-    let visPresence = 0;
-    const waves = [];
-    // A song change: the dots of the last cover melt into the next one, and the colour follows.
+    let g = cv && makeGl(cv);
+    if (!g) return undefined;
     const FADE_MS = 900;
-    let fromGrid = null;
-    let fadeAt = 0;
-    let shown = null;              // what's on screen now (a mix while fading)
-    let mix = null;
-    let tint = null;
-    const blend = (a, b, k) => {
-      if (!mix || mix.cols !== b.cols || mix.rows !== b.rows) {
-        mix = { cols: b.cols, rows: b.rows, rgb: new Uint8Array(b.rgb.length),
-                luma: new Float32Array(b.luma.length), mask: new Float32Array(b.mask.length) };
-      }
-      for (let i = 0; i < b.mask.length; i++) {
-        mix.mask[i] = a.mask[i] + (b.mask[i] - a.mask[i]) * k;
-        mix.luma[i] = a.luma[i] + (b.luma[i] - a.luma[i]) * k;
-      }
-      for (let i = 0; i < b.rgb.length; i++) mix.rgb[i] = a.rgb[i] + (b.rgb[i] - a.rgb[i]) * k;
-      return mix;
+    let W = 0, H = 0, dpr = 1, cols = 0, rows = 0, x0 = 0, raf = 0;
+    let from = null, to = null, fadeAt = -1e9, last = 0, beatAt = 0, vis = 0, tint = null, clean = false;
+    const s = { level: 0, bass: 0, mid: 0, high: 0 };
+    let waves = [];
+    const waveBuf = new Float32Array(MAX_WAVES * 4);
+    const fade = (t) => { const k = Math.min(1, (t - fadeAt) / FADE_MS); return k * k * (3 - 2 * k); };
+
+    const upload = (i, grid) => {
+      g.gl.activeTexture(g.gl.TEXTURE0 + i);
+      g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, cols, rows * 2, 0, g.gl.RGBA, g.gl.UNSIGNED_BYTE, grid);
     };
-    const blank = (g) => ({ cols: g.cols, rows: g.rows, rgb: g.rgb,
-                            luma: new Float32Array(g.luma.length), mask: new Float32Array(g.mask.length) });
-
-    const buildArtGrid = () => {
-      const img = artImgRef.current;
-      if (!img || cols <= 0 || rows <= 0 || W <= 0 || H <= 0) {
-        artGridRef.current = null;
-        return;
-      }
-
-      // 2x supersampled grid (2x2 sub-samples per dot) preserves fine lines, claws, eyes, and lettering.
-      const SS = 2;
-      const sCols = cols * SS;
-      const sRows = rows * SS;
-      sampler.width = sCols;
-      sampler.height = sRows;
-      const sc = sampler.getContext("2d", { willReadFrequently: true });
-      sc.clearRect(0, 0, sCols, sRows);
-
-      // Fit cover art end-to-end across the full screen width without stretching;
-      // align to the top so top and middle stay visible while any bottom overflow crops naturally.
-      const aspect = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
-      const artW = W;
-      const artH = W / aspect;
-      const artX = 0;
-      const artY = artH < H ? (H - artH) * 0.5 : 0;
-
-      const sDrawX = ((artX - x0) / GAP + 0.5) * SS;
-      const sDrawY = ((artY - GAP * 0.5) / GAP + 0.5) * SS;
-      const sDrawW = (artW / GAP) * SS;
-      const sDrawH = (artH / GAP) * SS;
-      sc.drawImage(img, sDrawX, sDrawY, sDrawW, sDrawH);
-
-      const data = sc.getImageData(0, 0, sCols, sRows).data;
-      const rgb = new Uint8Array(cols * rows * 3);
-      const luma = new Float32Array(cols * rows);
-      const mask = new Float32Array(cols * rows);
-
-      for (let ry = 0; ry < rows; ry++) {
-        const dotY = GAP * 0.5 + ry * GAP;
-        if (dotY < artY - GAP || dotY > artY + artH + GAP) continue;
-        for (let rx = 0; rx < cols; rx++) {
-          const idx = ry * cols + rx;
-
-          // Pool 2x2 subpixels: blend peak-luminance detail (62%) with mean (38%) so thin details stay crisp.
-          let sumR = 0, sumG = 0, sumB = 0, sumA = 0;
-          let peakL = -1, peakR = 0, peakG = 0, peakB = 0;
-          for (let sy = 0; sy < SS; sy++) {
-            const py = ry * SS + sy;
-            for (let sx = 0; sx < SS; sx++) {
-              const px = rx * SS + sx;
-              const p = (py * sCols + px) * 4;
-              const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
-              sumR += r; sumG += g; sumB += b; sumA += a;
-              const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-              if (l > peakL) {
-                peakL = l; peakR = r; peakG = g; peakB = b;
-              }
-            }
-          }
-          const invN = 1 / (SS * SS);
-          const alpha = (sumA * invN) / 255;
-          if (alpha <= 0.02) continue;
-
-          const mr = sumR * invN, mg = sumG * invN, mb = sumB * invN;
-          const br = Math.round(peakR * 0.62 + mr * 0.38);
-          const bg = Math.round(peakG * 0.62 + mg * 0.38);
-          const bb = Math.round(peakB * 0.62 + mb * 0.38);
-          const [tr, tg, tb, tl] = tunePixelRgb(br, bg, bb);
-
-          rgb[idx * 3] = tr;
-          rgb[idx * 3 + 1] = tg;
-          rgb[idx * 3 + 2] = tb;
-          luma[idx] = tl;
-          mask[idx] = alpha;
-        }
-      }
-      artGridRef.current = { cols, rows, rgb, luma, mask };
-    };
-
-    const drawStatic = () => {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(base, 0, 0);
-      const ag = artGridRef.current;
-      if (reduced && ag && ag.cols === cols && ag.rows === rows) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        for (let ry = 0; ry < rows; ry++) {
-          const y = GAP / 2 + ry * GAP;
-          for (let rx = 0; rx < cols; rx++) {
-            const i = ry * cols + rx;
-            const m = ag.mask[i];
-            const l = ag.luma[i];
-            if (m < 0.05 || l < 0.03) continue;
-            const x = x0 + rx * GAP;
-            const v = m * (0.25 + 0.75 * l);
-            ctx.fillStyle = `rgba(${ag.rgb[i * 3]},${ag.rgb[i * 3 + 1]},${ag.rgb[i * 3 + 2]},${Math.min(0.85, v).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(x, y, 0.9 + v * 2.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
-    };
-
-    const size = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      W = window.innerWidth;
-      H = window.innerHeight;
-      x0 = (W % GAP) / 2;
-      cols = Math.max(1, Math.ceil((W - x0) / GAP));
-      rows = Math.max(1, Math.ceil((H - GAP / 2) / GAP));
-      cv.width = base.width = Math.round(W * dpr);
-      cv.height = base.height = Math.round(H * dpr);
-      const b = base.getContext("2d");
-      b.setTransform(dpr, 0, 0, dpr, 0, 0);
-      b.fillStyle = "rgba(255,255,255,0.068)";
-      b.beginPath();
-      for (let ry = 0; ry < rows; ry++) {
-        const y = GAP / 2 + ry * GAP;
-        for (let rx = 0; rx < cols; rx++) {
-          const x = x0 + rx * GAP;
-          b.moveTo(x + 0.85, y);
-          b.arc(x, y, 0.85, 0, Math.PI * 2);
-        }
-      }
-      b.fill();
-      buildArtGrid();
-    };
-
-    rebuildRef.current = () => {
-      const before = shown;
-      buildArtGrid();
-      const next = artGridRef.current;
-      // copy: `shown` may be the mix buffer the next frame writes into
-      fromGrid = before && (!next || (before.cols === next.cols && before.rows === next.rows))
-        ? { cols: before.cols, rows: before.rows, rgb: before.rgb.slice(), luma: before.luma.slice(), mask: before.mask.slice() }
-        : null;
-      fadeAt = performance.now();
-      if (reduced) drawStatic();
-    };
-
-    const spawnWave = (now, rgb, k = 0.88, fromWidget = true) => {
-      if (waves.length >= 4) waves.shift();
-      // Emit sound ripples from the bottom-left Spotify widget (album sleeve center) across the full diagonal.
-      waves.push({
-        x: fromWidget ? 70 : W * 0.5,
-        y: fromWidget ? H - 66 : H * 0.5,
-        rgb,
-        t0: now,
-        dur: fromWidget ? 2100 : 1600,
-        reach: Math.hypot(W, H) * (fromWidget ? 1.06 : 0.74),
-        band: 96,
-        k,
+    const draw = (t, energy) => {
+      const { gl, u } = g;
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(u.uMix, fade(t));
+      gl.uniform1f(u.uEnergy, energy);
+      gl.uniform1f(u.uVis, vis);
+      gl.uniform1f(u.uHigh, s.high);
+      gl.uniform1f(u.uStill, reduced ? 1 : 0);
+      // wrapped here: the clock runs for days and a 32-bit sin() would start to stutter
+      gl.uniform3fv(u.uPhase, [2.1, 1.4, 1.1].map((k) => (t * 0.0022 * k) % (Math.PI * 2)));
+      gl.uniform3fv(u.uTint, (tint || JIMMY_SKY).map((v) => v / 255));
+      waveBuf.fill(0);
+      waves.forEach((w, i) => {
+        const p = (t - w.t0) / w.dur;
+        waveBuf.set([70, H - 66, (1 - (1 - p) ** 2.2) * Math.hypot(W, H) * 1.06, (1 - p) * w.k], i * 4);
       });
+      gl.uniform4fv(u.uWave, waveBuf);
+      gl.drawArrays(gl.POINTS, 0, cols * rows);
+    };
+    const size = () => {
+      // the display, not the window: the window grows over the taskbar as the curtain comes down,
+      // and following that rebuilt everything in the middle of the fade
+      const w = window.screen.width, h = window.screen.height, d = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (w === W && h === H && d === dpr && cols) return;
+      W = w; H = h; dpr = d;
+      x0 = (W % GAP) / 2;
+      cols = Math.ceil((W - x0) / GAP);
+      rows = Math.ceil((H - GAP / 2) / GAP);
+      setup();
+    };
+    const setup = () => {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      const { gl, u } = g;
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2i(u.uGrid, cols, rows);
+      gl.uniform2f(u.uSize, W, H);
+      gl.uniform1f(u.uX0, x0);
+      gl.uniform1f(u.uDpr, dpr);
+      from = to = artGrid(artImg.current, W, H, x0, cols, rows);
+      upload(0, from);
+      upload(1, to);
+      clean = false;
+      if (reduced) draw(0, 0);
+    };
+    artGridRef.current = (img) => {
+      if (!g) return;
+      const t = performance.now(), k = fade(t);
+      from = k < 1 ? to.map((v, i) => from[i] + (v - from[i]) * k) : to;    // from what's on screen now
+      to = artGrid(img, W, H, x0, cols, rows);
+      upload(0, from);
+      upload(1, to);
+      fadeAt = reduced ? -1e9 : t;
+      if (reduced) draw(t, 0);
     };
 
-    const frame = (now) => {
+    const frame = (t) => {
+      raf = requestAnimationFrame(frame);
+      if (!g) return;
+      const dt = Math.min(100, t - (last || t));
+      last = t;
+      // ms to cover ~63 % of the way: the same motion at 60 and at 165 frames a second
+      const ease = (v, target, up, down = up) => v + (target - v) * (1 - Math.exp(-dt / (target > v ? up : down)));
       const a = audioRef?.current || {};
       // The meter's frames come every 40 ms while there's sound: an old one is silence, not a
       // level frozen at its last value. No word from it at all while music plays: move anyway.
-      const age = a.at ? now - a.at : Infinity;
+      const age = a.at ? t - a.at : Infinity;
       const live = !!a.active && age < 400;
-      const play = playingRef.current;
-      const fallback = play && age > 1500;
-      const targetLevel = live ? a.level || 0 : fallback ? 0.28 + 0.1 * Math.sin(now * 0.0028) : 0;
-      const targetBass = live ? a.bass || 0 : fallback ? 0.24 + 0.14 * Math.max(0, Math.sin(now * 0.0042)) : 0;
-      const targetMid = live ? a.mid || 0 : fallback ? 0.2 + 0.08 * Math.sin(now * 0.0031 + 1.2) : 0;
-      const targetHigh = live ? a.high || 0 : fallback ? 0.14 + 0.06 * Math.sin(now * 0.0055 + 2.4) : 0;
+      const idle = !live && now.current.playing && age > 1500;
+      const pick = (v, base, amp, speed, off) => (live ? v || 0 : idle ? base + amp * Math.sin(t * speed + off) : 0);
+      s.level = ease(s.level, pick(a.level, 0.28, 0.1, 0.0028, 0), 80, 220);
+      s.bass = ease(s.bass, pick(a.bass, 0.28, 0.08, 0.0042, 0), 60, 180);
+      s.mid = ease(s.mid, pick(a.mid, 0.2, 0.08, 0.0031, 1.2), 80, 220);
+      s.high = ease(s.high, pick(a.high, 0.14, 0.06, 0.0055, 2.4), 450);      // moves the rings: slowly
+      vis = ease(vis, live || idle ? 1 : 0, 220, 420);
+      if (vis < 0.002 && !live && !idle) vis = 0;
+      const want = now.current.accent || JIMMY_SKY;
+      tint = tint ? tint.map((v, i) => ease(v, want[i], 330)) : [...want];
 
-      // Asymmetric audio attack/release: crisp rise when sound enters, graceful decay when sound stops.
-      smoothLevel += (targetLevel - smoothLevel) * (targetLevel > smoothLevel ? 0.2 : 0.085);
-      smoothBass += (targetBass - smoothBass) * (targetBass > smoothBass ? 0.24 : 0.095);
-      smoothMid += (targetMid - smoothMid) * (targetMid > smoothMid ? 0.2 : 0.085);
-      smoothHigh += (targetHigh - smoothHigh) * (targetHigh > smoothHigh ? 0.18 : 0.085);
-
-      const soundOn = live || fallback;
-      const targetVis = soundOn ? 1 : 0;
-      visPresence += (targetVis - visPresence) * (soundOn ? 0.075 : 0.042);
-      if (visPresence < 0.002 && !soundOn) visPresence = 0;
-
-      const want = accentRef.current || JIMMY_SKY;
-      tint = tint ? tint.map((v, i) => v + (want[i] - v) * 0.05) : [...want];
-      const rgb = tint.map(Math.round);
-      const fits = (g) => g && g.cols === cols && g.rows === rows;
-      let ag = fits(artGridRef.current) ? artGridRef.current : null;
-      const k = fadeAt ? Math.min(1, (now - fadeAt) / FADE_MS) : 1;
-      if (k < 1) {
-        const from = fits(fromGrid) ? fromGrid : null;
-        const eased = k * k * (3 - 2 * k);
-        if (ag) ag = blend(from || blank(ag), ag, eased);
-        else if (from) ag = blend(from, blank(from), eased);
+      waves = waves.filter((w) => t - w.t0 < w.dur);
+      if ((live && a.beat && t - beatAt > 220) || (idle && t - beatAt > 1750)) {
+        beatAt = t;
+        if (waves.length < MAX_WAVES) waves.push({ t0: t, dur: 2100, k: live ? Math.min(1, 0.58 + s.bass * 0.65) : 0.66 });
       }
-      shown = ag;
-
-      if (a.beat && now - lastBeat > 220) {
-        lastBeat = now;
-        spawnWave(now, rgb, Math.min(1, 0.58 + smoothBass * 0.65), true);
-      } else if (fallback && now - lastBeat > 1750) {
-        lastBeat = now;
-        spawnWave(now, rgb, 0.66, true);
+      if (!vis) {                         // silence: nothing is lit, so nothing is drawn
+        if (!clean) { g.gl.clear(g.gl.COLOR_BUFFER_BIT); clean = true; }
+        return;
       }
-
-      // Start from clean resting dot grid on pure #07080b black (zero background image layer).
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      ctx.drawImage(base, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      for (let i = waves.length - 1; i >= 0; i--) {
-        if ((now - waves[i].t0) / waves[i].dur >= 1) waves.splice(i, 1);
-      }
-
-      const energy = Math.min(1, smoothLevel * 0.92 + smoothMid * 0.52);
-      const hasAnyEffect = visPresence > 0.004 && (energy > 0.004 || waves.length > 0);
-
-      if (hasAnyEffect) {
-        const t = now * 0.0022;
-        const cx = W * 0.5;
-        const cy = H * 0.5;
-        const ox = 70;
-        const oy = H - 66;
-
-        const activeWaves = waves.map((w) => {
-          const p = (now - w.t0) / w.dur;
-          const front = (1 - Math.pow(1 - p, 2.2)) * w.reach;
-          return {
-            x: w.x,
-            y: w.y,
-            rgb: w.rgb,
-            front,
-            lo: front - w.band * 2,
-            hi: front + w.band * 2,
-            invBand: 1 / w.band,
-            fade: (1 - p) * w.k,
-          };
-        });
-
-        for (let ry = 0; ry < rows; ry++) {
-          const y = GAP / 2 + ry * GAP;
-          const dy = y - cy;
-          const dyo = y - oy;
-          for (let rx = 0; rx < cols; rx++) {
-            const x = x0 + rx * GAP;
-            const idx = ry * cols + rx;
-            const dx = x - cx;
-            const dist = Math.hypot(x - ox, dyo);
-
-            // First-version ambient harmonic audio shimmer + concentric Gaussian beat ripples.
-            const harmonic = Math.sin(dist * 0.016 - t * 2.1 + smoothHigh * 2.0) * 0.5 + 0.5;
-            const waveX = Math.sin(x * 0.011 + t * 1.4) * Math.cos(y * 0.011 - t * 1.1) * 0.5 + 0.5;
-            const shimmer = (harmonic * 0.6 + waveX * 0.4) * energy;
-
-            let ripple = 0;
-            let pushX = 0;
-            let pushY = 0;
-            for (let wi = 0; wi < activeWaves.length; wi++) {
-              const w = activeWaves[wi];
-              const wx = x - w.x;
-              const wy = y - w.y;
-              if (Math.abs(wy) > w.hi || Math.abs(wx) > w.hi) continue;
-              const d = Math.hypot(wx, wy);
-              if (d < w.lo || d > w.hi) continue;
-              const diff = (d - w.front) * w.invBand;
-              const rw = Math.exp(-diff * diff) * w.fade;
-              ripple += rw;
-              if (d > 1) {
-                const p = (rw * 3.2) / d;
-                pushX += wx * p;
-                pushY += wy * p;
-              }
-            }
-
-            // Softly calm dot intensity directly underneath the 3 frameless text lockups so typography stays razor-legible.
-            const cNorm = Math.hypot(dx / 170, (dy - 4) / 56);
-            const centerClear = cNorm >= 1 ? 1 : 0.22 + 0.78 * (cNorm * cNorm);
-            const blNorm = Math.hypot(Math.max(0, x - 40) / 365, Math.max(0, H - 36 - y) / 115);
-            const blClear = x < 410 && y > H - 155 && blNorm < 1 ? 0.08 + 0.92 * (blNorm * blNorm) : 1;
-            const brNorm = Math.hypot(Math.max(0, W - 40 - x) / 475, Math.max(0, H - 36 - y) / 160);
-            const brClear = x > W - 520 && y > H - 200 && brNorm < 1 ? 0.06 + 0.94 * (brNorm * brNorm) : 1;
-            const uiClear = Math.min(centerClear, blClear, brClear);
-
-            const artMask = ag ? ag.mask[idx] : 0;
-            const artLuma = ag ? ag.luma[idx] : 0;
-
-            // First-version outer audio shimmer + concentric beat wave energy & color.
-            const wingE = Math.min(1, shimmer * 0.44 + ripple * 0.88);
-            const wingCol = ripple > shimmer * 0.55 || harmonic > 0.62 ? rgb : JIMMY_VIOLET;
-
-            if (ag && artMask > 0.01) {
-              // Cover-art dots only light up in color when audio waves (shimmer / beat ripples) hit them.
-              const lumaCurve = Math.pow(artLuma, 0.7);
-              const waveHit = shimmer * 0.95 + ripple * 1.15;
-              const artE = artLuma > 0.03
-                ? Math.min(1, waveHit * (0.32 + 0.9 * lumaCurve))
-                : wingE * 0.22;
-
-              const e = (artE * artMask + wingE * (1 - artMask)) * uiClear * visPresence;
-              if (e < 0.008) continue;
-
-              const p = idx * 3;
-              const surge = ripple > 0.12 ? Math.min(38, Math.round(ripple * 28 * visPresence)) : 0;
-              const ar = artLuma > 0.03 ? Math.min(255, ag.rgb[p] + surge) : wingCol[0];
-              const agc = artLuma > 0.03 ? Math.min(255, ag.rgb[p + 1] + surge) : wingCol[1];
-              const ab = artLuma > 0.03 ? Math.min(255, ag.rgb[p + 2] + surge) : wingCol[2];
-
-              const colMix = artLuma > 0.03 ? artMask : artMask * 0.35;
-              const r = Math.round(ar * colMix + wingCol[0] * (1 - colMix));
-              const g = Math.round(agc * colMix + wingCol[1] * (1 - colMix));
-              const b = Math.round(ab * colMix + wingCol[2] * (1 - colMix));
-
-              const artRad = 0.85 + e * (1.35 + 2.2 * lumaCurve);
-              const wingRad = 0.85 + e * 2.05;
-              const radius = artRad * artMask + wingRad * (1 - artMask);
-              // Smooth zero-cliff alpha ramp so dots fade all the way to 0 without popping.
-              const smoothAlpha = Math.min(0.97, Math.pow(e, 0.82) * 0.98);
-              const kPush = (1 - artMask * 0.55) * visPresence;
-
-              ctx.fillStyle = `rgba(${r},${g},${b},${smoothAlpha.toFixed(3)})`;
-              ctx.beginPath();
-              ctx.arc(x + pushX * kPush, y + pushY * kPush, radius, 0, Math.PI * 2);
-              ctx.fill();
-            } else {
-              const e = wingE * uiClear * visPresence;
-              if (e < 0.008) continue;
-              const smoothAlpha = Math.min(0.86, Math.pow(e, 0.85) * 0.92);
-              ctx.fillStyle = rgbStr(wingCol, smoothAlpha);
-              ctx.beginPath();
-              ctx.arc(x + pushX * visPresence, y + pushY * visPresence, 0.85 + e * 2.05, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
-      }
-
-      rafId = requestAnimationFrame(frame);
+      clean = false;
+      draw(t, Math.min(1, s.level * 0.92 + s.mid * 0.52));
     };
 
+    // The GPU can take the context away (sleep, a driver reset, switching graphics cards).
+    const lost = (e) => { e.preventDefault(); g = null; };
+    const restored = () => { g = makeGl(cv); if (g) setup(); };
     size();
-    const onResize = () => {
-      size();
-      if (reduced) drawStatic();
-    };
-    window.addEventListener("resize", onResize);
-
-    if (reduced) {
-      drawStatic();
-      return () => { window.removeEventListener("resize", onResize); };
-    }
-
-    rafId = requestAnimationFrame(frame);
+    window.addEventListener("resize", size);
+    cv.addEventListener("webglcontextlost", lost);
+    cv.addEventListener("webglcontextrestored", restored);
+    if (!reduced) raf = requestAnimationFrame(frame);
     return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(raf);
+      artGridRef.current = null;
+      window.removeEventListener("resize", size);
+      cv.removeEventListener("webglcontextlost", lost);
+      cv.removeEventListener("webglcontextrestored", restored);
     };
   }, [audioRef, reduced]);
 
-  return <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
+  return (
+    <div aria-hidden className="pointer-events-none absolute left-0 top-0 h-screen w-screen overflow-hidden"
+      style={{
+        backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.075) 0.6px, transparent 1.35px)",
+        backgroundSize: `${GAP}px ${GAP}px`,
+        backgroundPosition: `${(window.screen.width % GAP) / 2 - GAP / 2}px 0`,
+      }}>
+      <canvas ref={canvasRef} className="absolute left-0 top-0"
+        style={{ width: window.screen.width, height: window.screen.height }} />
+    </div>
+  );
 }
 
 // 4-bar equalizer responding live to Curtain audio bands (no React re-render per frame).
@@ -513,8 +363,11 @@ function LiveEq({ audioRef, color, active }) {
   useEffect(() => {
     if (!active || reduced) return undefined;
     let rafId = 0;
+    let last = 0;
     const smooth = [0.22, 0.3, 0.25, 0.18];
     const tick = (now) => {
+      const k = 1 - Math.exp(-Math.min(100, now - (last || now)) / 70);     // by time, not by frame
+      last = now;
       const a = audioRef?.current || {};
       const live = !!a.active && now - a.at < 400;
       const targets = live
@@ -531,7 +384,7 @@ function LiveEq({ audioRef, color, active }) {
             0.2 + 0.3 * Math.abs(Math.sin(now * 0.006 + 3.0)),
           ];
       for (let i = 0; i < 4; i++) {
-        smooth[i] += (Math.min(1, targets[i]) - smooth[i]) * 0.25;
+        smooth[i] += (Math.min(1, targets[i]) - smooth[i]) * k;
         const el = barsRef.current[i];
         if (el) el.style.transform = `scaleY(${smooth[i].toFixed(3)})`;
       }
@@ -567,9 +420,12 @@ function MediaCard({ media, audioRef }) {
   const hasDur = Number(media.duration_s) > 0;
   const [pos, setPos] = useState(Number(media.position_s) || 0);
 
+  // A poll's position is up to a second old: only a real seek moves the bar, not every poll.
+  useEffect(() => { setPos(Number(media.position_s) || 0); }, [media.title, media.artist]);
   useEffect(() => {
-    setPos(Number(media.position_s) || 0);
-  }, [media.position_s, media.title, media.artist]);
+    const at = Number(media.position_s) || 0;
+    setPos((p) => (Math.abs(p - at) > 2.5 ? at : p));
+  }, [media.position_s]);
 
   useEffect(() => {
     if (!playing || !hasDur) return undefined;
@@ -594,7 +450,7 @@ function MediaCard({ media, audioRef }) {
         aria-hidden
         className="pointer-events-none absolute -bottom-9 -left-10 -z-10 h-[230px] w-[500px]"
         style={{
-          background: "radial-gradient(ellipse at 0% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.82) 42%, rgba(7,8,11,0) 78%)",
+          background: "radial-gradient(farthest-side at 0% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.8) 55%, rgba(7,8,11,0) 100%)",
         }}
       />
 
@@ -721,7 +577,7 @@ function AmbientCard({ weather }) {
         aria-hidden
         className="pointer-events-none absolute -bottom-9 -right-10 -z-10 h-[230px] w-[580px]"
         style={{
-          background: "radial-gradient(ellipse at 100% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.84) 48%, rgba(7,8,11,0) 78%)",
+          background: "radial-gradient(farthest-side at 100% 100%, rgba(7,8,11,0.97) 0%, rgba(7,8,11,0.82) 60%, rgba(7,8,11,0) 100%)",
         }}
       />
 
@@ -849,7 +705,7 @@ export default function Curtain({ why, busy, audioRef, media: now, weather }) {
           aria-hidden
           className="pointer-events-none absolute -inset-x-24 -inset-y-12 -z-10"
           style={{
-            background: "radial-gradient(ellipse at center, rgba(7,8,11,0.84) 0%, rgba(7,8,11,0.46) 48%, rgba(7,8,11,0) 76%)",
+            background: "radial-gradient(farthest-side, rgba(7,8,11,0.84) 0%, rgba(7,8,11,0.46) 60%, rgba(7,8,11,0) 100%)",
           }}
         />
         <EyeOff size={30} className="mx-auto text-neutral-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]" />

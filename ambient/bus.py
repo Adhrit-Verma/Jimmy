@@ -1278,7 +1278,7 @@ class ContextBus:
         if self._voice:                    # D35: the volume you asked for last time
             self._voice.volume = int(mem.setting("voice_volume", config.VOICE_VOLUME))
             self._voice.muted = mem.setting("voice_muted") == "1"
-        self._api = OverlayAPI({"state": self.overlay_state, "pause": self.pause,
+        self._api = OverlayAPI({"state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
                                 "resume": self.resume, "dismiss": self.dismiss,   # (minutes|by): api.py names the source
                                 "post_ask": lambda b: self._asker.ask(str(b.get("q", "")).strip(), "typed")
                                 if str(b.get("q", "")).strip() else None,

@@ -57,6 +57,7 @@ let timeline = null;
 // were last shown: the overlay's answer, or the timeline window.
 let target = "overlay";
 let curtain = false;
+let boundsTimer = null;
 let quitting = false;
 
 // Stage 5: the recall timeline. A normal, focusable window (unlike the overlay),
@@ -209,7 +210,10 @@ function send(event) {
       curtain = on;
       // Down: cover the whole display, taskbar included. Up: back to the work area.
       const d = screen.getPrimaryDisplay();
-      win.setBounds(on ? d.bounds : d.workArea);
+      // 2.2.5: going up, only after the fade; resizing under it cut the fade off at the taskbar.
+      clearTimeout(boundsTimer);
+      if (on) win.setBounds(d.bounds);
+      else boundsTimer = setTimeout(() => !win.isDestroyed() && win.setBounds(d.workArea), 450);
       if (on) fetchCurtainWeather();
     }
   }

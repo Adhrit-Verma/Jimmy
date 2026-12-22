@@ -400,7 +400,10 @@ class MediaWatcher:
     def _run(self) -> None:
         while not self._stop.is_set():
             try:
+                before = _spotify_window()
                 cur = active_media(now_playing(with_art=True))
+                if self._stop.is_set():
+                    return                     # the curtain went up while Windows was answering
                 # Between two tracks Windows reports nothing for a moment: that isn't "stopped".
                 self._gone = 0 if cur else self._gone + 1
                 if self._gone == 1 and self._last_sig is not None:
@@ -416,8 +419,13 @@ class MediaWatcher:
                     self._last_sig, self._sent_at = sig, time.monotonic()
                     self.on_change(cur)
             except Exception:
-                pass
-            self._stop.wait(self.interval_s)
+                before = None
+            # Asking Windows starts a PowerShell; Spotify's window title is free to read, so a new
+            # song is asked about at once instead of up to 3 s into it.
+            until = time.monotonic() + self.interval_s
+            while time.monotonic() < until and not self._stop.wait(0.25):
+                if _spotify_window() != before:
+                    break
 
 
 def line(rows: list[dict]) -> str:

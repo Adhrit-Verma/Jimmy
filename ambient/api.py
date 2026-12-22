@@ -85,6 +85,10 @@ class OverlayAPI:
                 print("[overlay] connected", flush=True)
                 try:
                     api._send(self.wfile, {"type": "state", **api.hooks["state"]()})
+                    # 2.2.5: an overlay that comes up under the curtain missed the song it says
+                    song = api.hooks.get("curtain_media", lambda: None)()
+                    if song:
+                        api._send(self.wfile, {"type": "curtain_media", "media": song})
                     while True:
                         try:
                             api._send(self.wfile, q.get(timeout=15))

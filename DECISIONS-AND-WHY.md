@@ -3132,3 +3132,30 @@ models to measure; learning a window's layout from failures, and a small model t
 The site's "It acts" section shows the new behaviour with the app's own cursor motion; the benchmark page
 has the real-window numbers and the weak spots, and the security page says that box contents and window
 text go to the chosen model during a task.
+
+## D80 — 2.2.5: smooth, measured frame by frame
+
+2.2.4 was meant to fix the pill and the curtain, was checked with still pictures, and still wasn't
+smooth. This time the real page ran in a transparent window on the owner's laptop (Radeon, 1080p,
+165 Hz) with every frame's gap and the pill's width logged.
+
+| | 2.2.4 | 2.2.5 |
+|---|---|---|
+| curtain with music | 99 fps, 8.7 ms of script a frame | 165 fps, 0.1 ms |
+| longest frame as the curtain comes down | 115 ms | 36 ms |
+| longest frame as the pill first opens | 55 ms | 12 ms |
+| biggest jump of the pill's width in one frame | 300 px | 39 px |
+
+- **The dots are WebGL points.** ~6,000 `arc()` + `fill()` a frame in script can't fit a 6 ms frame.
+  The cover is a texture, a song change mixes two of them on the graphics card, and a change during a
+  change starts from what's on screen. Considered: capping at 60 fps (still 8.7 ms a frame, a hot
+  laptop) and a full-screen fragment shader (every pixel instead of every dot).
+- **Easing by time.** A fixed share per frame ran 2.7x faster at 165 Hz than at 60. Dot colours slide
+  instead of switching; up to 10 waves live at once (the 5th used to delete the 1st in mid-screen).
+- **The pill's width skips React state** and all its shape shares one gentler curve. Leaving text fades.
+- **First-use cost is paid unseen**: fonts and the shader are drawn once, invisibly, 0.7 s after start.
+- **`backdrop-filter` is gone from `.glass`**: 94 % opaque, over a transparent window, it blurred nothing.
+- **Sound is brought to one loudness** (`audio.auto_gain`): Windows hands over the player's own volume,
+  so Spotify at 5 % barely moved a dot, and loud music held the level at 1.0, unmoving. That's the likeliest "doesn't work properly at the start".
+- **Spotify's window title is the cheap signal** for when to ask Windows about the song; an overlay
+  that connects under the curtain is told the song at once.

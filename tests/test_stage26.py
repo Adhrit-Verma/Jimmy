@@ -94,6 +94,39 @@ def test_curtain_meter_fft_and_beat():
     assert h_out["high"] > h_out["bass"] and h_out["high"] > h_out["mid"], h_out
 
 
+def test_quiet_music_moves_the_curtain_as_much_as_loud():
+    def level(vol):
+        loud = 0.0
+        for _ in range(5):
+            gain, loud = audio.auto_gain(vol, loud)
+        return vol * gain
+    assert abs(level(0.13) - level(0.006)) < 0.02, (level(0.13), level(0.006))
+    assert level(0.5) * 5 < 0.8, level(0.5)                # loud: `level` (rms * 5) isn't pinned at 1
+    assert audio.auto_gain(0.0001, 0.0)[0] == 1.0          # noise isn't music
+    gain, _ = audio.auto_gain(0.01, 0.13)                  # a quiet passage stays quiet
+    assert gain < 1.1, gain
+
+
+def test_a_new_song_is_asked_about_at_once():
+    """Asking Windows is slow, so it's done every few seconds; Spotify's title says when to ask now."""
+    import time
+    title, asked, real = ["A"], [], (media.now_playing, media._spotify_window)
+    media.now_playing = lambda with_art=False: asked.append(time.monotonic()) or []
+    media._spotify_window = lambda windows=None: {"title": title[0]}
+    w = media.MediaWatcher(lambda m: None, interval_s=30)
+    try:
+        w.start()
+        time.sleep(0.4)
+        title[0] = "B"
+        t = time.monotonic()
+        while len(asked) < 2 and time.monotonic() - t < 3:
+            time.sleep(0.02)
+        assert len(asked) == 2 and asked[1] - t < 1, asked
+    finally:
+        w.stop()
+        media.now_playing, media._spotify_window = real
+
+
 def test_clean_cover_art_trims_black_bars():
     import base64
     from PIL import Image

@@ -892,6 +892,14 @@ def analyze_pcm(samples: np.ndarray, sample_rate: int, avg_bass: float = 0.0) ->
     }, new_avg
 
 
+def auto_gain(rms: float, loud: float) -> tuple[float, float]:
+    """(gain, loud) that brings what's playing to one loudness, so the curtain moves as much for a
+    player turned down to 5 % as for a loud one (which held the level at its maximum, unmoving). `loud` jumps up at once and sinks over ~8 s, so
+    a song's own quiet parts stay quiet. Never lifts plain noise (gain <= 40, below 0.0003 none)."""
+    loud = max(rms, loud * 0.995)
+    return (1.0 if loud < 0.0003 else min(40.0, 0.13 / loud)), loud
+
+
 class CurtainMeter:
     """WASAPI output loopback audio-reactive meter for the privacy curtain.
 
@@ -945,7 +953,7 @@ class CurtainMeter:
                 input_device_index=lb["index"],
                 frames_per_buffer=chunk,
             )
-            avg_bass = 0.0
+            avg_bass = loud = 0.0
             silent_since: float | None = None
             sent_idle = False
             heard = time.monotonic()
@@ -973,7 +981,8 @@ class CurtainMeter:
                 arr = np.frombuffer(raw, dtype=np.float32)
                 if ch > 1 and arr.size >= ch:
                     arr = arr[: (arr.size // ch) * ch].reshape(-1, ch).mean(axis=1)
-                lvl, avg_bass = analyze_pcm(arr, rate, avg_bass)
+                gain, loud = auto_gain(float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0, loud)
+                lvl, avg_bass = analyze_pcm(np.clip(arr * gain, -1.0, 1.0), rate, avg_bass)
                 now = time.monotonic()
                 if lvl["active"]:
                     silent_since = None
