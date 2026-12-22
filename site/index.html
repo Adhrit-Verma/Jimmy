@@ -48,16 +48,22 @@
   <div class="wrap hero-head">
     <a class="chip-new" href="/changelog/"><span class="dot" aria-hidden="true"></span>Jimmy 2.0<span class="sep" aria-hidden="true"></span>now it finishes the whole task</a>
     <h1 data-words-in>Your PC forgets. <i>Jimmy remembers.</i></h1>
-    <p class="lede">A quiet assistant for Windows. It remembers what you saw and heard, finds it when you ask out loud, and the rest of the time says nothing.</p>
+    <p class="lede">Jimmy is a free assistant for Windows. It keeps a private, searchable memory of what you saw and heard on your PC, answers when you ask out loud, does things in your apps when you tell it to, and stays quiet the rest of the time.</p>
     <div class="cta">
       <a class="btn btn-sky" data-magnet href="#get"><svg class="i"><use href="#i-down"/></svg>Get Jimmy</a>
       <button type="button" class="btn btn-wash" data-play-film><svg class="i"><use href="#i-play"/></svg>Watch the film</button>
       <a class="btn btn-wash" href="https://github.com/Adhrit-Verma/Jimmy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
     </div>
+    <ul class="does" aria-label="What Jimmy does">
+      <li class="t-vio"><span class="disc"><svg class="i"><use href="#i-history"/></svg></span><div><b>It remembers</b><p>The text of the windows you use and the speech near your mic, kept on your PC.</p></div></li>
+      <li class="t-sky"><span class="disc"><svg class="i"><use href="#i-mic"/></svg></span><div><b>You ask out loud</b><p><em>"Jimmy, what was that fellowship I saw on Tuesday?"</em> It shows the page and answers.</p></div></li>
+      <li class="t-eme"><span class="disc"><svg class="i"><use href="#i-target"/></svg></span><div><b>It does things</b><p><em>"Jimmy, dark mode on and volume to 70."</em> Done with its own cursor, never your mouse.</p></div></li>
+    </ul>
     <ul class="facts">
+      <li><svg class="i"><use href="#i-gauge"/></svg>Under 1% CPU</li>
+      <li><svg class="i"><use href="#i-pulse"/></svg>Pause any time: Ctrl + Alt + J</li>
       <li><svg class="i"><use href="#i-shield"/></svg>Captures stay on your PC</li>
-      <li><svg class="i"><use href="#i-lang"/></svg>English and Hindi</li>
-      <li><svg class="i"><use href="#i-check"/></svg>Free, MIT licensed</li>
+      <li><svg class="i"><use href="#i-check"/></svg>Free and open source</li>
     </ul>
   </div>
   <div class="wrap">
@@ -231,6 +237,28 @@
 </section>
 
 <!-- quiet -->
+<!-- how heavy, and how to turn it off -->
+<section class="light" id="light" data-tone="emerald" data-status="Light" aria-labelledby="light-h">
+  <div class="wrap">
+    <div class="head-c" data-reveal>
+      <p class="eyebrow">Light</p>
+      <h2 id="light-h">Barely there, and <i>off in one key.</i></h2>
+      <p class="lede">Jimmy doesn't film your screen. It reads a window's text only when the screen changes, and saves one small blurred picture of that moment. Background work runs in Windows' efficiency mode and slows down on battery.</p>
+    </div>
+    <div class="nums">
+      <article data-reveal><p>CPU, averaged over a minute of use</p><b><span data-count="0.7">0.7</span><small>%</small></b><p class="fine">Of the whole processor, 16 threads.</p></article>
+      <article data-reveal><p>Memory in use</p><b><span data-count="614">614</span><small>MB</small></b><p class="fine">The Balanced profile. Lite needs less.</p></article>
+      <article data-reveal><p>Graphics memory</p><b>~<span data-count="1">1</span><small>GB</small></b><p class="fine">The speech model, on an NVIDIA GPU. Without one, it runs on the processor.</p></article>
+      <article data-reveal><p>Disk, per active hour</p><b><span data-count="30">30</span>–<span data-count="85">85</span><small>MB</small></b><p class="fine">You set how many days to keep and a size cap.</p></article>
+    </div>
+    <p class="fine center">Measured with Jimmy 2.2.5 running on the laptop it was built on (Ryzen 7 7840HS, RTX 4050), plugged in. The Full profile also runs local AI models, which take about 3 GB of graphics memory while in use and let go a few minutes after.</p>
+    <ol class="steps offways">
+      <li data-reveal><span><svg class="i"><use href="#i-pulse"/></svg></span><h3>Ctrl + Alt + J</h3><p>Pauses for two hours; press again to resume. The pill turns amber and counts down.</p></li>
+      <li data-reveal><span><svg class="i"><use href="#i-mic"/></svg></span><h3>"Jimmy, pause for 15 minutes"</h3><p>Any length you say. While paused nothing is stored, and the mic only listens for "Jimmy, resume".</p></li>
+      <li data-reveal><span><svg class="i"><use href="#i-x"/></svg></span><h3>Quit</h3><p>From the pill. Quit means quit: nothing keeps running. Start with Windows is a switch in Settings.</p></li>
+    </ol>
+  </div>
+</section>
 <section class="quiet" id="quiet" data-tone="rose" data-status="Staying quiet" aria-labelledby="quiet-h">
   <div class="wrap">
     <div class="head-c" data-reveal>
@@ -297,6 +325,24 @@
 </section>
 
 <!-- fixes itself -->
+<!-- trust -->
+<section class="trust" id="trust" data-tone="emerald" data-status="Open" aria-labelledby="trust-h">
+  <div class="wrap">
+    <div class="head-c" data-reveal>
+      <p class="eyebrow">Trust</p>
+      <h2 id="trust-h">Don't take our word. <i>Check it.</i></h2>
+      <p class="lede">Something that sees your screen should be easy to inspect. Here is what Jimmy does to earn that, and what it doesn't do yet.</p>
+    </div>
+    <div class="trustgrid">
+      <article data-reveal><h3>Every line is public</h3><p>The code, every design decision and the evidence behind it are open, under the MIT license. Each setup is built from that public code on GitHub's own servers, tested on a clean Windows machine, and published with its SHA-256 checksum.</p></article>
+      <article data-reveal><h3>No account, no server of ours</h3><p>Nothing reaches Jimmy's author unless you switch on sharing or press "Send a report". Your words go only to the AI provider you choose, and only when you ask something. With no key, nothing leaves at all.</p></article>
+      <article data-reveal><h3>What is encrypted</h3><p>Your API keys and, if you ask Jimmy to remember it, your face template, both with Windows' DPAPI: only your Windows account on that PC can read them.</p></article>
+      <article data-reveal class="warn"><h3>What isn't, yet</h3><p>Captures are not encrypted by Jimmy. They sit in the data folder you chose, readable by your Windows account. To encrypt them, turn on Windows' device encryption or BitLocker for that drive. The setup isn't code-signed yet either, which is why Windows warns.</p></article>
+    </div>
+    <p class="center"><a class="more" href="/security/">How it decides what to keep, send and do</a></p>
+  </div>
+</section>
+
 <section class="act-sec" id="fix" data-tone="amber" data-status="Fixing it" aria-labelledby="fix-h">
   <div class="wrap split flip">
     <div class="copy" data-reveal>
@@ -349,10 +395,11 @@
       <p class="lede">One setup file. No Python, no Node, no admin rights, on any drive. From 1.0.1 on it updates itself.</p>
     </div>
     <ol class="steps">
-      <li data-reveal><span>1</span><h3>Download the setup</h3><p>The latest <code>Jimmy-Setup</code> (about 170 MB) from the Releases page on GitHub. It isn't code-signed yet, so Windows warns: More info, then Run anyway.</p></li>
+      <li data-reveal><span>1</span><h3>Download the setup</h3><p>The latest <code>Jimmy-Setup</code> from the Releases page on GitHub. It isn't code-signed yet, so Windows warns: More info, then Run anyway.</p></li>
       <li data-reveal><span>2</span><h3>Say how much it may use</h3><p>Lite (about 2.5 GB), Balanced (about 4.5 GB) or Full (about 11 GB, with local AI), and where to keep your data. A free Gemini or NVIDIA key is optional.</p></li>
       <li data-reveal><span>3</span><h3>Say "Jimmy"</h3><p>The pill at the top of your screen shows what it's doing, and its Help tab lists things to try.</p></li>
     </ol>
+    <details class="why-size" data-reveal><summary>Why is the setup about 170 MB?</summary><p>About 84 % of it is Electron, the browser engine that draws Jimmy's pill and windows (VS Code and Discord are built on it too). The rest is the face detector used for blurring (38 MB) and the tool that installs Jimmy's own Python (33 MB). Jimmy's own code is under 1.5 MB, which is why most updates download about 0.5 MB. During setup it then downloads Python, its packages and the speech model: about 2.5, 4.5 or 11 GB for Lite, Balanced or Full.</p></details>
     <p class="get-cta"><a class="btn btn-sky" href="/docs/#install">Install guide</a><a class="btn btn-wash" href="/docs/#source">Build from source</a></p>
   </div>
 </section>
@@ -365,6 +412,9 @@
       <details><summary>Does Jimmy send my screen to the cloud?</summary><p>Not continuously. Captures stay on your PC. When you ask a question, the evidence shown with the answer (at most 6,000 characters) goes to the model provider you chose, and a question about your screen also sends that window's latest picture, faces already blurred. When you ask it to do something in an app, it may also send that window's buttons, boxes and text. Without a key, nothing is sent. <a href="/security/#leaves">The full list</a>.</p></details>
       <details><summary>Is it watching me?</summary><p>Not while you work. By default the camera opens only after 90 seconds without keyboard or mouse, looks for up to six seconds, and lets go. You can switch it off or choose "always", and a call, OBS or the Camera app get it first.</p></details>
       <details><summary>Does it send you anything?</summary><p>Only if you ask it to. "Help improve Jimmy" is off by default and sends daily numbers. A diagnostic report goes only when you press its button, and it includes your last 80 requests and Jimmy's answers, with your user name hidden. <a href="/privacy/">Privacy</a>.</p></details>
+      <details><summary>How heavy is it?</summary><p>On the laptop it was built on, with Jimmy 2.2.5 running: 0.7 % CPU averaged over a minute, 614 MB of memory, about 1 GB of graphics memory for the speech model, and 30 to 85 MB of disk per active hour (you set a cap). <a href="#light">More</a>.</p></details>
+      <details><summary>How do I turn it off for a while?</summary><p>Press Ctrl + Alt + J to pause for two hours, or say "Jimmy, pause for 15 minutes" (any length). Nothing is stored while paused. Press the key again, or say "Jimmy, resume", to start again. To stop it completely, quit from the pill.</p></details>
+      <details><summary>Is my data encrypted?</summary><p>Your API keys and your face template are encrypted with Windows' DPAPI. Captures are not encrypted by Jimmy: they're protected by your Windows account, and Windows' device encryption or BitLocker encrypts the whole drive. <a href="#trust">What else it does to earn trust</a>.</p></details>
       <details><summary>Does it work without an API key?</summary><p>Yes. Capture, search, the timeline, insights and cards all run on your PC. Without a key, an answer shows what search found instead of speaking it.</p></details>
       <details><summary>Can it click and type on its own?</summary><p>Only when you asked. If it's sure what you meant and the step can be undone, it shows its cursor, gives you a moment to say "stop", and goes on. If not, it asks, and one "yes" covers the rest of that task. Anything that can't be undone always asks on its own.</p></details>
       <details><summary>Does it record other people?</summary><p>The mic hears the room, so speech near it is transcribed. The other side of a call is never captured, faces in screenshots are blurred, and only counts are kept.</p></details>
