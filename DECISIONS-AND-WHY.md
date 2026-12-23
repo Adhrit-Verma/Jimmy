@@ -3223,3 +3223,22 @@ old; new 0.74 % and 0.91 % (8 stretches of speech), and 2.37 % in a run that sha
 The site keeps its 2.2.5 numbers until an installed 2.3.0 is measured.
 
 **Left for the owner:** a code-signing certificate, and whether the setup should download the face models.
+
+---
+
+## D83 — An update's packages wait for the network; what signing would really take (2026-12-23)
+
+**Updates.** 2.3.0 is a rare update that needs a new package (sqlcipher3). One failed download, such as
+at sign-in before Wi-Fi is up, opened the first-run setup. Now four tries over a minute. CI's patch
+test takes the package away and marks the list as changed, so that path is tested on a clean machine.
+
+**2.3.0's conversion, on the owner's crashed copy** (private copies, deleted after): `ambient.db`
+17,966 rows in 0.31 s, `jimmy.db` with 276 KB left in its log in 0.12 s, 200 screenshots in 1.9 s; every
+row and picture identical.
+
+**Signing, checked against the terms.** SignPath Foundation is free, but asks for "verifiable
+reputation" (the repo is three months old with one star), manual approval of every release (ours publish
+themselves) and publishes under its own name. Microsoft's Artifact Signing reportedly takes no new
+individuals. Certum sells an open-source certificate to individuals (about EUR 69), in the person's
+legal name; signing from GitHub's servers is unconfirmed. And a signature alone doesn't remove the
+warning: SmartScreen wants download reputation, for EV certificates too. So: not now; again when the project has users.

@@ -383,7 +383,7 @@ human call before it moves into a stage. When one is adopted, log it in
 - **Retention policy** sized from a real day. Probably: keep text forever, age
   out thumbnails.
 - **An export or backup that opens elsewhere**, now that captures are encrypted for one account (D82).
-- **Code-signing the setup**: needs a certificate and a verified identity (the owner's call).
+- **Code-signing the setup** (D83, the owner's call): not free yet, and it doesn't clear the warning by itself.
 - **A smaller download**: Electron is 84 % of it; the face models (38 MB) could come during setup.
 - **Recording indicator + per-call opt-out**, required before loopback is enabled.
 

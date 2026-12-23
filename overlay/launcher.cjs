@@ -325,7 +325,13 @@ async function updatePackages() {
                            UV_PYTHON_PREFERENCE: "only-managed", UV_NO_CONFIG: "1" });
   const locks = ["-r", path.join(CODE, "requirements.lock"), ...(info.gpu ? ["-r", path.join(CODE, "requirements-gpu.lock")] : [])];
   log(`update: packages changed (${info.lock} -> ${lockHash(!!info.gpu)})`);
-  if (await run(UV, ["pip", "install", "--python", PY, "--require-hashes", "--no-config", ...locks], { env: uvEnv }) !== 0) return false;
+  // D83: at sign-in the network may not be up yet; one failure used to open the first-run setup.
+  for (const wait of [5, 15, 40, 0]) {
+    if (await run(UV, ["pip", "install", "--python", PY, "--require-hashes", "--no-config", ...locks], { env: uvEnv }) === 0) break;
+    if (!wait) return false;
+    log(`update: packages not installed, again in ${wait} s`);
+    await new Promise((r) => setTimeout(r, wait * 1000));
+  }
   fs.writeFileSync(READY, JSON.stringify({ ...info, lock: lockHash(!!info.gpu), updated: new Date().toISOString() }, null, 1));
   await run(UV, ["cache", "clean"], { env: uvEnv });
   return true;

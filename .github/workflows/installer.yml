@@ -147,6 +147,10 @@ jobs:
           $sha = (Get-FileHash "$up\patch.zip" -Algorithm SHA256).Hash.ToLower()
           @{ version = '999.0.1'; file = "$up\patch.zip"; sha256 = $sha; kind = 'patch' } | ConvertTo-Json | Set-Content -Encoding ascii "$up\pending.json"
           Add-Content D:\Apps\Jimmy\resources\jimmy\ambient\selfcheck.py '# stale line: a patch replaces this file'
+          # D83: and one that needs a new package: take one away and say the package list changed.
+          $site = 'D:\JimmyData\runtime\venv\Lib\site-packages'
+          Remove-Item "$site\sqlcipher3*" -Recurse -Force
+          (Get-Content D:\JimmyData\runtime\ready.json -Raw) -replace '"lock": "[^"]*"', '"lock": "older"' | Set-Content -Encoding ascii D:\JimmyData\runtime\ready.json
           Start-Process D:\Apps\Jimmy\Jimmy.exe
           $deadline = (Get-Date).AddSeconds(120)
           do { Start-Sleep 3
@@ -156,6 +160,7 @@ jobs:
           "patch update: code replaced: $(-not $stale); Jimmy's Python running: $py"
           Get-Content D:\Apps\Jimmy\setup.log -Tail 4 -ErrorAction SilentlyContinue
           if ($stale) { throw "the patch wasn't applied" }
+          if (-not (Test-Path "$site\sqlcipher3\__init__.py")) { throw "the update didn't install its new package" }
           if ($py -eq 0) { throw "Jimmy didn't start again after the patch" }
           Get-Process | Where-Object { $_.Path -like 'D:\Apps\Jimmy\*' -or $_.Path -like 'D:\JimmyData\runtime\*' } | Stop-Process -Force
           Start-Sleep 3
