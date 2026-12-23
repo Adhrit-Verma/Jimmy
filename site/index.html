@@ -29,7 +29,6 @@
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
   <symbol id="i-lang" viewBox="0 0 24 24"><path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
 </defs></svg>
-
 <canvas id="dots" aria-hidden="true"></canvas>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
@@ -43,112 +42,81 @@
 
 <main id="main">
 
-<!-- hero + the film -->
-<section class="hero" data-tone="idle" data-status="On">
-  <div class="wrap hero-head">
-    <a class="chip-new" href="/changelog/"><span class="dot" aria-hidden="true"></span>Jimmy 2.0<span class="sep" aria-hidden="true"></span>now it finishes the whole task</a>
-    <h1 data-words-in>Your PC forgets. <i>Jimmy remembers.</i></h1>
-    <p class="lede">Jimmy is a free assistant for Windows. It keeps a private, searchable memory of what you saw and heard on your PC, answers when you ask out loud, does things in your apps when you tell it to, and stays quiet the rest of the time.</p>
-    <div class="cta">
-      <a class="btn btn-sky" data-magnet href="#get"><svg class="i"><use href="#i-down"/></svg>Get Jimmy</a>
-      <button type="button" class="btn btn-wash" data-play-film><svg class="i"><use href="#i-play"/></svg>Watch the film</button>
-      <a class="btn btn-wash" href="https://github.com/Adhrit-Verma/Jimmy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
+<!-- The first screen is a memory: Jimmy's own bars, one per moment of a week. A question lights one up. -->
+<section class="hero" id="top" data-tone="sky" data-status="On" data-name="The first screen">
+  <div class="wrap">
+    <h1 data-words-in><span class="forgets">Your PC forgets.</span> <i>Jimmy remembers.</i></h1>
+    <div class="hero-row">
+      <p class="lede">A free assistant for Windows. It remembers what you saw and heard, answers when you ask out loud, and does things in your apps.</p>
+      <div class="hero-act">
+        <div class="cta">
+          <a class="btn btn-sky" data-magnet href="#get"><svg class="i"><use href="#i-down"/></svg>Get Jimmy</a>
+          <button type="button" class="btn btn-wash" data-play-film><svg class="i"><use href="#i-play"/></svg>Watch the film</button>
+        </div>
+        <a class="quietlink" href="https://github.com/Adhrit-Verma/Jimmy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
+      </div>
     </div>
-    <ul class="does" aria-label="What Jimmy does">
-      <li class="t-vio"><span class="disc"><svg class="i"><use href="#i-history"/></svg></span><div><b>It remembers</b><p>The text of the windows you use and the speech near your mic, kept on your PC.</p></div></li>
-      <li class="t-sky"><span class="disc"><svg class="i"><use href="#i-mic"/></svg></span><div><b>You ask out loud</b><p><em>"Jimmy, what was that fellowship I saw on Tuesday?"</em> It shows the page and answers.</p></div></li>
-      <li class="t-eme"><span class="disc"><svg class="i"><use href="#i-target"/></svg></span><div><b>It does things</b><p><em>"Jimmy, dark mode on and volume to 70."</em> Done with its own cursor, never your mouse.</p></div></li>
-    </ul>
-    <ul class="facts">
-      <li><svg class="i"><use href="#i-gauge"/></svg>Under 1% CPU</li>
-      <li><svg class="i"><use href="#i-pulse"/></svg>Pause any time: Ctrl + Alt + J</li>
-      <li><svg class="i"><use href="#i-shield"/></svg>Captures stay on your PC</li>
-      <li><svg class="i"><use href="#i-check"/></svg>Free and open source</li>
-    </ul>
   </div>
+  <div class="week" id="week">
+    <canvas id="weekbars" role="img" aria-label="A week of invented moments drawn as thin bars. A question about Tuesday lights up the one bar it came from."></canvas>
+    <div class="found" id="found"><small id="found-when">Tue 15:02 · Chrome</small><b id="found-what">Northwind Fellowship, how to apply</b><span id="found-note">It closes on Friday.</span></div>
+    <div class="wrap week-ask">
+      <button type="button" class="askpill" id="week-ask" aria-label="Ask another example question"><span class="dot" aria-hidden="true"></span><b>Jimmy,</b><span id="week-q">what was that fellowship I saw on Tuesday?</span></button>
+      <p class="fine">An invented week. Tap the question for another.</p>
+    </div>
+  </div>
+</section>
+
+<section class="film-sec" id="watch" data-tone="violet" data-status="Showing you" data-name="The film" aria-label="The film">
   <div class="wrap">
     <figure class="film" id="film">
-      <video data-loop data-src="/video/teaser.mp4" poster="/video/film.jpg" preload="none" muted playsinline aria-label="The first seconds of the Jimmy film: Is it on? Is it listening? Is it watching? Then Jimmy's status dock."></video>
-      <button type="button" class="film-play" data-play-film aria-label="Watch the Jimmy film with sound, 1 minute 1 second">
-        <span class="film-btn"><span class="film-ico"><svg class="i"><use href="#i-play"/></svg></span>Watch with sound<span class="film-len">1:01</span></span>
+      <video data-loop data-src="/video/teaser.mp4" poster="/video/film.jpg" preload="none" muted playsinline aria-label="The first seconds of the Jimmy film: Jimmy remembers what you saw and heard, answers when you ask, and does things in your apps."></video>
+      <button type="button" class="film-play" data-play-film aria-label="Watch the Jimmy film with sound, 1 minute 6 seconds">
+        <span class="film-btn"><span class="film-ico"><svg class="i"><use href="#i-play"/></svg></span>Watch with sound<span class="film-len">1:06</span></span>
       </button>
     </figure>
   </div>
 </section>
 
-<!-- the three questions, then the dock -->
-<section class="shows" id="shows" data-tone="idle" data-status="On" aria-labelledby="shows-h">
+<!-- the three questions, then the dock as the app draws it -->
+<section class="shows" id="shows" data-tone="idle" data-status="On" data-name="Is it listening?" aria-labelledby="shows-h">
   <div class="shows-pin wrap">
     <div class="qs" aria-hidden="true">
       <p class="qs-pre">Is it</p>
       <p class="qs-words"><span data-q="0" class="t-eme">on<em>?</em></span><span data-q="1" class="t-sky">listening<em>?</em></span><span data-q="2" class="t-vio">watching<em>?</em></span></p>
     </div>
     <div class="shows-answer">
-      <h2 id="shows-h">You never have to guess. <i>It shows you.</i></h2>
-      <p class="lede">Say <em>"Jimmy, show status"</em> and the status dock answers all three. Try it: these switches work.</p>
-
-      <div class="dock" id="dock">
-        <div class="dock-head"><span class="disc t-sky"><svg class="i"><use href="#i-gauge"/></svg></span><b>Jimmy, right now</b><span class="ok" id="dock-state"><svg class="i"><use href="#i-check"/></svg><span>All working</span></span></div>
-        <div class="tiles">
-          <article class="tile" id="t-listen">
-            <header><span class="disc t-sky"><svg class="i"><use href="#i-mic"/></svg></span>Listening<span class="ring" aria-hidden="true"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="ring-fill" cx="18" cy="18" r="15"/></svg></span></header>
-            <b data-f="title">Just talk · 31s</b><p data-f="sub">No need to say its name.</p>
-            <button type="button" class="mini" data-act="pause">Pause</button>
-          </article>
-          <article class="tile" id="t-cam">
-            <header><span class="disc t-eme"><svg class="i"><use href="#i-cam"/></svg></span>Camera<button type="button" class="switch" role="switch" aria-checked="true" aria-label="Camera" data-act="cam"><span></span></button></header>
-            <b data-f="title">Off while you work</b><p data-f="sub">Looks again in 4:00, only if you're away.</p>
-            <button type="button" class="mini" data-act="why">Why?</button>
-          </article>
-          <article class="tile">
-            <header><span class="disc t-vio"><svg class="i"><use href="#i-brain"/></svg></span>Brain</header>
-            <b class="mono-ish">gemini-3.5-flash-lite</b><p data-f="ago">answered just now</p>
-            <p class="tile-note">Names the model that really answered, and when a backup stepped in.</p>
-          </article>
-          <article class="tile">
-            <header><span class="disc t-sky"><svg class="i"><use href="#i-cpu"/></svg></span>Jimmy's load</header>
-            <b><span id="load-cpu">3</span>% CPU · 2.3 GB</b><p>voice, memory and screen</p>
-            <svg class="spark" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true"><polyline id="spark" points="0,30 20,26 40,32 60,18 80,27 100,10 120,28 140,22 160,30"/></svg>
-          </article>
-          <article class="tile" id="t-upd">
-            <header><span class="disc t-amb"><svg class="i"><use href="#i-down"/></svg></span>Update</header>
-            <b data-f="title">0.5 MB patch · 62%</b><p data-f="sub">Downloading in the background.</p>
-            <div class="prog" aria-hidden="true"><i data-f="bar"></i></div>
-          </article>
-          <article class="tile" id="t-cap">
-            <header><span class="disc t-eme"><svg class="i"><use href="#i-pulse"/></svg></span>Capture</header>
-            <b data-f="title">Remembering</b><p data-f="sub"><span id="screens">214</span> screens kept since start</p>
-            <button type="button" class="mini" data-act="curtain">Curtain</button>
-          </article>
-        </div>
-        <div class="dock-curtain" id="dock-curtain" aria-hidden="true"><svg class="i"><use href="#i-x"/></svg><b>Privacy curtain</b><small>Nothing is captured while it's down.</small></div>
+      <div>
+        <h2 id="shows-h">You never have to guess.</h2>
+        <p class="lede">Say <em>"Jimmy, show status"</em>. The switches here work, so try them.</p>
+        <p class="fine" id="dock-hint" aria-live="polite">Example values. The real one shows your own PC's.</p>
       </div>
-      <p class="fine center" id="dock-hint" aria-live="polite">Example values. The real dock shows your own PC's.</p>
+      <div class="dock" id="dock">
+        <div class="dock-head"><span class="dot" aria-hidden="true"></span><b id="dock-state">All good</b><small>v2.3.0</small></div>
+        <div class="dock-upd" id="t-upd"><p><svg class="i"><use href="#i-down"/></svg><span data-f="title">Downloading v2.3.1</span><em data-f="sub">62%</em></p><div class="prog" aria-hidden="true"><i data-f="bar"></i></div></div>
+        <ul>
+          <li id="t-listen"><svg class="i t-sky"><use href="#i-mic"/></svg><span>Listening</span><b data-f="title">Just talk · 31s</b><button type="button" class="mini" data-act="pause">Pause</button></li>
+          <li id="t-cam"><svg class="i t-eme"><use href="#i-cam"/></svg><span>Camera</span><b data-f="title">Idle · you're here</b><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Camera" data-act="cam"><span></span></button></li>
+          <li id="t-cap"><svg class="i t-eme"><use href="#i-pulse"/></svg><span>Capture</span><b><span data-f="title">Remembering</span> · <span id="screens">214</span></b><button type="button" class="mini" data-act="curtain">Curtain</button></li>
+          <li><svg class="i t-vio"><use href="#i-brain"/></svg><span>Brain</span><b>gemini-3.5-flash-lite</b></li>
+          <li><svg class="i t-sky"><use href="#i-cpu"/></svg><span>Load</span><b><span id="load-cpu">1</span>% CPU · 614 MB</b><svg class="spark" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true"><polyline id="spark" points="0,30 20,26 40,32 60,18 80,27 100,10 120,28 140,22 160,30"/></svg></li>
+        </ul>
+        <div class="dock-curtain" id="dock-curtain" aria-hidden="true"><b>Privacy curtain</b><small>Nothing is captured while it's down.</small></div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- remember -->
-<section class="act-sec" id="remember" data-tone="violet" data-status="Remembering" aria-labelledby="rem-h">
-  <div class="wrap split">
-    <div class="copy" data-reveal>
-      <p class="eyebrow">Remember</p>
-      <h2 id="rem-h">It <i>remembers.</i></h2>
-      <p class="lede">Jimmy reads the text of the window in front of you and the speech near your mic, only on your PC, and keeps a blurred screenshot of each moment.</p>
-      <ul class="ticks">
-        <li><svg class="i"><use href="#i-check"/></svg>Faces are blurred before anything is saved.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Banking, password managers and private windows are never captured.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Your day, mapped from captures already on disk. No new tracking.</li>
-      </ul>
+<!-- remember: a whole day, edge to edge -->
+<section class="scene" id="remember" data-tone="violet" data-status="Remembering" data-name="How it remembers" aria-labelledby="rem-h">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <h2 id="rem-h">A whole day, kept.</h2>
+      <p class="lede">Jimmy reads the text of the window in front of you and the speech near your mic. It keeps them on your PC, with a blurred picture of each moment.</p>
     </div>
-    <div class="visual day-card" id="daycard" data-reveal>
-      <div class="line"><span class="disc t-sky"><svg class="i"><use href="#i-target"/></svg></span><div><small>Today in a line</small><p>VS Code held you for 1h 40m from 3:50 PM, your longest stretch this week.</p></div></div>
-      <div class="stats3">
-        <div><small>On screen</small><b>8h 25m</b><em class="t-sky">+52m vs yesterday</em></div>
-        <div><small>Most used</small><b>VS Code</b><em class="t-eme">56% of the day</em></div>
-        <div><small>Longest</small><b>1h 40m</b><em class="t-vio">from 3:50 PM</em></div>
-      </div>
-      <div class="map" role="img" aria-label="A day map with one lane per app: VS Code most of the day, with Chrome, Discord and Claude in between.">
+    <div class="day" id="daycard" data-reveal>
+      <p class="day-total"><b>8h 25m</b><span>on screen. VS Code held you for 1h 40m from 3:50 PM, your longest stretch this week.</span></p>
+      <div class="map" role="img" aria-label="An invented day with one lane per app: VS Code most of the day, with Chrome, Discord and Claude in between.">
         <div class="lane"><span>VS Code</span><div><i style="--a:0;--b:17;--c:var(--eme);--d:0"></i><i style="--a:24;--b:40;--c:var(--eme);--d:2"></i><i style="--a:73;--b:91;--c:var(--eme);--d:6"></i></div></div>
         <div class="lane"><span>Chrome</span><div><i style="--a:17;--b:24;--c:var(--sky);--d:1"></i><i style="--a:53;--b:65;--c:var(--sky);--d:4"></i><i style="--a:93;--b:100;--c:var(--sky);--d:7"></i></div></div>
         <div class="lane"><span>Discord</span><div><i style="--a:40;--b:44;--c:var(--vio);--d:3"></i></div></div>
@@ -157,25 +125,21 @@
       </div>
       <p class="fine">An invented day.</p>
     </div>
+    <ul class="points" data-reveal>
+      <li><b>Faces are blurred</b> before anything is saved.</li>
+      <li><b>Banking, password managers and private windows</b> are never captured.</li>
+      <li><b>Encrypted on your PC.</b> A stolen drive or another account can't open it.</li>
+    </ul>
   </div>
 </section>
 
-<!-- answer -->
-<section class="act-sec" id="answer" data-tone="sky" data-status="Answering" aria-labelledby="ans-h">
-  <div class="wrap split flip">
-    <div class="copy" data-reveal>
-      <p class="eyebrow">Answer</p>
-      <h2 id="ans-h">It <i>answers.</i></h2>
-      <p class="lede">Say <em>"Jimmy, …"</em> in English or Hindi. It searches by keywords and by meaning inside the time you name, shows the moments it used, and answers out loud.</p>
-      <div class="asks" role="group" aria-label="Example questions">
-        <button type="button" data-ask="0" aria-pressed="true">what was that fellowship I saw on Tuesday?</button>
-        <button type="button" data-ask="1" aria-pressed="false">how was my day?</button>
-        <button type="button" data-ask="2" aria-pressed="false">remind me at 5 to call Sam</button>
-        <button type="button" data-ask="3" aria-pressed="false">what's on my screen?</button>
-      </div>
-    </div>
-    <div class="visual ask-demo" id="askdemo" data-reveal>
-      <div class="askpill"><span class="dot"></span><b>Jimmy,</b><span id="ask-text">what was that fellowship I saw on Tuesday?</span></div>
+<!-- answer: a conversation, nothing around it -->
+<section class="scene" id="answer" data-tone="sky" data-status="Answering" data-name="How it answers" aria-labelledby="ans-h">
+  <div class="wrap talk">
+    <h2 id="ans-h" data-reveal>Ask it out loud.</h2>
+    <p class="lede" data-reveal>In English or Hindi. It shows the moments it used, then answers.</p>
+    <div class="ask-demo" id="askdemo" data-reveal>
+      <div class="askpill big"><span class="dot"></span><b>Jimmy,</b><span id="ask-text">what was that fellowship I saw on Tuesday?</span></div>
       <div class="replies">
         <div class="reply on" data-r="0">
           <div class="evi best"><div class="thumb"></div><p><span>Tue · 15:02 · Chrome</span>Northwind Fellowship · Apply</p><em>best match</em></div>
@@ -201,26 +165,25 @@
           <p class="say">The fellowship form. Applications close <b>Monday 12 October at 11:59 pm</b>, and there's a box asking what you'd build in twelve weeks.</p>
         </div>
       </div>
-      <p class="fine">Invented pages.</p>
     </div>
+    <div class="asks" role="group" aria-label="Example questions">
+        <button type="button" data-ask="0" aria-pressed="true">what was that fellowship I saw on Tuesday?</button>
+        <button type="button" data-ask="1" aria-pressed="false">how was my day?</button>
+        <button type="button" data-ask="2" aria-pressed="false">remind me at 5 to call Sam</button>
+        <button type="button" data-ask="3" aria-pressed="false">what's on my screen?</button>
+    </div>
+    <p class="fine">Invented pages.</p>
   </div>
 </section>
 
-<!-- act -->
-<section class="act-sec" id="acts" data-tone="emerald" data-status="Acting" aria-labelledby="act-h">
-  <div class="wrap split">
-    <div class="copy" data-reveal>
-      <p class="eyebrow">Act</p>
-      <h2 id="act-h">It <i>acts.</i></h2>
-      <p class="lede">Say the whole thing in one sentence. Jimmy works through it with its own cursor, through Windows' accessibility interface, never your mouse.</p>
-      <ul class="ticks">
-        <li><svg class="i"><use href="#i-check"/></svg>One "yes" covers the task. Anything that can't be undone still asks on its own.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Plain instructions need no AI model: code matches your words to the buttons.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>It checks before it says "done", and tells you when something didn't work.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Never into a password box. The rules are code, not a prompt.</li>
-      </ul>
+<!-- act: the desktop itself -->
+<section class="scene" id="acts" data-tone="emerald" data-status="Acting" data-name="How it acts" aria-labelledby="act-h">
+  <div class="wrap">
+    <div class="sec-head" data-reveal>
+      <h2 id="act-h">Say it once. It's&nbsp;done.</h2>
+      <p class="lede">Jimmy works through the whole sentence with its own cursor. Your mouse stays yours.</p>
     </div>
-    <div class="visual desk2" id="desk2" data-reveal role="img" aria-label="A demonstration: asked in one sentence, Jimmy's cursor glides through a settings window, types the name Asha after one yes, turns dark mode on, sets the volume to 70 and the language to Hindi.">
+    <div class="desk2" id="desk2" data-reveal role="img" aria-label="A demonstration: asked in one sentence, Jimmy's cursor glides through a settings window, types the name Asha after one yes, turns dark mode on, sets the volume to 70 and the language to Hindi.">
       <div class="askpill small"><span class="dot"></span><b>Jimmy,</b><span>set my name to Asha, dark mode on, volume to 70 and language to Hindi</span></div>
       <div class="setwin" id="setwin">
         <header><i></i><i></i><i></i><b>Settings</b></header>
@@ -233,127 +196,111 @@
       <div class="vcur" id="vcur" aria-hidden="true"><div class="vring"></div><svg viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.6L21 11z"/></svg><span class="vlabel" id="vlabel">Jimmy</span><span class="vtype" id="vtype"><em></em><i></i></span></div>
       <div class="desk-foot"><p class="fine desk-note" id="desk-note"></p><button type="button" class="mini" id="desk-again">Again</button></div>
     </div>
+    <ul class="points" data-reveal>
+      <li><b>One "yes" covers the task.</b> Anything that can't be undone still asks on its own.</li>
+      <li><b>It checks before it says "done",</b> and tells you when something didn't work.</li>
+      <li><b>Never into a password box.</b> The rules are code, not a prompt.</li>
+    </ul>
   </div>
 </section>
 
-<!-- quiet -->
-<!-- how heavy, and how to turn it off -->
-<section class="light" id="light" data-tone="emerald" data-status="Light" aria-labelledby="light-h">
-  <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Light</p>
-      <h2 id="light-h">Barely there, and <i>off in one key.</i></h2>
-      <p class="lede">Jimmy doesn't film your screen. It reads a window's text only when the screen changes, and saves one small blurred picture of that moment. Background work runs in Windows' efficiency mode and slows down on battery.</p>
-    </div>
-    <div class="nums">
-      <article data-reveal><p>CPU, averaged over a minute of use</p><b><span data-count="0.7">0.7</span><small>%</small></b><p class="fine">Of the whole processor, 16 threads.</p></article>
-      <article data-reveal><p>Memory in use</p><b><span data-count="614">614</span><small>MB</small></b><p class="fine">The Balanced profile. Lite needs less.</p></article>
-      <article data-reveal><p>Graphics memory</p><b>~<span data-count="1">1</span><small>GB</small></b><p class="fine">The speech model, on an NVIDIA GPU. Without one, it runs on the processor.</p></article>
-      <article data-reveal><p>Disk, per active hour</p><b><span data-count="30">30</span>–<span data-count="85">85</span><small>MB</small></b><p class="fine">You set how many days to keep and a size cap.</p></article>
-    </div>
-    <p class="fine center">Measured with Jimmy 2.2.5 running on the laptop it was built on (Ryzen 7 7840HS, RTX 4050), plugged in. The Full profile also runs local AI models, which take about 3 GB of graphics memory while in use and let go a few minutes after.</p>
-    <ol class="steps offways">
-      <li data-reveal><span><svg class="i"><use href="#i-pulse"/></svg></span><h3>Pause, from the pill</h3><p>15 minutes, an hour, two hours, or until you resume. Ctrl + Alt + J pauses for two hours; press again to resume.</p></li>
-      <li data-reveal><span><svg class="i"><use href="#i-mic"/></svg></span><h3>"Jimmy, pause for 15 minutes"</h3><p>Any length you say. While paused nothing is stored, and the mic only listens for "Jimmy, resume".</p></li>
-      <li data-reveal><span><svg class="i"><use href="#i-x"/></svg></span><h3>Quit</h3><p>From the pill. Quit means quit: nothing keeps running. Start with Windows is a switch in Settings.</p></li>
-    </ol>
+<!-- quiet: one screen where nothing happens -->
+<section class="hush" id="quiet" data-tone="idle" data-status="Quiet" data-name="The quiet part" aria-labelledby="quiet-h">
+  <div class="hush-room">
+    <p class="mini-pill" aria-hidden="true"><span class="dot"></span>Jimmy</p>
+    <h2 id="quiet-h">Most of the time, nothing happens.</h2>
+    <p class="fine">That's the hard part. It's on purpose.</p>
   </div>
-</section>
-<section class="quiet" id="quiet" data-tone="rose" data-status="Staying quiet" aria-labelledby="quiet-h">
   <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Quiet by design</p>
-      <h2 id="quiet-h">It knows when to <i>shut up.</i></h2>
-      <p class="lede">Built for six good interruptions an evening. Every card is a few words, written by code from your own data, with one button.</p>
-    </div>
+    <p class="limits" data-reveal>When it does speak up, it's a few words. At most <b>4 cards an hour</b>, at least <b>10 minutes apart</b>, and <b>30 minutes of quiet</b> after you dismiss one.</p>
     <div class="deck" id="deck" data-reveal>
       <article class="jcard t-rose"><header><span class="disc t-rose"><svg class="i"><use href="#i-bell"/></svg></span><div><b>Deadline spotted</b><small>from today 2:30 PM</small></div></header><p>Form due Friday, 17:00</p><small class="d">Seen in Chrome · "Applications close Friday at 5 pm"</small><span class="go">Where I saw it</span></article>
       <article class="jcard t-vio"><header><span class="disc t-vio"><svg class="i"><use href="#i-history"/></svg></span><div><b>Seen before</b><small>from Wed 7:30 PM</small></div></header><p>Same resume you read two days ago</p><small class="d">You had it open for 12 min in Chrome, next to the job form.</small><span class="go">Show me then</span></article>
       <article class="jcard t-sky"><header><span class="disc t-sky"><svg class="i"><use href="#i-target"/></svg></span><div><b>Focus</b><small>you said it at 3:05 PM</small></div></header><p>Back to: the portfolio site</p><small class="d">14 min on YouTube since</small><span class="go">Got it</span></article>
     </div>
-    <div class="limits">
-      <div data-reveal><b data-count="4">4</b><span>cards an hour, at most</span></div>
-      <div data-reveal><b data-count="10">10</b><span>minutes between two, at least</span></div>
-      <div data-reveal><b data-count="30">30</b><span>minutes of quiet after you dismiss one</span></div>
-    </div>
-    <div class="gamecard" data-reveal>
-      <div><h3>In a game? <i>It's gone.</i></h3><p>With a full-screen game or a presentation in front, the pill disappears and cards wait. Only reminders and deadlines come through.</p></div>
+    <div class="game" data-reveal>
       <div class="clip"><video data-loop data-src="/video/game.mp4" poster="/video/game.jpg" preload="none" muted playsinline aria-label="From the film: a racing game is on screen and Jimmy's pill goes away"></video></div>
+      <div><h3>In a game? It's gone.</h3><p>With a full-screen game or a presentation in front, the pill disappears and cards wait. Only reminders and deadlines come through.</p></div>
     </div>
   </div>
 </section>
 
-<!-- yours -->
-<section class="yours" id="yours" data-tone="emerald" data-status="Off while you work" aria-labelledby="yours-h">
-  <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Yours</p>
-      <h2 id="yours-h">The camera looks only when <i>you're away.</i></h2>
-      <p class="lede">No keyboard or mouse for 90 seconds: one look of up to six seconds, then it lets go. Nobody there, and the privacy curtain comes down until you're back.</p>
-    </div>
-    <div class="two">
-      <div class="panel cam" id="cam" data-reveal>
+<!-- yours: the camera, what is kept, and how to check -->
+<section class="scene" id="yours" data-tone="emerald" data-status="Off while you work" data-name="The camera" aria-labelledby="yours-h">
+  <div class="wrap eye">
+    <div class="cam" id="cam" data-reveal>
         <div class="lens" aria-hidden="true">
           <svg viewBox="-100 -100 200 200"><circle r="92" class="lens-ring"/><circle r="92" class="lens-count"/><circle class="glass-dark" r="70"/><circle class="iris" r="34"/><circle class="pupil" r="14"/><circle class="glint" cx="11" cy="-12" r="6"/><g class="blades"><path d="M0 0L70 -40 70 40Z"/><path d="M0 0L70 40 0 81Z"/><path d="M0 0L0 81-70 40Z"/><path d="M0 0L-70 40-70-40Z"/><path d="M0 0L-70-40 0-81Z"/><path d="M0 0L0-81 70-40Z"/></g></svg>
           <span class="cam-led"></span>
         </div>
-        <p class="cam-state" id="cam-state" aria-live="polite">Off. You're working.</p>
-        <button type="button" class="btn btn-wash" id="walk">Walk away</button>
-        <p class="fine">Sped up: 90 seconds in two.</p>
-      </div>
-      <div class="panel share" data-reveal>
-        <div class="share-head"><b>Help improve Jimmy</b><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Help improve Jimmy" id="share"><span></span></button></div>
-        <p class="share-state" id="share-state" aria-live="polite">Sharing: off. <em>Until you say so.</em></p>
-        <pre class="payload" id="payload">Nothing is sent.</pre>
-        <p class="fine">When on, once a day: how many requests of each kind and how long they took, which tools and models, your profile and camera setting, crashes, and a random install ID. Never your words, screens, window titles, paths or name, and you can read each file before it goes. A diagnostic report is sent only when you press its button, and it includes your last 80 requests and the answers.</p>
-      </div>
+      <p class="cam-state" id="cam-state" aria-live="polite">Off. You're working.</p>
+      <button type="button" class="btn btn-wash" id="walk">Walk away</button>
     </div>
-    <div class="ledger" data-reveal>
-      <div><p class="eyebrow">Kept on your PC</p><ul>
-        <li><svg class="i t-eme"><use href="#i-check"/></svg>Window text and titles</li>
-        <li><svg class="i t-eme"><use href="#i-check"/></svg>Blurred screenshots</li>
-        <li><svg class="i t-eme"><use href="#i-check"/></svg>Transcripts of speech near your mic</li>
-        <li><svg class="i t-eme"><use href="#i-check"/></svg>How many faces, never whose</li></ul></div>
-      <div><p class="eyebrow">Never kept</p><ul>
-        <li><svg class="i t-rose"><use href="#i-x"/></svg>An unblurred frame</li>
-        <li><svg class="i t-rose"><use href="#i-x"/></svg>Raw audio, or the other side of a call</li>
-        <li><svg class="i t-rose"><use href="#i-x"/></svg>Banking, password managers, private windows</li>
-        <li><svg class="i t-rose"><use href="#i-x"/></svg>A faces table or a people table</li></ul></div>
-      <a class="more" href="/security/">What leaves your PC, and what isn't done yet</a>
+    <div data-reveal>
+      <h2 id="yours-h">The camera looks only when you're away.</h2>
+      <p class="lede">After 90 seconds without keyboard or mouse it takes one look, six seconds at most, and lets go. Nobody there? The privacy curtain comes down until you're back.</p>
+      <p class="fine">Sped up here: 90 seconds in two.</p>
     </div>
+  </div>
+  <div class="wrap ledger" data-reveal>
+    <div><h3>Kept, on your PC</h3><ul><li>Window text and titles</li><li>Blurred screenshots</li><li>Transcripts of speech near your mic</li><li>How many faces, never whose</li></ul></div>
+    <div class="never"><h3>Never kept</h3><ul><li>An unblurred frame</li><li>Raw audio, or the other side of a call</li><li>Banking, password managers, private windows</li><li>A list of faces or people</li></ul></div>
   </div>
 </section>
 
-<!-- fixes itself -->
-<!-- trust -->
-<section class="trust" id="trust" data-tone="emerald" data-status="Open" aria-labelledby="trust-h">
+<section class="scene plain" id="trust" data-tone="emerald" data-status="Open" data-name="Trust" aria-labelledby="trust-h">
   <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Trust</p>
-      <h2 id="trust-h">Don't take our word. <i>Check it.</i></h2>
-      <p class="lede">Something that sees your screen should be easy to inspect. Here is what Jimmy does to earn that, and what it doesn't do yet.</p>
+    <div class="sec-head" data-reveal>
+      <h2 id="trust-h">Don't take our word. Check&nbsp;it.</h2>
+      <p class="lede">Something that sees your screen should be easy to inspect, including the parts that aren't done.</p>
     </div>
-    <div class="trustgrid">
-      <article data-reveal><h3>Every line is public</h3><p>The code, every design decision and the evidence behind it are open, under the MIT license. Each setup is built from that public code on GitHub's own servers, tested on a clean Windows machine, and published with its SHA-256 checksum.</p></article>
-      <article data-reveal><h3>No account, no server of ours</h3><p>Nothing reaches Jimmy's author unless you switch on sharing or press "Send a report". Your words go only to the AI provider you choose, and only when you ask something. With no key, nothing leaves at all.</p></article>
-      <article data-reveal><h3>What is encrypted</h3><p>Everything captured, since version 2.3: the text, the speech, Jimmy's memory (AES-256) and the screenshots. Another Windows account, a stolen drive or a copied folder can't open them. Your API keys are encrypted too, and so is your face template, if you ask Jimmy to remember it.</p></article>
-      <article data-reveal class="warn"><h3>What that doesn't cover</h3><p>A program running as you, on your PC, can still read what you can read. The short wiki Jimmy keeps about your projects is plain text, so you can open and edit it. And the setup isn't code-signed yet, which is why Windows warns.</p></article>
-    </div>
-    <p class="center"><a class="more" href="/security/">How it decides what to keep, send and do</a></p>
+    <dl class="rows">
+      <div data-reveal><dt>Every line is public</dt><dd>The code, every design decision and the evidence behind it are open, under the MIT license. Each setup is built from that code on GitHub's servers, tested on a clean Windows machine, and published with its SHA-256 checksum.</dd></div>
+      <div data-reveal><dt>No account, no server of ours</dt><dd>Your words go only to the AI provider you choose, and only when you ask something. With no key, nothing you say or see is sent.</dd></div>
+      <div data-reveal><dt>What is encrypted</dt><dd>Everything captured, since version 2.3: the text, the speech and Jimmy's memory (AES-256), and the screenshots. Another Windows account, a stolen drive or a copied folder can't open them. Your API keys too, and your face template if you ask Jimmy to remember it.</dd></div>
+      <div data-reveal class="warn"><dt>What that doesn't cover</dt><dd>A program running as you, on your PC, can still read what you can read. The short wiki Jimmy keeps about your projects is plain text, so you can open and edit it. And the setup isn't code-signed yet, which is why Windows warns.</dd></div>
+      <div data-reveal class="share"><dt>Help improve Jimmy<button type="button" class="switch" role="switch" aria-checked="false" aria-label="Help improve Jimmy" id="share"><span></span></button></dt><dd><p class="share-state" id="share-state" aria-live="polite">Off, until you say so.</p><pre class="payload" id="payload" tabindex="0" aria-label="What would be sent">Nothing is sent.</pre><p class="fine">When on, once a day: counts and timings of requests, which tools and models, your profile and camera setting, crashes, and a random install ID. Never your words, screens, window titles, paths or name, and you can read each file before it goes. A diagnostic report is sent only when you press its button, and it includes your last 80 requests and the answers.</p></dd></div>
+    </dl>
+    <p><a class="more" href="/security/">How it decides what to keep, send and do</a></p>
   </div>
 </section>
 
-<section class="act-sec" id="fix" data-tone="amber" data-status="Fixing it" aria-labelledby="fix-h">
-  <div class="wrap split flip">
+<!-- light: the film's processor, and one spec sheet -->
+<section class="scene" id="light" data-tone="sky" data-status="Under 1%" data-name="How light it is" aria-labelledby="light-h">
+  <div class="wrap">
+    <div class="spec">
+      <div class="cpu" data-reveal>
+        <h2 id="light-h">Your whole processor. Jimmy's&nbsp;share.</h2>
+        <div class="cpu-grid" id="cpu" role="img" aria-label="143 dots stand for the whole processor. One is lit: Jimmy's share, 0.7 percent."></div>
+        <p class="fine">One dot in 143: 0.7 %, averaged over a minute of use.</p>
+      </div>
+      <dl class="sheet">
+        <div data-reveal><dt>Memory<small>The Balanced profile. Lite needs less.</small></dt><dd><span data-count="614">614</span><small>MB</small></dd></div>
+        <div data-reveal><dt>Graphics memory<small>The speech model, on an NVIDIA GPU. Without one it runs on the processor.</small></dt><dd>~1<small>GB</small></dd></div>
+        <div data-reveal><dt>Disk, per active hour<small>You set how many days to keep, and a size cap.</small></dt><dd>30–85<small>MB</small></dd></div>
+        <div data-reveal><dt>Starts remembering in<small>14.6 s before</small></dt><dd><span data-count="2.8">2.8</span><small>s</small></dd></div>
+        <div data-reveal><dt>A usual update<small>170 MB before</small></dt><dd><span data-count="0.6">0.6</span><small>MB</small></dd></div>
+        <div data-reveal><dt>Right first time<small>124 of 130 real spoken commands. 71 % before.</small></dt><dd><span data-count="95">95</span><small>%</small></dd></div>
+      </dl>
+    </div>
+    <p class="fine measure">Footprint measured with Jimmy 2.2.5 on the laptop it was built on (Ryzen 7 7840HS, RTX 4050), plugged in. The Full profile also runs local AI models, which take about 3 GB of graphics memory while in use. <a class="more" href="/benchmark/">How each was measured</a></p>
+    <div class="off" data-reveal>
+      <button type="button" class="keys" id="keys" aria-pressed="false" aria-label="Control Alt J: pause this page's memory of your visit"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>J</kbd></button>
+      <div>
+        <h3 id="off-h">Off in one key.</h3>
+        <p>Two hours of nothing kept; press again to come back. Or say <em>"Jimmy, pause for 15 minutes"</em>, any length you like. Quit means quit: nothing keeps running.</p>
+        <p class="fine" id="off-note" aria-live="polite">Press these: they pause what this page remembers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="scene" id="fix" data-tone="amber" data-status="Fixing it" data-name="How it fixes itself" aria-labelledby="fix-h">
+  <div class="wrap split">
     <div class="copy" data-reveal>
-      <p class="eyebrow">When something's off</p>
-      <h2 id="fix-h">Ask it. It <i>fixes itself.</i></h2>
-      <p class="lede">"What's wrong with the camera?" runs the checks and says what it found. "Fix it" repairs what's Jimmy's own, on the spot. Windows' privacy switches are yours, so it only opens the page.</p>
-      <ul class="ticks">
-        <li><svg class="i"><use href="#i-check"/></svg>Crashed? It restarts itself, at most 3 times an hour.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>Quit means quit: nothing is left running.</li>
-        <li><svg class="i"><use href="#i-check"/></svg>One button writes a report of facts, with your user name hidden.</li>
-      </ul>
+      <h2 id="fix-h">Something off? Ask&nbsp;it.</h2>
+      <p class="lede">It runs the checks, says what it found, and repairs what's its own. Windows' privacy switches are yours, so it only opens the page.</p>
+      <p class="fine">Crashed? It restarts itself, at most 3 times an hour.</p>
     </div>
     <div class="visual fixer" id="fixer" data-reveal>
       <div class="askpill"><span class="dot"></span><b>Jimmy,</b><span>what's wrong with the camera?</span></div>
@@ -369,45 +316,41 @@
   </div>
 </section>
 
-<!-- faster -->
-<section class="faster" id="faster" data-tone="sky" data-status="Faster" aria-labelledby="fast-h">
+<!-- the page remembers you -->
+<section class="scene visit" id="visit" data-tone="violet" data-status="Remembering you" data-name="Your visit" aria-labelledby="visit-h">
   <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Measured</p>
-      <h2 id="fast-h">Faster, and <i>counted.</i></h2>
-      <p class="lede">Numbers from the laptop Jimmy was built on (Ryzen 7 7840HS, RTX 4050 6 GB). <a href="/benchmark/">How each was measured</a>.</p>
+    <h2 id="visit-h" data-reveal>This is what being remembered feels&nbsp;like.</h2>
+    <p class="lede" data-reveal>While you read, this page did what Jimmy does. That line along the bottom edge is your visit. Ask it something.</p>
+    <div class="ribbon" id="ribbon"></div>
+    <div class="asks" role="group" aria-label="Ask about your visit">
+      <button type="button" data-visit="longest">what did I look at longest?</button>
+      <button type="button" data-visit="skipped">what did I skip?</button>
+      <button type="button" data-visit="total">how long have I been here?</button>
+      <button type="button" data-visit="forget">forget all of it</button>
     </div>
-    <div class="nums">
-      <article data-reveal><p>Screen capture starts</p><b><span data-count="2.8">2.8</span><small>s</small></b><div class="vs"><span class="now" style="--w:19"><i></i>now</span><span style="--w:100"><i></i>14.6 s before</span></div></article>
-      <article data-reveal><p>An update, when only Jimmy's code changed</p><b><span data-count="0.5">0.5</span><small>MB</small></b><div class="vs"><span class="now" style="--w:1"><i></i>now</span><span style="--w:100"><i></i>170 MB before</span></div></article>
-      <article data-reveal><p>Until it sees you, in an installed copy</p><b><span data-count="16.5">16.5</span><small>s</small></b><div class="vs"><span class="now" style="--w:19"><i></i>now</span><span style="--w:100"><i></i>88 s before</span></div></article>
-      <article data-reveal><p>Right first time, 130 real spoken commands</p><b><span data-count="95">95</span><small>%</small></b><div class="vs"><span class="now" style="--w:95"><i></i>124 of 130</span><span style="--w:71"><i></i>71% before</span></div></article>
-    </div>
+    <p class="visit-say" id="visit-say" aria-live="polite">You haven't asked yet.</p>
+    <p class="fine">Worked out in this tab, by code. Not saved, not sent, gone when you close it.</p>
   </div>
 </section>
 
-<!-- get -->
-<section class="get" id="get" data-tone="sky" data-status="Ready" aria-labelledby="get-h">
-  <div class="wrap">
-    <div class="head-c" data-reveal>
-      <p class="eyebrow">Free for Windows 10 and 11</p>
-      <h2 id="get-h">Get <i>Jimmy.</i></h2>
-      <p class="lede">One setup file. No Python, no Node, no admin rights, on any drive. From 1.0.1 on it updates itself.</p>
+<section class="scene get" id="get" data-tone="sky" data-status="Ready" data-name="Get Jimmy" aria-labelledby="get-h">
+  <div class="wrap split">
+    <div class="copy" data-reveal>
+      <h2 id="get-h">Get Jimmy.</h2>
+      <p class="lede">Free, for Windows 10 and 11. One setup file: no Python, no admin rights, on any drive. It keeps itself up to date.</p>
+      <p class="get-cta"><a class="btn btn-sky" href="/docs/#install">Install guide</a><a class="btn btn-wash" href="/docs/#source">Build from source</a></p>
     </div>
     <ol class="steps">
-      <li data-reveal><span>1</span><h3>Download the setup</h3><p>The latest <code>Jimmy-Setup</code> from the Releases page on GitHub. It isn't code-signed yet, so Windows warns: More info, then Run anyway.</p></li>
-      <li data-reveal><span>2</span><h3>Say how much it may use</h3><p>Lite (about 2.5 GB), Balanced (about 4.5 GB) or Full (about 11 GB, with local AI), and where to keep your data. A free Gemini or NVIDIA key is optional.</p></li>
-      <li data-reveal><span>3</span><h3>Say "Jimmy"</h3><p>The pill at the top of your screen shows what it's doing, and its Help tab lists things to try.</p></li>
+      <li data-reveal><h3>Download the setup</h3><p>The latest <code>Jimmy-Setup</code> from the Releases page on GitHub. Windows will warn, because it isn't code-signed yet: More info, then Run anyway.</p></li>
+      <li data-reveal><h3>Say how much it may use</h3><p>Lite (about 2.5 GB), Balanced (about 4.5 GB) or Full (about 11 GB, with local AI), and where to keep your data. A free Gemini or NVIDIA key is optional.</p></li>
+      <li data-reveal><h3>Say "Jimmy"</h3><p>The pill at the top of your screen shows what it's doing. Its Help tab lists things to try.</p></li>
     </ol>
-    <details class="why-size" data-reveal><summary>Why is the setup about 170 MB?</summary><p>About 84 % of it is Electron, the browser engine that draws Jimmy's pill and windows (VS Code and Discord are built on it too). The rest is the face detector used for blurring (38 MB) and the tool that installs Jimmy's own Python (33 MB). Jimmy's own code is under 1.5 MB, which is why most updates download about 0.5 MB. During setup it then downloads Python, its packages and the speech model: about 2.5, 4.5 or 11 GB for Lite, Balanced or Full.</p></details>
-    <p class="get-cta"><a class="btn btn-sky" href="/docs/#install">Install guide</a><a class="btn btn-wash" href="/docs/#source">Build from source</a></p>
   </div>
 </section>
 
-<!-- faq -->
-<section class="faqs" data-tone="idle" data-status="On" aria-labelledby="faq-h">
-  <div class="wrap narrow">
-    <h2 id="faq-h" data-reveal>Before you <i>install</i> it</h2>
+<section class="faqs" id="faq" data-tone="idle" data-status="On" data-name="The questions" aria-labelledby="faq-h">
+  <div class="wrap split">
+    <h2 id="faq-h">Before you install it</h2>
     <div class="faq">
       <details><summary>Does Jimmy send my screen to the cloud?</summary><p>Not continuously. Captures stay on your PC. When you ask a question, the evidence shown with the answer (at most 6,000 characters) goes to the model provider you chose, and a question about your screen also sends that window's latest picture, faces already blurred. When you ask it to do something in an app, it may also send that window's buttons, boxes and text. Without a key, nothing is sent. <a href="/security/#leaves">The full list</a>.</p></details>
       <details><summary>Is it watching me?</summary><p>Not while you work. By default the camera opens only after 90 seconds without keyboard or mouse, looks for up to six seconds, and lets go. You can switch it off or choose "always", and a call, OBS or the Camera app get it first.</p></details>
@@ -420,11 +363,13 @@
       <details><summary>Does it record other people?</summary><p>The mic hears the room, so speech near it is transcribed. The other side of a call is never captured, faces in screenshots are blurred, and only counts are kept.</p></details>
       <details><summary>Will it run on my PC?</summary><p>Windows 10 (22H2) or 11, 64-bit. An NVIDIA GPU makes speech recognition fast but isn't required. Jimmy was built and measured on one laptop with a 6 GB RTX 4050.</p></details>
       <details><summary>Is it open source?</summary><p>Yes, MIT licensed. The code, every design decision and the evidence behind it are public (View on GitHub, at the top of this page).</p></details>
+      <details><summary>Why is the setup about 170 MB?</summary><p>About 84 % of it is Electron, the browser engine that draws Jimmy's pill and windows (VS Code and Discord are built on it too). The rest is the face detector used for blurring (38 MB) and the tool that installs Jimmy's own Python (33 MB). Jimmy's own code is under 1.5 MB, which is why most updates download about 0.6 MB. During setup it then downloads Python, its packages and the speech model: about 2.5, 4.5 or 11 GB for Lite, Balanced or Full.</p></details>
     </div>
   </div>
 </section>
 </main>
 
+<div class="thread" id="thread" aria-hidden="true"></div>
 <footer class="foot"><div class="wrap">
   <div class="foot-row">
     <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
@@ -435,3 +380,4 @@
 <div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
 <script src="/site.js" defer></script>
 </body></html>
+

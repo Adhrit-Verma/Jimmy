@@ -141,6 +141,167 @@
     }, { threshold: 0.6 });
   });
 
+  /* ---------- the first screen: a week as Jimmy's bars; a question lights the moment it came from ---------- */
+  var week = $('#week');
+  if (week) {
+    var wc = $('#weekbars'), g = wc.getContext('2d'), found = $('#found'), wq = $('#week-q'), telling = scene();
+    var DAYS = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Today'];
+    var RGB = { sky: [56, 189, 248], violet: [167, 139, 250], amber: [251, 191, 36], emerald: [52, 211, 153] };
+    var ASKED = [
+      { q: 'what was that fellowship I saw on Tuesday?', at: 0.79, c: 'sky', when: 'Tue 15:02 · Chrome', what: 'Northwind Fellowship, how to apply', note: 'It closes on Friday.' },
+      { q: 'what did Sam say about the train?', at: 0.31, c: 'amber', when: 'Sat 18:20 · heard near your mic', what: '“The 7:40, platform three.”', note: 'Said out loud, never written down.' },
+      { q: 'where did I read about OAuth?', at: 0.62, c: 'violet', when: 'Mon 11:14 · VS Code', what: 'auth-notes.md, open for 12 minutes', note: 'You had it beside the login page.' }
+    ];
+    var LOOK = ['Weekly plan, a spreadsheet', 'Trains to Pune, a search', 'Resume, page 2', 'A long thread about fonts', 'Portfolio site, the header', '“Call me at five”', 'Pull request, three comments', 'A recipe for dal'];
+    var APPS = ['Chrome', 'VS Code', 'Discord', 'heard near your mic', 'Word', 'Chrome', 'VS Code'];
+    var ww = 0, wh = 0, n = 0, bars = [], hot = -1, hotRgb = RGB.sky, front = -1, heat = [], wrun = false, over = false, asked = 0, mid = 0;
+    var noise = function (i) { var v = Math.sin(i * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+    var measure = function () {
+      var d = Math.min(window.devicePixelRatio || 1, 2);
+      ww = week.clientWidth; wh = week.clientHeight;
+      wc.width = Math.round(ww * d); wc.height = Math.round(wh * d); g.setTransform(d, 0, 0, d, 0, 0);
+      var pitch = ww < 640 ? 7 : 10;
+      n = Math.floor(ww / pitch); bars = []; heat = [];
+      for (var i = 0; i < n; i++) {
+        var day = (i / n * 7) % 1, awake = Math.pow(Math.max(0, Math.sin(Math.PI * (day * 1.12 - 0.06))), 0.7);
+        bars.push(0.035 + awake * (0.1 + 0.42 * noise(i) * (0.45 + 0.55 * noise(Math.floor(i / 5) + 90)))); heat.push(0);
+      }
+      mid = wh * (ww < 640 ? 0.44 : 0.5);
+    };
+    var paintWeek = function () {
+      g.clearRect(0, 0, ww, wh);
+      var pitch = ww / n, bw = Math.max(2.5, pitch * 0.34), full = wh * 0.62;
+      for (var i = 0; i < n; i++) {
+        var k = heat[i], r = i === hot ? 1 : k, h = Math.max(bw, bars[i] * full * (1 + k * 0.35));
+        if (i === hot) h = Math.max(h, full * 0.62 * Math.max(k, 0.2));
+        var c = [0, 1, 2].map(function (j) { return Math.round([120, 132, 152][j] + (hotRgb[j] - [120, 132, 152][j]) * r); });
+        g.fillStyle = 'rgba(' + c + ',' + (0.3 + 0.7 * r).toFixed(2) + ')';
+        if (i === hot) { g.shadowColor = 'rgb(' + hotRgb + ')'; g.shadowBlur = 26 * k; }
+        g.beginPath(); g.roundRect(i * pitch + (pitch - bw) / 2, mid - h / 2, i === hot ? bw * 1.5 : bw, h, bw); g.fill();
+        g.shadowBlur = 0;
+      }
+      g.fillStyle = '#7f8898'; g.font = '500 12px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif'; g.textAlign = 'center';
+      if (ww >= 640) for (var d = 0; d < 7; d++) g.fillText(DAYS[d], (d + 0.5) / 7 * ww, mid + full * 0.36);
+    };
+    // heat falls towards its target; the loop ends when nothing moves
+    var lastTick = 0;
+    var tick = function (now) {
+      var dt = Math.min(50, now - lastTick), busy = false; lastTick = now;
+      for (var i = 0; i < n; i++) {
+        var want = i === hot ? 1 : front >= 0 ? Math.exp(-Math.pow((i - front) / 5, 2)) : 0;
+        if (over && hot >= 0 && i !== hot) want = Math.max(want, 0.5 * Math.exp(-Math.pow((i - hot) / 3, 2)));
+        var e = 1 - Math.exp(-dt / (want > heat[i] ? 70 : 260));
+        heat[i] += (want - heat[i]) * e;
+        if (Math.abs(want - heat[i]) > 0.01) busy = true; else heat[i] = want;
+      }
+      paintWeek();
+      if (busy || front >= 0) raf(tick); else wrun = false;
+    };
+    var wake = function () { if (!wrun) { wrun = true; lastTick = performance.now(); raf(tick); } };
+    var place = function (i, m) {
+      hot = i; hotRgb = RGB[m.c]; found.style.setProperty('--c', 'rgb(' + hotRgb + ')');
+      $('#found-when').textContent = m.when; $('#found-what').textContent = m.what; $('#found-note').textContent = m.note || '';
+      var w = found.offsetWidth, x = clamp((i + 0.5) * ww / n - w / 2, 16, ww - w - 16);
+      found.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(Math.max(4, mid - wh * 0.62 * 0.31 - found.offsetHeight - 12)) + 'px)';
+      found.classList.add('on');
+    };
+    var tell = function (i, wait) {
+      var m = ASKED[i], to = Math.round(m.at * n);
+      found.classList.remove('on'); hot = -1; front = -1; hotRgb = RGB[m.c]; wq.textContent = ''; wq.classList.add('caret'); wake();
+      var chain = Promise.resolve();
+      for (var k = 1; k <= m.q.length; k++) (function (k) { chain = chain.then(function () { wq.textContent = m.q.slice(0, k); return wait(24); }); })(k);
+      return chain.then(function () { return wait(260); }).then(function () {
+        wq.classList.remove('caret');
+        // the light runs back from now until it finds the moment
+        return new Promise(function (ok) {
+          var t0 = performance.now(), ms = 500 + (n - to) / n * 900;
+          (function run(t) {
+            var p = clamp((t - t0) / ms, 0, 1), e = 1 - Math.pow(1 - p, 2.6);
+            front = n - (n - to) * e; wake();
+            if (p < 1 && !over) raf(run); else { front = -1; ok(); }
+          })(t0);
+        });
+      }).then(function () { return wait(0); }).then(function () { place(to, m); wake(); });
+    };
+    var still = function (i) { var m = ASKED[i]; wq.textContent = m.q; wq.classList.remove('caret'); front = -1; place(Math.round(m.at * n), m); heat[hot] = 1; paintWeek(); };
+    measure(); heat = bars.map(function () { return 0; });
+    if (motion) { paintWeek(); telling.start(function (wait) { return wait(1100).then(function () { return tell(0, wait); }); }); } else still(0);
+    $('#week-ask').addEventListener('click', function () {
+      asked = (asked + 1) % ASKED.length; over = false;
+      if (motion) telling.start(function (wait) { return tell(asked, wait); }); else still(asked);
+    });
+    if (hover) {
+      wc.addEventListener('pointermove', function (e) {
+        var i = clamp(Math.floor(e.offsetX / ww * n), 0, n - 1);
+        if (!over) { over = true; telling.stop(); front = -1; wq.textContent = 'what was I doing then?'; wq.classList.remove('caret'); }
+        if (i === hot) return;
+        var hour = i / n * 7, d = Math.floor(hour), mins = Math.round((7 + (hour - d) * 16) * 60), near = ASKED.filter(function (m) { return Math.abs(Math.round(m.at * n) - i) < 2; })[0], k = Math.floor(noise(i) * LOOK.length);
+        place(i, near || { c: 'sky', when: DAYS[d] + ' ' + Math.floor(mins / 60) + ':' + ('0' + mins % 60).slice(-2) + (LOOK[k][0] === '“' ? ' · heard near your mic' : ' · ' + ['Chrome', 'VS Code', 'Word', 'Mail'][k % 4]), what: LOOK[k] });
+        wake();
+      });
+      wc.addEventListener('pointerleave', function () { if (over) { over = false; wq.textContent = ASKED[asked].q; place(Math.round(ASKED[asked].at * n), ASKED[asked]); wake(); } });
+    }
+    var wt;
+    window.addEventListener('resize', function () { clearTimeout(wt); wt = setTimeout(function () {
+      if (week.clientWidth === ww && week.clientHeight === wh) return;
+      telling.stop(); measure(); still(asked);
+    }, 160); });
+  }
+
+  /* ---------- the page remembers you, in this tab only: seconds per section, like Jimmy's day ribbon ---------- */
+  var thread = $('#thread'), ribbon = $('#ribbon');
+  if (thread && ribbon) {
+    var log = [], held = false, touchedAt = performance.now(), say = $('#visit-say'), keys = $('#keys'), offNote = $('#off-note');
+    var all = $$('main section[data-name]'), hue = function (s) { return 'var(--' + ({ idle: 'eme', violet: 'vio', sky: 'sky', emerald: 'eme', rose: 'rose', amber: 'amb' }[s.dataset.tone] || 'sky') + ')'; };
+    ['scroll', 'pointermove', 'keydown', 'pointerdown'].forEach(function (e) { window.addEventListener(e, function () { touchedAt = performance.now(); }, { passive: true }); });
+    var each = function () { var sum = {}; log.forEach(function (e) { sum[e.id] = (sum[e.id] || 0) + e.s; }); return sum; };
+    var nameOf = function (id) { return document.getElementById(id).dataset.name; };
+    var len = function (s) { return s < 60 ? s + (s === 1 ? ' second' : ' seconds') : Math.floor(s / 60) + ' min ' + (s % 60 ? s % 60 + ' s' : ''); };
+    var drawVisit = function () {
+      thread.textContent = ''; ribbon.textContent = ''; ribbon.classList.remove('pick');
+      log.forEach(function (e) {
+        var i = document.createElement('i'), a = document.createElement('a');
+        i.style.flexGrow = a.style.flexGrow = e.s; i.style.setProperty('--c', e.c); a.style.setProperty('--c', e.c);
+        a.href = '#' + e.id; a.dataset.id = e.id; a.title = nameOf(e.id) + ', ' + len(e.s); a.setAttribute('aria-label', 'Back to ' + a.title);
+        thread.appendChild(i); ribbon.appendChild(a);
+      });
+    };
+    setInterval(function () {
+      // an unattended page counts for at most a minute, as Jimmy caps a gap in your day
+      if (held || document.hidden || !current || !current.id || performance.now() - touchedAt > 60000) return;
+      var e = log[log.length - 1];
+      if (e && e.id === current.id) { e.s++; thread.lastChild.style.flexGrow = e.s; ribbon.lastChild.style.flexGrow = e.s; ribbon.lastChild.title = nameOf(e.id) + ', ' + len(e.s); ribbon.lastChild.setAttribute('aria-label', 'Back to ' + ribbon.lastChild.title); }
+      else { log.push({ id: current.id, s: 1, c: hue(current) }); var hits = ribbon.classList.contains('pick'); if (!hits || current.id !== 'visit') drawVisit(); }
+    }, 1000);
+    var hold = function () {
+      held = !held; keys.setAttribute('aria-pressed', held); thread.classList.toggle('paused', held);
+      offNote.textContent = held ? 'Paused. This page remembers nothing until you press them again.' : 'Resumed. It remembers from here on, not what you did while it was off.';
+    };
+    keys.addEventListener('click', hold);
+    document.addEventListener('keydown', function (e) { if (e.ctrlKey && e.altKey && e.code === 'KeyJ') { e.preventDefault(); hold(); } });
+    var pick = function (ids) { ribbon.classList.toggle('pick', !!ids.length); $$('a', ribbon).forEach(function (a) { a.classList.toggle('hit', ids.indexOf(a.dataset.id) >= 0); }); };
+    $$('[data-visit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var sum = each(), ids = Object.keys(sum).filter(function (k) { return k !== 'visit'; }), total = Object.keys(sum).reduce(function (t, k) { return t + sum[k]; }, 0);
+        var q = b.dataset.visit;
+        if (q === 'forget') { log = []; drawVisit(); say.textContent = 'Forgotten. Not hidden, not archived: gone.'; return; }
+        if (!ids.length) { drawVisit(); say.textContent = held ? 'Nothing: you paused it.' : 'Nothing yet. Scroll up and look around, then ask again.'; return; }
+        if (q === 'longest') {
+          var top = ids.sort(function (x, y) { return sum[y] - sum[x]; })[0];
+          pick([top]); say.textContent = '“' + nameOf(top) + '”, for ' + len(sum[top]).trim() + '.';
+        } else if (q === 'skipped') {
+          var here = all.indexOf($('#visit')), missed = all.filter(function (s, i) { return s.id && i < here && (sum[s.id] || 0) < 3; }).map(function (s) { return s.dataset.name; });
+          pick([]); say.textContent = !missed.length ? 'Nothing. You gave every part at least three seconds.'
+            : 'You went straight past ' + missed.slice(0, 3).map(function (m) { return '“' + m + '”'; }).join(', ') + (missed.length > 3 ? ' and ' + (missed.length - 3) + ' more.' : '.');
+        } else { pick([]); say.textContent = len(total).trim() + ', across ' + Object.keys(sum).length + ' parts of the page. Time you spent elsewhere isn\'t counted.'; }
+      });
+    });
+  }
+
+  /* ---------- one dot of 143 is Jimmy ---------- */
+  var cpu = $('#cpu');
+  if (cpu) for (var ci = 0; ci < 143; ci++) { var dotEl = document.createElement('i'); if (ci === 84) dotEl.className = 'me'; cpu.appendChild(dotEl); }
+
   /* ---------- clips and the film ---------- */
   $$('video[data-loop]').forEach(function (v) {
     v.muted = true; v.loop = true; v.playsInline = true;
@@ -157,7 +318,7 @@
       film.classList.add('playing');
       var f = document.createElement('video');
       f.src = '/video/film.mp4'; f.poster = '/video/film.jpg'; f.controls = true; f.playsInline = true; f.autoplay = true;
-      f.setAttribute('aria-label', 'The Jimmy film, 1 minute 1 second, with music');
+      f.setAttribute('aria-label', 'The Jimmy film, 1 minute 6 seconds, with music');
       v.pause(); v.replaceWith(f); $('.film-play', film).remove(); f.focus();
       v = f;
     } else v.play();
@@ -169,7 +330,7 @@
   var shows = $('#shows');
   if (shows) {
     var wide = window.matchMedia('(min-width: 861px) and (min-height: 620px)');
-    var STEPS = [['idle', 'On?'], ['sky', 'Listening?'], ['violet', 'Watching?'], ['sky', 'Showing you']];
+    var STEPS = [['emerald', 'On?'], ['sky', 'Listening?'], ['violet', 'Watching?'], ['sky', 'Showing you']];
     var step = -1, queued = false;
     var update = function () {
       queued = false;
@@ -194,68 +355,52 @@
     pin();
   }
 
-  /* ---------- the working status dock ---------- */
+  /* ---------- the working status dock: the app's five rows ---------- */
   var dock = $('#dock');
   if (dock) {
     var f = function (id, k) { return $('#' + id + ' [data-f="' + k + '"]'); };
-    var listen = 31, paused = 0, camOn = true, cd = 240, why = false, pct = 62, screens = 214, ticks = 0, curtained = false;
-    var pts = [30, 26, 32, 18, 27, 10, 28, 22, 30], seen = false;
-    var clock = function (s) {
-      var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = ('0' + s % 60).slice(-2);
-      return h ? h + ':' + ('0' + m).slice(-2) + ':' + x : m + ':' + x;
-    };
-    var head = function () {
-      var el = $('#dock-state');
-      el.classList.toggle('warn', !!paused);
-      el.lastElementChild.textContent = paused ? 'Paused' : 'All working';
-    };
+    var hint = $('#dock-hint'), listen = 31, paused = 0, camOn = true, pct = 62, screens = 214, ticks = 0, curtained = false;
+    var pts = [30, 26, 32, 18, 27, 10, 28, 22, 30];
+    var clock = function (s) { return Math.floor(s / 3600) + ':' + ('0' + Math.floor(s % 3600 / 60)).slice(-2) + ':' + ('0' + s % 60).slice(-2); };
     var paint = function () {
-      $('#t-listen').classList.toggle('off', !!paused);
-      f('t-listen', 'title').textContent = paused ? 'Paused · ' + clock(paused) : 'Just talk · ' + listen + 's';
-      f('t-listen', 'sub').textContent = paused ? 'Nothing is stored. Say "Jimmy, resume".' : listen > 20 ? 'No need to say its name.' : '"next" and "scroll down" still work.';
-      $('#t-listen .ring').style.setProperty('--p', paused ? 0 : listen / 31);
-      $('#t-listen .mini').textContent = paused ? 'Resume' : 'Pause 2h';
-      f('t-cam', 'title').textContent = camOn ? 'Off while you work' : 'Switched off';
-      f('t-cam', 'sub').textContent = why ? 'It opens only after 90 s without keyboard or mouse, for up to 6 s, then lets go.'
-        : camOn ? 'Looks again in ' + clock(cd) + ", only if you're away." : 'Nothing watches until you switch it back on.';
-      $('#t-cam .mini').textContent = why ? 'OK' : 'Why?';
-      f('t-upd', 'title').textContent = pct < 100 ? '0.5 MB patch · ' + pct + '%' : 'Ready to install';
-      f('t-upd', 'sub').textContent = pct < 100 ? 'Downloading in the background.' : 'Update now, or at the next start.';
+      dock.classList.toggle('warn', !!paused);
+      $('#dock-state').textContent = paused ? 'Paused' : 'All good';
+      $('#t-listen').classList.toggle('off', !!paused); $('#t-cam').classList.toggle('off', !camOn);
+      f('t-listen', 'title').textContent = paused ? 'Name only · ' + clock(paused) : 'Just talk · ' + listen + 's';
+      $('#t-listen .mini').textContent = paused ? 'Resume' : 'Pause';
+      f('t-cam', 'title').textContent = camOn ? "Idle · you're here" : 'Off';
+      f('t-upd', 'title').textContent = pct < 100 ? 'Downloading v2.3.1' : 'Jimmy v2.3.1 is ready';
+      f('t-upd', 'sub').textContent = pct + '%';
       f('t-upd', 'bar').style.transform = 'scaleX(' + pct / 100 + ')';
       f('t-cap', 'title').textContent = curtained ? 'Curtain down' : paused ? 'Paused' : 'Remembering';
       $('#screens').textContent = screens;
-      head();
     };
     var second = function () {
       ticks++;
       if (paused) paused--; else { listen = listen > 1 ? listen - 1 : 31; if (!curtained && ticks % 3 === 0) screens++; }
-      if (camOn) cd = cd > 1 ? cd - 1 : 300;
-      pct = pct >= 100 ? (ticks % 6 === 0 ? 8 : 100) : Math.min(100, pct + 2);
+      pct = Math.min(100, pct + 2);
       pts.push(8 + Math.round(Math.random() * 26)); pts.shift();
       $('#spark').setAttribute('points', pts.map(function (y, i) { return i * 20 + ',' + y; }).join(' '));
-      $('#load-cpu').textContent = 2 + Math.floor(Math.random() * 4);
       paint();
     };
     var timer = 0;
     watch(dock, function (v) {
-      seen = v;
       if (v && !timer && motion) timer = setInterval(function () { if (!document.hidden) second(); }, 1000);
       else if (!v && timer) { clearInterval(timer); timer = 0; }
     }, { threshold: 0.1 });
     dock.addEventListener('click', function (e) {
       var b = e.target.closest('[data-act]');
       if (!b) return;
-      var a = b.dataset.act, hint = $('#dock-hint');
+      var a = b.dataset.act;
       if (a === 'pause') {
         paused = paused ? 0 : 7200; listen = 31;
-        hint.textContent = paused ? 'Paused: the mic only listens for "Jimmy", and nothing is stored.' : 'Resumed.';
+        hint.textContent = paused ? 'Paused. The mic only listens for "Jimmy", and nothing is stored.' : 'Resumed.';
       } else if (a === 'cam') {
-        camOn = !camOn; b.setAttribute('aria-checked', camOn); why = false;
-        hint.textContent = camOn ? 'Camera back on: still only when you are away.' : 'Camera off. It stays off until you switch it back.';
-      } else if (a === 'why') why = !why;
-      else if (a === 'curtain') {
+        camOn = !camOn; b.setAttribute('aria-checked', camOn);
+        hint.textContent = camOn ? "Camera on: it looks only when you're away." : 'Camera off. It stays off until you switch it back.';
+      } else {
         var cur = $('#dock-curtain');
-        curtained = true; cur.classList.add('down'); paint();
+        curtained = true; cur.classList.add('down'); hint.textContent = 'Curtain down. Nothing is captured under it.';
         setTimeout(function () { curtained = false; cur.classList.remove('down'); paint(); }, 2200);
       }
       paint();
@@ -266,7 +411,7 @@
   /* ---------- ask ---------- */
   var demo = $('#askdemo');
   if (demo) {
-    var buttons = $$('.asks button'), replies = $$('.reply', demo), text = $('#ask-text'), asking = scene(), touched = false, at = 0;
+    var buttons = $$('[data-ask]'), replies = $$('.reply', demo), text = $('#ask-text'), asking = scene(), touched = false, at = 0;
     var answer = function (i, wait) {
       at = i;
       buttons.forEach(function (b, j) { b.setAttribute('aria-pressed', i === j); });
@@ -295,14 +440,14 @@
   var desk = $('#desk2');
   if (desk) {
     var win = $('#setwin'), okay = $('#okay'), cur = $('#vcur'), note = $('#desk-note'), typed = $('#vtype em'), acting = scene();
-    var at = null, move = 0;
+    var spot = null, move = 0;
     var part = function (n) { return $('[data-c="' + n + '"]', desk); };
-    var put = function (p, lean) { at = p; cur.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) rotate(' + (lean || 0) + 'deg)'; };
+    var put = function (p, lean) { spot = p; cur.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px) rotate(' + (lean || 0) + 'deg)'; };
     var inOut = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
     // The app's own move: from where it is, on a slight curve, ease in and out, longer ways a little slower.
     var glide = function (n, label, wait) {
       var el = part(n), a = desk.getBoundingClientRect(), b = el.getBoundingClientRect();
-      var from = at || [a.width / 2, 24], to = [b.left - a.left + Math.min(b.width / 2, 46), b.top - a.top + b.height / 2];
+      var from = spot || [a.width / 2, 24], to = [b.left - a.left + Math.min(b.width / 2, 46), b.top - a.top + b.height / 2];
       var dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy) || 1, bow = Math.min(60, d * 0.16) * (dx >= 0 ? -1 : 1);
       var mid = [(from[0] + to[0]) / 2 - dy / d * bow, (from[1] + to[1]) / 2 + dx / d * bow];
       var ms = Math.min(760, 320 + 16 * Math.sqrt(Math.abs(dx) + Math.abs(dy))), t0 = performance.now(), mine = ++move;
@@ -332,7 +477,7 @@
       note.textContent = 'Done: name Asha, dark mode on, volume 70, language Hindi.';
     };
     var reset = function () {
-      move++; at = null; win.classList.remove('dark', 'loud'); okay.classList.remove('on'); cur.classList.remove('on', 'press', 'typing');
+      move++; spot = null; win.classList.remove('dark', 'loud'); okay.classList.remove('on'); cur.classList.remove('on', 'press', 'typing');
       $('#sname').textContent = 'Guest'; $('#slang').textContent = 'English'; note.textContent = '';
       $$('.aim', desk).forEach(function (x) { x.classList.remove('aim'); });
     };
@@ -388,11 +533,11 @@
   /* ---------- help improve Jimmy: off until you say so ---------- */
   var share = $('#share');
   if (share) {
-    var SAMPLE = '{\n  "day": "2026-12-19", "version": "2.0.0",\n  "install": "random 16 hex", "profile": "balanced",\n  "camera_mode": "idle", "requests": 16,\n  "routes": {"recall": {"n": 9, "p50_ms": 900}},\n  "models": {"gemini-3.5-flash-lite": {"steps": 13}},\n  "crashes": 0\n}';
+    var SAMPLE = '{\n  "day": "2026-12-23", "version": "2.3.1",\n  "install": "random 16 hex", "profile": "balanced",\n  "camera_mode": "idle", "requests": 16,\n  "routes": {"recall": {"n": 9, "p50_ms": 900}},\n  "models": {"gemini-3.5-flash-lite": {"steps": 13}},\n  "crashes": 0\n}';
     share.addEventListener('click', function () {
       var on = share.getAttribute('aria-checked') !== 'true';
       share.setAttribute('aria-checked', on);
-      $('#share-state').innerHTML = on ? 'Sharing: on. <em>Numbers only, once a day.</em>' : 'Sharing: off. <em>Until you say so.</em>';
+      $('#share-state').textContent = on ? 'On. Numbers only, once a day.' : 'Off, until you say so.';
       $('#payload').textContent = on ? SAMPLE : 'Nothing is sent.';
     });
   }
@@ -426,7 +571,7 @@
   if (day) watch(day, function (v) { day.classList.toggle('go', v); }, { threshold: 0.2 });
 
   /* ---------- surfaces light up under the pointer (React Bits' spotlight) ---------- */
-  var surfaces = $$('.tile,.visual,.jcard,.panel,.nums article,.steps li,details,.gamecard,.ledger,.stat,.answers>div');
+  var surfaces = $$('.jcard,.fixer,.dock,.prose .panel,.stat,.answers>div');
   surfaces.forEach(function (el) { el.classList.add('spot'); });
   if (hover) {
     var lit = null, last = null, pending = false;
