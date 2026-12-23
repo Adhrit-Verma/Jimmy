@@ -3242,3 +3242,26 @@ themselves) and publishes under its own name. Microsoft's Artifact Signing repor
 individuals. Certum sells an open-source certificate to individuals (about EUR 69), in the person's
 legal name; signing from GitHub's servers is unconfirmed. And a signature alone doesn't remove the
 warning: SmartScreen wants download reputation, for EV certificates too. So: not now; again when the project has users.
+
+---
+
+## D84 — The site does what Jimmy does (2026-12-23)
+
+The owner asked whether the site was cluttered, professional, or "just same thousand websites". The
+review and the proposal are in `docs/SITE-REDESIGN-2026-12-23.md`: correct and tidy, but about 35 equal
+cards under fourteen two-colour headings, 13 things on the first screen, and none of them Jimmy.
+
+**The idea:** the page remembers its reader. The first screen is a week drawn as Jimmy's bars, and a
+question lights the bar it came from. A thread along the bottom edge records which part was read, for
+how long; "your visit" answers "what did I skip?" from it. It counts seconds per section in a variable:
+no storage, no request. Ctrl+Alt+J pauses it and "forget" empties it, as in the app; a minute without
+input stops the count, like `ACTIVE_GAP_S`.
+
+**Risk taken knowingly:** it could feel creepy. So it says what it is, where it lives and how to stop it.
+
+**Also:** the dock is the app's five rows (the site still drew the old six tiles); Light and Faster are
+one spec sheet; one card style, only where the app shows a card; the film and every clip come from the
+2.3 film. "0.5 MB" is now 0.6 MB: the 2.3.1 patch is 597,206 bytes. The footprint stays the 2.2.5 one (D82).
+
+**Found on the way:** `site.js` is one function scope, so two demos sharing a `var` name break each other
+(`at` in the ask and act demos did, before this change). Give each demo its own names.
