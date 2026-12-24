@@ -383,7 +383,7 @@ human call before it moves into a stage. When one is adopted, log it in
 - **Retention policy** sized from a real day. Probably: keep text forever, age
   out thumbnails.
 - **An export or backup that opens elsewhere**, now that captures are encrypted for one account (D82).
-- **Hearing measured on real voices and this microphone** (D86 used synthetic ones), and Parakeet or Qwen-ASR if one ever fits: Hindi, 6 GB.
+- **Hearing measured on real voices and this microphone** (D86 and D87 used synthetic ones; read `not used:` lines in `jimmy.log`), and Parakeet or Qwen-ASR if one ever fits: Hindi, 6 GB.
 - **ElevenLabs' delay, measured** with a real key (D85), and how much of a free plan an evening uses.
 - **Code-signing the setup** (D83, the owner's call): not free yet, and it doesn't clear the warning by itself.
 - **A smaller download**: Electron is 84 % of it; the face models (38 MB) could come during setup.

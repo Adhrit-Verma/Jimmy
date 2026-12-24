@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AudioLines, Camera, Check, Download, Ear, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Play, Power,
   RefreshCw, RotateCcw, ScanFace, Send, Share2, Sparkles, Trash2, Zap } from "lucide-react";
 import Logo from "./Logo.jsx";
+import VoiceSetup from "./VoiceSetup.jsx";
 import { Hero, ease } from "./Page.jsx";
 
 // D85: Settings as pages. The rail says how each one stands now; each page opens with the setting
@@ -109,7 +110,8 @@ function KeyRow({ id, name, hint, url, where, role, onSave, action }) {
 }
 
 // D86: the microphone, what I last heard, and the speech model with its updates.
-function Hearing({ tint, say }) {
+function Hearing({ tint, say, setupNow }) {
+  const [setup, setSetup] = useState(!!setupNow);
   const [h, setH] = useState(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => bridge?.get("settings_hearing").then((r) => r && setH(r)).catch(() => {}), []);
@@ -130,7 +132,10 @@ function Hearing({ tint, say }) {
     if (op === "check") say(r.models.some((m) => m.update) ? "There's a newer one" : "You have the newest");
     load();
   };
+  const known = !!h.profile?.at;
+  const missed = h.last?.why && !h.deaf ? h.last : null;
   return (<>
+    <AnimatePresence>{setup && <VoiceSetup key="setup" onClose={() => { setSetup(false); load(); }} />}</AnimatePresence>
     <Hero tint={tint} sub="Speech becomes text on this PC. The sound itself is never kept or sent.">
       {h.deaf ? <>I can&rsquo;t hear you: <b>{h.deaf}</b>.</> : <>I hear you with <b>{using?.name || "Whisper"}</b>.</>}</Hero>
     <Row label="Microphone" hint="Windows' own choice follows your headset when you plug it in.">
@@ -140,9 +145,14 @@ function Hearing({ tint, say }) {
         {h.mics.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
     </Row>
+    <Row label="Your voice" hint={known ? `Learned on this microphone${h.profile.words?.[1] ? `: ${h.profile.words[0]} of ${h.profile.words[1]} words right` : ""}. Each microphone has its own profile.`
+      : "I don't know you on this microphone yet. Read a few words aloud, about 30 seconds, and I adjust to it."}>
+      <button type="button" disabled={!h.using} onClick={() => setSetup(true)} className={`btn px-3.5 py-1.5 text-[12.5px] ${known ? "" : "btn-primary font-medium"}`}>{known ? "Set up again" : "Set up my voice"}</button>
+    </Row>
     <Row label="Last heard" hint={h.heard ? <span className="text-[13px] text-neutral-300">&ldquo;{h.heard.text}&rdquo;</span> : "Say something, and it appears here."}>
       {h.heard && <span className="text-[12px] tabular-nums text-neutral-500">{ago(h.heard.at)}</span>}
     </Row>
+    {missed && <p className="-mt-1 pb-2 text-[12.5px] text-neutral-500">After that I heard a sound and left it out: {missed.why}.</p>}
     {h.problem && <div role="alert" className="py-2 text-[12.5px] text-amber-200">Something went wrong: {h.problem}</div>}
     <div className="mb-1 mt-8 flex items-center justify-between">
       <h2 className="label">Speech model</h2>
@@ -202,7 +212,7 @@ const RAIL = [["start", "Start and updates", Power, "#38bdf8"], ["brain", "Brain
 
 export default function Settings({ open = "", onNews }) {
   const [s, setS] = useState(null);
-  const [page, setPage] = useState(() => open || new URLSearchParams(location.hash.split("?")[1] || "").get("page") || "start");
+  const [page, setPage] = useState(() => (open === "voicesetup" ? "hearing" : open) || new URLSearchParams(location.hash.split("?")[1] || "").get("page") || "start");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(null);      // { text, bad }
   const [restart, setRestart] = useState("");  // "" | "needed" | "going"
@@ -365,7 +375,7 @@ export default function Settings({ open = "", onNews }) {
         <Voices st={st} reload={keys.elevenlabs} onPick={(v) => change({ eleven_voice: v.id, eleven_voice_name: v.name }).then(hear)} />
       </>)}
     </>),
-    hearing: () => <Hearing tint={tint} say={say} />,
+    hearing: () => <Hearing tint={tint} say={say} setupNow={open === "voicesetup"} />,
     camera: () => (<>
       <Hero tint={tint} sub="For the privacy curtain: I notice when you leave, or when someone else sits down. No picture is ever kept.">
         {!st.webcam ? <>My eyes are <b>closed</b>.</> : st.camera_mode === "always" ? <>I <b>keep watch</b> while I run.</> : <>I look only <b>when you&rsquo;re away</b>.</>}</Hero>

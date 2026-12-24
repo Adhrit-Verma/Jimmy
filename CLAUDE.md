@@ -141,6 +141,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage27.py  # 8 checks: D82 encryption at rest, pauses, a lost microphone
 .\.venv\Scripts\python.exe tests\test_stage28.py  # 6 checks: D85 keys from Settings, ElevenLabs, the startup switch's real states
 .\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
+.\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
 .\.venv\Scripts\python.exe -u tests\eval_speech.py --show  # D86: word errors on synthetic voices in four rooms (~2 min alone on the GPU)
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
@@ -277,6 +278,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/models.py`, `ambient/models.json` | D86: the tested speech models (repo + exact revision), updates from Settings, the trial load, the swap. A better model ships by editing `models.json` on `main`, after `eval_speech.py`. |
 | `overlay/src/pointer.js` | D86: the only place that decides whether the mouse is on Jimmy (`pointer-events-auto` = clickable). |
 | `overlay/src/WhatsNew.jsx`, `whatsnew.json` | D86: the What's new sheet. **Every release adds its entry**; stage 29 fails without one. `--demo --timeline --news` renders it. |
+| `ambient/voice.py`, `overlay/src/VoiceSetup.jsx`, `tests/test_stage30.py` | D87: a profile per microphone (`data/mics.json`, numbers only), the guided setup, Windows' microphone level. |
 | `tests/test_stage29.py`, `tests/eval_speech.py` | D86 check, and the speech measurement. |
 | `overlay/build/` | D61: `installer.nsh` (welcome text, what stays on C:, update-safe uninstall), the icon and NSIS images. |
 | `.github/workflows/installer.yml` | D61: builds the setup on a fresh Windows VM and tests it on another (install to D:, setup, self-test, update, C: footprint, uninstall). |
@@ -695,6 +697,10 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **A full-screen window that takes clicks freezes Chromium apps under it** (D86): they think they're covered and stop
   drawing. Opacity doesn't help; `win.setShape` minus one corner pixel does. Keep `notch()` in `main.cjs`.
 - **Never call `pointerOverUi` outside `pointer.js`** (D86): an element that unmounts under the mouse sends no "leave".
+- **"Excluded" isn't "private"** (D87): Jimmy's own window is excluded from capture but must not pause the microphone.
+- **Whisper's spelling of one short word is a coin toss** (D87): "Jimmy" came back as "लोई". Use `Transcriber.name_score`.
+- **"Jimmy can't hear me": read `not used:` and `mic:` lines in `jimmy.log` first**, in the data folder of the *running*
+  process (its command line), not `%APPDATA%\Jimmy\location.json` as seen from this tool's sandbox.
 - **Whisper reads its hint back as speech** (D86): only phrases people say to Jimmy and sayable app names go in it.
 - **`nvidia/nemotron-3-ultra-550b-a55b` answered 404 on 2026-12-24**; the client moves to `qwen/qwen4-35b-a3b`.
 - **`with sqlite3.connect(...)` doesn't close the connection** (D72): it only commits. Use

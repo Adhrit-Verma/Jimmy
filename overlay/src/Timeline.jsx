@@ -294,6 +294,7 @@ export default function Timeline() {
   // already open ("Jimmy, show me yesterday at 3", "only Chrome", D33).
   const goto = useCallback((p, first = false) => {
     if (p.news) setNews(p.news);                                    // D86: "auto" after an update, else asked for
+    if (p.page) { setPage(""); setTimeout(() => setPage(p.page), 0); }   // asked for again: open it again
     if (p.view) setView(p.view);
     if (p.q) { setQuery(p.q); search(p.q); }
     const loads = p.ts || p.day || first;

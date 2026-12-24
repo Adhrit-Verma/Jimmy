@@ -17,7 +17,7 @@
   <img alt="English and Hindi" src="https://img.shields.io/badge/speaks-English%20%2B%20Hindi-f97316">
   <br>
   <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Adhrit-Verma/Jimmy?color=8b5cf6"></a>
-  <img alt="Checks" src="https://img.shields.io/badge/checks-293%20%2B%20177--utterance%20matrix-0ea5e9">
+  <img alt="Checks" src="https://img.shields.io/badge/checks-299%20%2B%20177--utterance%20matrix-0ea5e9">
   <img alt="Decisions" src="https://img.shields.io/badge/design%20decisions-85%2C%20written%20down-64748b">
   <img alt="GPU" src="https://img.shields.io/badge/fits-6%20GB%20laptop%20GPU-76B900?logo=nvidia&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-read--only%20recall-111827">
@@ -769,7 +769,7 @@ template is yours, created only on request, and *"forget my face"* deletes it.
 - **Storage.** Thumbnails are 1280 px so they're readable when opened big, at about 80–88 KB each.
   That's roughly 30–85 MB per active hour. An installed Jimmy keeps 30 days and at most 20 GB until you
   change that in Settings; run from source, it keeps everything.
-- **Which microphone.** Windows' default, followed when it changes. Settings → **Hearing** picks another, shows the
+- **Which microphone.** Windows' default, followed when it changes. Settings → **Hearing** picks another, sets up your voice on it (about 30 seconds, one profile per microphone), shows the
   last line heard, and updates or switches the speech model. A quiet room can read as near-silent because of
   noise suppression, so test by speaking.
 - **OCR** uses Windows' own engine, offline, for canvas-rendered apps and video that expose no text.
@@ -838,6 +838,7 @@ The performance pass (D38) was checked for **equivalence on a frozen copy of the
 | 2.1–2.2 · Curtain | Dots that move with your music, Spotify's cover art, a clock and the weather; everything at full frame rate | ✅ |
 | 2.3 · Encrypted | Captures encrypted on disk; pause for as long as you say, even through a restart | ✅ |
 | 2.4 · Settings | Your own keys, an optional ElevenLabs voice, and Settings that say how Jimmy is set | ✅ |
+| 2.6 · Your voice | Voice setup and a profile per microphone; the name by its sound | ✅ |
 | 2.5 · Hearing | Half the word errors in the speech test, model updates, What's new, no more frozen screen | ✅ |
 
 Each release is written up in the [changelog](https://jimmy-r80u.onrender.com/changelog/). Still open:
@@ -846,7 +847,7 @@ from one app into another, and it describes a picture (canvases, video) less exa
 More in [`TIMELINE.md`](TIMELINE.md) and [`SCOPE.md`](SCOPE.md) → *Possible future changes*.
 
 <details>
-<summary><b>Checks</b>: 293 assert-based checks, a 177-utterance command matrix and live evals</summary>
+<summary><b>Checks</b>: 299 assert-based checks, a 177-utterance command matrix and live evals</summary>
 
 ```powershell
 .\.venv\Scripts\python.exe tests\run_all.py          # every offline suite, in parallel; releases wait for it

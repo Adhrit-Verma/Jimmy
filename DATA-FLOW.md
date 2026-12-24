@@ -103,7 +103,8 @@ capture DB, and `reminders(id, created, text, due_ts, app, state)` and (D35)
 ```
 WASAPI stream (48 kHz stereo int16)
         │
-        ▼  Resampler (D86): average channels, low-pass at 7.4 kHz, 16 kHz; its state runs across blocks
+        ▼  (D87: the voice setup's `tap` takes the sound here while it runs)
+        ▼  Resampler (D86): average channels, low-pass at 7.4 kHz, 16 kHz; its state runs across blocks; then the profile's lift (D87)
 16 kHz mono int16
         │
         ▼  VadChunker: Silero v6 on 32 ms frames (WebRTC if it won't load), 10-frame pre-roll,
@@ -115,7 +116,9 @@ Segment(ts_start, ts_end, source, pcm)
         ▼  D50: paused + PAUSE_WAKEWORD: the wake-word model hears the name? else the
         │  segment is dropped here, never decoded, never stored (D46 stores nothing anyway)
         ▼  Transcriber.transcribe   (D45, D86: initial_prompt = what's said to Jimmy + sayable open apps)
-             RMS < 120?                    -> ""   (never decoded)
+             RMS < 20?                     -> ""   (never decoded)
+             under the floor (120, or the microphone's profile, D87)? -> kept only for Jimmy: the name, or an answer
+             up to 6 s and no name in it?  -> name_score: does it *sound* like "Jimmy"?   (D87)
              no_speech_prob > 0.6 and avg_logprob < -0.5? -> drop segment   (D86)
              avg_logprob < -1.0?           -> drop segment
              text in HALLUCINATIONS?       -> ""

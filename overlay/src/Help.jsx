@@ -25,6 +25,7 @@ export const KINDS = {
   REMIND: { icon: Bell, label: "Reminder", color: "#fbbf24", ms: 60_000, what: "A reminder you set is due." },
   DEADLINE: { icon: CalendarClock, label: "Deadline spotted", color: "#fb7185", ms: 30_000, what: "A date on screen looks like a deadline." },
   SUGGEST: { icon: Lightbulb, label: "Suggestion", color: "#2dd4bf", ms: 20_000, what: "An offer to set a focus; nothing happens without a yes." },
+  MIC: { icon: Mic, label: "New microphone", color: "#38bdf8", ms: 60_000, what: "A microphone I don't know yet: offers a 30-second voice setup." },
   RECAP: { icon: BarChart3, label: "Your day", color: "#34d399", ms: 20_000, what: "Where the day went, at the end of it." },
 };
 

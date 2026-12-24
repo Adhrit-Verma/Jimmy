@@ -3359,3 +3359,37 @@ frames a second. Window opacity doesn't help; cutting one corner pixel out of th
 (2) Whether the pointer is on Jimmy came from some fifteen enter/leave handlers, and a panel that closes under the
 pointer sends no "leave", so the overlay kept every click. `pointer.js` now asks what is under the pointer, again every
 120 ms while something is, and the main process checks the real cursor itself and lets go.
+
+---
+
+## D87 — The name by its sound, and a profile for each microphone (2026-12-24)
+
+The owner, an hour after 2.5.0: "not listening to me at all", even shouting. They asked for a guided voice setup per
+microphone that is offered when a new one is plugged in.
+
+**From the log, not a guess.** The microphone worked: the owner's whole message, dictated beside it, was written down.
+What failed:
+1. **Jimmy's own window switched the microphone off.** `Exclusions` lists Jimmy's windows so they are never captured, and
+   an excluded window pauses the audio (D13). So with Settings → Hearing open, the page made for testing the
+   microphone, Jimmy was deaf. Now only other excluded windows pause it.
+2. **A short "Jimmy" is spelled at random**: "लोई", "Jimman". Whisper guesses the language of half a second of sound.
+3. **Quiet speech was dropped before decoding** (RMS under 120), and nothing said so.
+
+**The name by its sound.** `Transcriber.name_score` reads from Whisper how likely " Jimmy" is among the first three
+words, with English set, once without a hint and once with the name in it. Both must pass (0.05 and 0.5). On synthetic
+voices: 16 of 17 names at normal and low levels, 15 of 17 at a level where none passed before. Of 26 lookalikes,
+2 to 4 woke it: "Jimi Hendrix" (already a wake word) and "जमी हुई", twice "Jimmy" for another. "Chimney" and
+"Timmy" don't at normal levels. It costs about 0.1 s more, for lines under 6 s without the name.
+
+**Quiet speech** (RMS 20 to 120) is decoded now, but counts only with the name or as an answer to Jimmy; the rest is dropped
+as before, so a TV next door isn't recorded. Every sound that leads to nothing is logged with its level and reason, numbers only.
+
+**Voice setup** (`ambient/voice.py`, `VoiceSetup.jsx`): quiet room, "Jimmy" four times, two sentences, "Jimmy" softly
+twice. It turns Windows' microphone level down when the sound clips and up when too little arrives, lifts the sound
+itself when that isn't enough, and learns the room, the soft voice and how surely the name is heard.
+`data/mics.json` keeps numbers per Windows device name; the profile is applied when that microphone opens, so plugging in a
+headset switches it. A new one gets one card, once. **No voiceprint:** the numbers can't tell one person from another,
+the sound stays in memory, and it is not training a model. Considered and dropped: learning Whisper's misspellings
+as extra names (they are real words), and a trained wake-word model (needs hours of recordings).
+
+Not measured: a real voice on real microphones. The levels are from synthetic ones.

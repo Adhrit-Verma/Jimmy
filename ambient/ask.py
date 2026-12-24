@@ -264,6 +264,10 @@ _CMD = (
                          re.I)),
     ("unenrol", re.compile(r"^(?:forget|delete|remove|erase|clear|wipe)\s+my face(?: id)?\W*$|"
                            r"^stop recogni[sz]ing me\W*$|^(?:turn off|disable) face (?:recognition|id)\W*$", re.I)),
+    # D87: the voice setup, for the microphone in use.
+    ("voice_setup", re.compile(r"^(?:set ?up|train|learn|calibrate|adjust|tune|teach yourself|redo)\s+(?:my|the|your|this)?\s*"
+                               r"(?:voice|mic|microphone|hearing|headset|headphones?)(?:\s+(?:setup|profile|training))?\W*$|"
+                               r"^(?:start |do |run |open )?(?:the |my )?(?:voice|mic|microphone)\s+(?:set ?up|training|calibration|profile)\W*$", re.I)),
     # D35: how loud Jimmy speaks, remembered across runs.
     ("volume", re.compile(r"^(?:speak|talk|be)\s+(softer|quieter|lower|louder|more quietly|more loudly|up)\W*$|"
                           r"^(?:turn|bring)\s+(?:your\s+)?(?:voice|volume)\s+(down|up)\W*$|"
@@ -1545,6 +1549,9 @@ class Asker:
             if kind not in act:
                 return "I can't do that from here."
             return act[kind]()
+        if kind == "voice_setup":
+            self.publish({"type": "open_view", "view": "settings", "page": "voicesetup"})
+            return "Read a few words aloud, and I'll adjust to this microphone."
         if kind == "close_ui":
             self.pending, self.listen_until, self.nav_until = None, 0, 0
             self.publish({"type": "close_all"})

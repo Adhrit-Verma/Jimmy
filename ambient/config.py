@@ -120,6 +120,10 @@ WHISPER_PROMPT = True
 # "you" and white noise as "Thanks." VAD lets some of that through, so the
 # decoder output is filtered too. Loosen only with recordings to justify it.
 MIN_SEGMENT_RMS = 120.0      # int16 RMS; below this the segment is never decoded
+MIC_OFFER_S = 25             # D87: a new microphone is offered its setup this long after it's opened
+QUIET_SEGMENT_RMS = 20.0     # D87: between this and MIN_SEGMENT_RMS a line counts only if it's for Jimmy
+NAME_MIN = 0.05              # D87: how sure Whisper must be of "Jimmy" with no hint. Synthetic voices: names 0.05-0.95,
+NAME_HINTED_MIN = 0.5        # lookalikes ("chimney", "Timmy") under 0.04, one at 0.07. And with the hint in front.
 NO_SPEECH_MAX = 0.6          # drop a decoded segment above this no-speech probability
 AVG_LOGPROB_MIN = -1.0       # drop a decoded segment the model is this unsure of
 

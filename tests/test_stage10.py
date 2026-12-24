@@ -138,10 +138,14 @@ def test_feedback_without_the_name():
         {"contact": True}
     b._gate_memory, b._focus_memory = None, None
     b._on_speech_start("mic")
-    assert published == [{"type": "hearing"}], "you start speaking while looking: 'listening…' at once"
+    # D87: every voice gets a sign ("voice"); "hearing" still means Jimmy may take it without its name
+    assert published == [{"type": "voice"}, {"type": "hearing"}], "you start speaking while looking: 'listening…' at once"
     b._presence = {"contact": False}
     b._on_speech_start("mic")
-    assert len(published) == 1, "not looking, no conversation: nothing"
+    assert published[2:] == [{"type": "voice"}], "not looking, no conversation: only the sign that a voice was heard"
+    b.paused_until = 1 << 60
+    b._on_speech_start("mic")
+    assert len(published) == 3, "paused: no sign either"
     print("ok  feedback: 'listening…' as you start, then what it heard, or why it didn't take it")
 
 

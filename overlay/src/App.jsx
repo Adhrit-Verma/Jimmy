@@ -226,6 +226,12 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   useEffect(() => { setSel(-1); }, [q]);
 
   const paused = state.paused;
+  const [voice, setVoice] = useState(0);         // D87: counts voices heard: each one is a ring around the dot
+  useEffect(() => {
+    const on = () => setVoice((n) => n + 1);
+    window.addEventListener("jimmy-voice", on);
+    return () => window.removeEventListener("jimmy-voice", on);
+  }, []);
   const startTyping = (prefill = "") => { setQ(prefill); setTyping(true); bridge?.focusAsk(); };
   const done = () => { setTyping(false); setQ(""); bridge?.releaseFocus(); };
   const send = (text) => { if (text.trim()) onAsk(text.trim()); done(); };
@@ -308,6 +314,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             <span className="relative flex size-2">
               {!paused && mood && <span className="absolute inline-flex size-full animate-ping rounded-full bg-sky-400/60" />}
               <span className={`relative inline-flex size-2 rounded-full ${dot}`} />
+              {voice > 0 && !paused && !mood && <span key={voice} aria-hidden className="voice-ring absolute -inset-1 rounded-full" />}
             </span>
           )}
         </span>
@@ -496,6 +503,7 @@ function primaryAction(card) {
     case "SUGGEST": return card.focus ? [Check, "Yes, focus on it", () => bridge?.api("focus", { text: card.focus })] : null;
     case "FOCUS": return [Target, "I'm done with that", () => bridge?.api("focus", { text: "" })];
     case "REMIND": return [Check, "Done", null];
+    case "MIC": return [Ear, "Set it up", () => bridge?.openTimeline("settings", { page: "voicesetup" })];
     case "RECAP": return [BarChart3, "See my day", () => bridge?.openTimeline("insights")];
     case "DEADLINE": return card.at ? [ExternalLink, "Where I saw it", open(card.at)] : card.url ? [Globe, "Open the page", () => bridge?.openUrl(card.url)] : null;
     case "RESUME": return card.url ? [Globe, "Pick up there", () => bridge?.openUrl(card.url)] : card.at ? [RotateCcw, "Show where I was", open(card.at)] : null;
@@ -785,6 +793,7 @@ export default function App() {
       }
       // D41: you spoke while Jimmy could take it without its name: listening now,
       // then what it heard, or why it didn't take it.
+      if (ev.type === "voice") window.dispatchEvent(new Event("jimmy-voice"));   // the pill's own sign (D87)
       if (ev.type === "hearing") {
         setMood((m) => (m === "thinking" || m === "answering" ? m : "listening"));
         setPrompt("listening…");

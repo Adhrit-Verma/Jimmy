@@ -667,8 +667,11 @@ class Transcriber:
 
     prompt = ""                     # D45: set by the bus each minute (app_prompt)
     asked: Callable[[], bool] = staticmethod(lambda: False)     # D86: is Jimmy waiting for an answer?
+    named: Callable[[str], bool] | None = None                  # D87: does this line have the name in it?
+    floor, name_min = config.MIN_SEGMENT_RMS, config.NAME_MIN   # D87: from the microphone's profile
+    last: dict | None = None        # what became of the last sound: {"level", "why"}; "why" is "" when it was used
 
-    def transcribe(self, pcm: np.ndarray) -> str:
+    def transcribe(self, pcm: np.ndarray, keep_quiet: bool = False) -> str:
         """Decode, then throw away what the model clearly invented.
 
         Three filters, cheapest first: an energy floor so near-silence is never
@@ -679,7 +682,9 @@ class Transcriber:
         if pcm.size == 0:
             return ""
         rms = float(np.sqrt(np.mean(pcm.astype(np.float64) ** 2)))
-        if rms < config.MIN_SEGMENT_RMS:
+        self.last = {"level": round(rms), "why": "too quiet"}
+        quiet = rms < self.floor and not keep_quiet
+        if rms < (config.QUIET_SEGMENT_RMS if self.named or keep_quiet else self.floor):
             return ""
 
         audio = pcm.astype(np.float32) / 32768.0
@@ -692,13 +697,53 @@ class Transcriber:
             bare = self._decode(audio, "")
             if SequenceMatcher(None, text.lower(), bare.lower()).ratio() < 0.5:
                 text = bare
-        return "" if is_hallucination(text, self.asked()) else text
+        if self.named and len(pcm) <= 6 * RATE and not self.named(text):
+            # D87: a short "Jimmy" is often written as something else ("लोई", "Jimman"). Ask Whisper how
+            # much it sounds like the name instead of trusting the spelling.
+            plain, hinted = self.name_score(pcm)
+            if plain >= self.name_min and hinted >= config.NAME_HINTED_MIN:
+                rest = self._decode(audio, prompt, prefix=" Jimmy,") if len(text.split()) > 2 else ""
+                text = f"Jimmy, {rest.lstrip(' ,.')}" if rest and not self.named(rest) else rest or "Jimmy."
+        if quiet and not self.asked() and not (self.named and self.named(text)):
+            return ""                                 # the room's own quiet talk, or a TV next door
+        if is_hallucination(text, self.asked()):
+            self.last["why"] = "no words in it"
+            return ""
+        self.last["why"] = ""
+        return text
 
-    def _decode(self, audio: np.ndarray, prompt: str) -> str:
+    def name_score(self, pcm: np.ndarray) -> tuple[float, float]:
+        """How likely "Jimmy" is among the first words of this sound, without and with the name in
+        Whisper's hint. Its spelling of one short word is a coin toss; this number isn't."""
+        import ctranslate2
+        from faster_whisper.audio import pad_or_trim
+        from faster_whisper.tokenizer import Tokenizer
+        w = self.model
+        if getattr(self, "_tok_for", None) is not w:
+            self._tok, self._tok_for = Tokenizer(w.hf_tokenizer, w.model.is_multilingual, task="transcribe", language="en"), w
+        tok = self._tok
+        want = tok.encode(" Jimmy")[0]
+        heard = w.encode(pad_or_trim(w.feature_extractor(pcm.astype(np.float32) / 32768.0)))
+        out = []
+        for hint in ([], [tok.sot_prev, *tok.encode(" Hey Jimmy. Jimmy, open Chrome.")]):
+            start = [*hint, *tok.sot_sequence, tok.no_timestamps]
+            r = w.model.generate(heard, [start], beam_size=1, max_length=len(start) + 6, return_logits_vocab=True)[0]
+            best = 0.0
+            for step in r.logits[0][:3]:                      # "Jimmy …" or "hey Jimmy …"
+                x = np.array(step.to_device(ctranslate2.Device.cpu), dtype=np.float64).ravel()
+                x = np.nan_to_num(x, nan=-1e9, neginf=-1e9, posinf=1e9)
+                x = np.exp(x - x.max())
+                best = max(best, float(x[want] / x.sum()))
+            out.append(best)
+        return out[0], out[1]
+
+    def _decode(self, audio: np.ndarray, prompt: str, prefix: str | None = None) -> str:
         opts = dict(beam_size=config.WHISPER_BEAM, temperature=0.0, vad_filter=False,
                     condition_on_previous_text=False)
         if prompt:
             opts["initial_prompt"] = prompt
+        if prefix:
+            opts["prefix"] = prefix
         segs, info = self.model.transcribe(audio, language=config.WHISPER_LANGUAGE, **opts)
         allowed = config.WHISPER_LANGUAGES
         if not config.WHISPER_LANGUAGE and allowed and info.language not in allowed:
@@ -805,6 +850,10 @@ class _CaptureThread(threading.Thread):
         self.error: str | None = None
         self.reopen = threading.Event()        # D86: another microphone was chosen
         self.dropped = 0
+        self.gain = 1.0                        # D87: from this microphone's profile
+        self.tap: Callable[[np.ndarray], None] | None = None     # D87: the voice setup listens instead
+        self.on_device: Callable[[str], None] | None = None
+        self.device = ""
 
     def run(self) -> None:
         """D82: listen, and when the device goes (a headset unplugged), open what Windows has now.
@@ -846,6 +895,9 @@ class _CaptureThread(threading.Thread):
                          input_device_index=int(device["index"]))
         print(f"[audio] {self.source}: listening on {device['name']!r}")
         self.error = None
+        self.device = device["name"]
+        if self.on_device:
+            self.on_device(self.device)
         self.ready.set()
         try:
             while not self.stop.is_set():
@@ -857,6 +909,10 @@ class _CaptureThread(threading.Thread):
                     if not config.MIC_DEVICE and default_mic_id() not in ("", was):
                         print("[audio] mic: Windows' default changed; moving to it")
                         return
+                if self.tap:                          # D87: only the voice setup hears this
+                    chunker.reset()
+                    self.tap(convert(raw))
+                    continue
                 if self.paused.is_set():
                     # Keep draining the device so it doesn't overflow, but the
                     # audio goes nowhere -- and neither does the utterance that
@@ -865,6 +921,8 @@ class _CaptureThread(threading.Thread):
                     continue
                 ts = int(time.time() * 1000) - (block * 1000 // rate)
                 pcm = convert(raw)
+                if self.gain != 1.0:
+                    pcm = np.clip(pcm * self.gain, -32768, 32767).astype(np.int16)
                 note = self.watch.feed(float(np.abs(pcm).max()) if pcm.size else 0.0, time.monotonic())
                 if note:
                     print(f"[audio] {self.source}: {note}")
@@ -933,6 +991,7 @@ class AudioPipeline:
         self.name_only: Callable[[], bool] | None = None
         self.wake: WakeWord | None = None
         self.skipped = 0                   # paused segments the wake word kept from Whisper
+        self.on_mic: Callable[[str], None] | None = None     # D87: which microphone is in use now
 
     def _started(self, source: str) -> None:
         self.joiner.started(source, int(time.time() * 1000))
@@ -946,14 +1005,30 @@ class AudioPipeline:
         for want, pick, source in ((self.want_mic, pick_mic, "mic"), (self.want_loopback, pick_loopback, "loopback")):
             if want:
                 t = _CaptureThread(pick, source, self._q, self._stop, self.paused, self.on_start)
-                t.start()
+                if source == "mic":
+                    t.on_device = self._mic_opened
                 self._threads.append(t)
+                t.start()
         for t in self._threads:
             t.ready.wait(5)
             if t.error:
                 self.errors.append(f"{t.source}: {t.error}")
         self._worker = threading.Thread(target=self._drain, daemon=True, name="transcribe")
         self._worker.start()
+
+    @property
+    def mic(self) -> _CaptureThread | None:
+        return next((t for t in self._threads if t.source == "mic"), None)
+
+    def _mic_opened(self, name: str) -> None:
+        """D87: use what the setup learned about this microphone."""
+        from . import voice
+        p = voice.profile(name)
+        self.mic.gain, self.transcriber.floor, self.transcriber.name_min = p["gain"], p["floor"], p["name_min"]
+        if p.get("at"):
+            print(f"[audio] mic: using its voice profile (lift {p['gain']}x)")
+        if self.on_mic:
+            self.on_mic(name)
 
     def _drain(self) -> None:
         while not self._stop.is_set() or not self._q.empty():
@@ -972,6 +1047,9 @@ class AudioPipeline:
                     self._deliver(self.joiner.feed(seg.ts_start, seg.ts_end, seg.source, text))
                 else:
                     self._deliver(self.joiner.nothing(seg.source))
+                    last = getattr(self.transcriber, "last", None)
+                    if last:                              # D87: a voice that led to nothing used to leave no trace
+                        print(f"[audio] {seg.source}: {len(seg.pcm) / RATE:.1f} s not used: {last['why']} (level {last['level']})")
             except Exception as exc:
                 self._problem(f"transcribe: {type(exc).__name__}: {exc}")
             self._deliver(self.joiner.due(int(time.time() * 1000), busy=not self._q.empty()))

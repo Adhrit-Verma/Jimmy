@@ -193,7 +193,9 @@ class ContextBus:
             self._apply_audio_policy(sensitive=False)
             return "curtained"
         status = self._tick()
-        sensitive = status == "excluded"
+        # D87: Jimmy's own window is never captured, but it isn't private: with Settings open, the
+        # microphone went off, just when you were trying it.
+        sensitive = status == "excluded" and not getattr(self, "_own_front", False)
         if sensitive != getattr(self, "_sensitive", False):
             self._sensitive = sensitive
             self._refresh_curtain()         # someone looking + a bank page -> curtain
@@ -259,6 +261,7 @@ class ContextBus:
             c.skipped_excluded += 1
             c.excluded_reasons[reason] = c.excluded_reasons.get(reason, 0) + 1
             self._last_seen = None         # coming back is a switch, even to an unchanged screen
+            self._own_front = is_own_window(aw.app, aw.title)
             return "excluded"
 
         frame = pre if pre is not None else self.source.grab()
@@ -344,6 +347,8 @@ class ContextBus:
         now, not after the words are decoded."""
         if source != "mic" or not self._api or not self._asker or getattr(self, "_speaking", False):
             return
+        if now_ms() >= getattr(self, "paused_until", 0):
+            self._api.publish({"type": "voice"})          # D87: a sign that a voice was heard, whoever it's for
         p = self._presence or {}
         if (p.get("contact") and self._eyes_on()) or self._asker.awaiting():
             self._api.publish({"type": "hearing"})
@@ -1030,7 +1035,7 @@ class ContextBus:
     _heard: dict | None = None             # the last line, for Settings' "Last heard" (RAM only)
 
     def _hearing(self) -> dict:
-        from . import models
+        from . import models, voice
         a = self._audio
         t = a.transcriber if a else None
         if now_ms() - self._mics[0] > 10_000:                      # the page asks every 2 s
@@ -1041,7 +1046,51 @@ class ContextBus:
                else "I don't listen while a private page is in front" if a else "Listening is off")
         return {**models.view(t.name if t else config.WHISPER_MODEL), "job": self._model_job, "mics": mics,
                 "default_mic": default, "mic": config.MIC_DEVICE or "", "device": t.device if t else "",
-                "deaf": why, "heard": self._heard, "problem": (a.errors[-1:] or [""])[0] if a else ""}
+                "deaf": why, "heard": self._heard, "last": getattr(t, "last", None),
+                "using": a.mic.device if a and a.mic else "", "profile": voice.profile(a.mic.device) if a and a.mic else None, "problem": (a.errors[-1:] or [""])[0] if a else ""}
+
+    # --- D87: a profile per microphone ------------------------------------
+    _setup = None                          # the voice setup, while it runs
+
+    def _on_mic(self, name: str) -> None:
+        """A microphone was opened. One Jimmy doesn't know yet: offer to learn it, once."""
+        from . import voice
+        if self._setup and self._setup.name != name:
+            self._setup.stop.set()                    # unplugged halfway
+        if voice.suggest(name):
+            t = threading.Timer(config.MIC_OFFER_S, lambda: self._show_card(
+                "MIC", "New microphone: set up your voice?", {"detail": f"{name}. About 30 seconds, reading a few words aloud."}))
+            t.daemon = True
+            t.start()
+
+    def _voice_setup(self, body: dict) -> dict:
+        """Settings → Hearing: start or stop the setup. Progress goes out as `voice_setup` events."""
+        from . import voice
+        if body.get("op") == "stop":
+            if self._setup:
+                self._setup.stop.set()
+            return {"ok": True}
+        a = self._audio
+        if not a or not a.mic or not a.mic.device:
+            return {"error": a.mic.error if a and a.mic and a.mic.error else "I'm still loading. Try again in a moment."}
+        if self._setup:
+            return {"ok": True}
+        mic = a.mic
+        s = self._setup = voice.VoiceSetup(mic.device, a.transcriber, lambda ev: self._api and self._api.publish(ev),
+                                           default_mic=not config.MIC_DEVICE)
+
+        def go() -> None:
+            mic.tap = s.feed
+            try:
+                s.run()
+            except Exception as exc:
+                print(f"[audio] voice setup: {type(exc).__name__}: {exc}")
+                s.tell({"type": "voice_setup", "done": True, "mic": s.name, "error": "Something went wrong. Try again?"})
+            finally:
+                mic.tap, self._setup = None, None
+                a._mic_opened(mic.device)
+        threading.Thread(target=go, daemon=True, name="voice-setup").start()
+        return {"ok": True}
 
     _mics: tuple = (0, [], "")
 
@@ -1097,7 +1146,9 @@ class ContextBus:
                     new = Transcriber(mid, fallback=False)
                 except RuntimeError:                 # both on a small GPU at once: it's saved, so next time
                     raise RuntimeError("There was no room to switch now; I'll use it from the next start") from None
-                new.prompt, new.asked = a.transcriber.prompt, a.transcriber.asked
+                for k in ("prompt", "asked", "named", "floor", "name_min"):
+                    if hasattr(a.transcriber, k):
+                        setattr(new, k, getattr(a.transcriber, k))
                 a.transcriber = new                  # the next line is heard by the new one
             self._model_job = None
             print(f"[audio] speech model: {mid}")
@@ -1524,6 +1575,7 @@ class ContextBus:
                                 "post_settings_restart": lambda b: self._restart(),
                                 "get_settings_hearing": lambda p: self._hearing(),        # D86
                                 "post_settings_model": self._model,
+                                "post_settings_voice_setup": self._voice_setup,           # D87
                                 "post_memory": lambda b: self._edit_memory(mem, b),
                                 # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)
                                 "post_settings_send": lambda b: self._send_prep(bool(b.get("report"))),
@@ -1810,7 +1862,12 @@ class ContextBus:
                         audio.stop()
                         return
                     audio.transcriber.asked = lambda: bool(self._asker and (self._asker.awaiting() or self._asker.offer))   # D86
+                    from .ask import parse_wake
+                    audio.transcriber.named = lambda t: parse_wake(t) is not None        # D87
                     self._audio = audio
+                    audio.on_mic = self._on_mic
+                    if audio.mic and audio.mic.device:
+                        self._on_mic(audio.mic.device)
                     if verbose:
                         t = audio.transcriber
                         print(f"[audio] {t.name} on {t.device}/{t.compute}"

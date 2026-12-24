@@ -230,6 +230,7 @@ function send(event) {
   }
   if (event.type === "close_all" && timeline && !timeline.isDestroyed()) timeline.close();   // D35
   // D41: the Memory tab follows changes made by voice.
+  if (event.type === "voice_setup") return timeline && !timeline.isDestroyed() ? timeline.webContents.send("event", event) : undefined;   // D87
   if (event.type === "memory_changed" && timeline && !timeline.isDestroyed()) timeline.webContents.send("event", event);
   // D41: the virtual cursor. UI Automation gives physical pixels; the page draws in
   // DIPs, relative to the overlay window.
@@ -277,7 +278,9 @@ function restartJimmy() {
 }
 
 async function call(route, body) {
-  if (DEMO || !API) return null;
+  if (DEMO && route === "settings_voice_setup" && body?.op === "start") setTimeout(() => send({ type: "voice_setup", mic: "Headset Microphone (Realtek(R) Audio)", ...(process.argv.includes("--done")
+    ? { done: true, words: [20, 21], gain: 2 } : { step: 1, steps: 5, kind: "name", text: "Jimmy", need: 4, got: 2, level: 0.8, hint: "" }) }), 300);
+  if (DEMO || !API) return DEMO ? { ok: true } : null;
   const res = await fetch(`${API}/${route}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
@@ -398,7 +401,7 @@ function demoGet(route) {
       compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
   }
   if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
-  if (route === "settings_hearing") return { deaf: "", device: "cuda", mic: "", default_mic: "Microphone Array (AMD Audio Device)",
+  if (route === "settings_hearing") return { using: "Microphone Array (AMD Audio Device)", profile: {}, last: { why: "", level: 900 }, deaf: "", device: "cuda", mic: "", default_mic: "Microphone Array (AMD Audio Device)",
     mics: ["Microphone Array (AMD Audio Device)", "Headset Microphone (Realtek(R) Audio)"], heard: { text: "Jimmy, lift the curtain.", at: Date.now() - 9000 },
     job: { id: "large-v3-turbo", done: 6.1e8, total: 1.62e9 }, models: [
       { id: "large-v3-turbo", name: "Whisper large-v3 turbo", about: "The best at English and Hindi. Wants an NVIDIA GPU.", bytes: 1.62e9, installed: true, using: true, update: true },
