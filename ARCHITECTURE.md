@@ -45,6 +45,7 @@ the product and deserves to be built against real captured data.
 | Module | Responsibility | Notable choice |
 |---|---|---|
 | `jimmy/llm.py` | the only LLM client | one reused httpx client (warm connection); streams; strips `<think>`; 3 attempts, never retries mid-stream. D54: three providers (NVIDIA, OpenAI, Gemini), a model goes to its own provider by id (`for_model`); on Gemini's free tier the default client carries an NVIDIA `backup` that answers in the same call when Gemini can't, until its quota is back |
+| `jimmy/tts.py` | ElevenLabs, the optional voice (D85) | the user's key; returns PCM that SAPI plays, so there is one audio path; any failure falls back to Windows' voice |
 | `jimmy/memory.py` | remembered facts + chat turns | its own SQLite file so capture retention can never prune memory; `fts_query` quotes every term |
 | `jimmy/core.py` | `Jimmy.ask`, prompt, plugin seam | a plugin is just `name` + `context()` + `tools`; no discovery, since there is one |
 | `ambient/plugin.py` | captures → snippets | turns "yesterday", "on Tuesday", "last 20 min" into a time window; never creates the capture DB |
@@ -278,7 +279,7 @@ strip thumbnails (`/thumb?w=`), and deep links: `open_view` events and
      gather_evidence: time_window + hybrid (or activity) → frames, excerpts, highlights
      publish answer_start → answer_evidence → answer_delta… → answer_end   (SSE → overlay)
      Jimmy.ask_stream(question, snippets = the same evidence)   # cloud LLM, one client
-     spoken question? → Voice.say(first sentences)   # Windows SAPI; mic paused meanwhile
+     spoken question? → Voice.say(first sentences)   # Windows SAPI, or ElevenLabs' audio through it (D85); mic paused meanwhile
  overlay: Answer.jsx, evidence left (best match focused) + answer right; cards hidden meanwhile
  unclear ("what's this?") → clarify: ask back, pending + 20 s listen, no wake word needed (D28)
    spoken reply / button (POST /clarify) → interpret → screen or recall, forced

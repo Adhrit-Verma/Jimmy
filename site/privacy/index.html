@@ -40,7 +40,7 @@
     <li>Jimmy's own database: things you asked it to remember, reminders, goals, conversation turns and a decision log of each request.</li>
     <li>Your wiki: short pages about your projects, interests and habits, built from the above, which you can confirm or delete. These are plain text files, so you can read and edit them.</li>
     <li>A log of the console, where captured text appears only as its length, never as text.</li>
-    <li>Keys you typed into the installed app's setup, encrypted with Windows DPAPI. (A source install reads keys from <code>.env</code> or your environment.)</li>
+    <li>Keys you typed into the installed app's setup or Settings, encrypted with Windows DPAPI. (A source install reads keys from <code>.env</code> or your environment.)</li>
     <li>Only if you say <em>"remember my face"</em>: your face template, encrypted with Windows DPAPI so only your Windows account on this PC can read it.</li>
   </ul>
 </section>
@@ -54,6 +54,7 @@
   <h2>Who processes data</h2>
   <ul>
     <li><strong>The model provider you choose</strong> (NVIDIA, Google or OpenAI), only if you add a key, receives your question and the evidence for its answer, a screenshot of the window for a question about your screen, the buttons, boxes and text of the window when you ask it to do something there, and the other items listed under <a href="/security/#leaves">what leaves your PC</a>. Each handles that data under its own privacy policy. On Google's free tier, Google may let reviewers read it.</li>
+    <li><strong>ElevenLabs</strong>, from version 2.4.0, only if you add your own ElevenLabs key and choose that voice: it receives the sentences Jimmy says aloud, under its own privacy policy. The voice built into Windows, the default, sends nothing.</li>
     <li><strong>GitHub</strong>, from version 1.0.1: every six hours the installed app asks for the latest release and, if it's newer, downloads the setup. That is a normal web request with nothing about you in it. Settings turns this off.</li>
     <li><strong>Weather on the curtain</strong>, from version 2.2.0: when the privacy curtain comes down (at most every 30 minutes), the app looks up your rough location from your IP address (ipwho.is, or get.geojs.io) and asks open-meteo.com for the weather there. Those services see your IP address; nothing Jimmy captured is sent.</li>
     <li><strong>Jimmy's author</strong> (a small server on Cloudflare), only if you turn on "Help improve Jimmy" (daily numbers only) or press "Send now" or "Send a diagnostic report". The report includes your last 80 requests and Jimmy's answers, with your user name hidden. The server stores no IP address and deletes raw uploads after 60 days. See <a href="/security/#leaves">what leaves your PC</a>.</li>

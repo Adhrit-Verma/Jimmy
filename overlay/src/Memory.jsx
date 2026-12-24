@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Hero } from "./Page.jsx";
 import { Bell, BookOpen, Brain, Check, ChevronRight, Pencil, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 
 // D41: what Jimmy keeps for you, editable: reminders, goals, and things you asked it
@@ -98,8 +99,8 @@ function Section({ icon: Icon, title, kind, items, empty, sel, toggle, op, hint 
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={hint}
           className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-1 text-[13px] text-neutral-100 outline-none placeholder:text-neutral-600 focus:bg-white/[0.05]" />
         {kind === "reminder" && (
-          <input value={due} onChange={(e) => setDue(e.target.value)} placeholder='when: "at 5", "in 20 minutes"'
-            className="w-48 rounded-md bg-transparent px-1 py-1 text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-600 focus:bg-white/[0.05]" />
+          <input value={due} onChange={(e) => setDue(e.target.value)} placeholder='when: "at 5"'
+            className="w-28 rounded-md bg-transparent px-1 py-1 text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-600 focus:bg-white/[0.05]" />
         )}
       </form>
     </section>
@@ -160,19 +161,25 @@ export default function Memory() {
     setSel(new Set());
     load();
   };
+  const next = data?.reminders.filter((r) => r.due_ts > Date.now()).sort((a, b) => a.due_ts - b.due_ts)[0];
   if (!data) return <div className="grid flex-1 place-items-center text-[13px] text-neutral-500">Loading…</div>;
   return (
-    <main data-scroll="memory" className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
-      <p className="text-[12.5px] text-neutral-500">
-        Click a line to edit it. Or just say it: &ldquo;Jimmy, move the railway reminder to 10 tomorrow&rdquo;,
-        &ldquo;mark the essay goal done&rdquo;, &ldquo;forget that I take the 8:15 train&rdquo;.
-      </p>
+    <main data-scroll="memory" className="relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-8 py-6">
+     <div className="mx-auto flex max-w-[1040px] flex-col gap-4 pb-10">
+      <Hero tint="#38bdf8" sub={<>Click a line to edit it, or say it: &ldquo;Jimmy, move the railway reminder to 10 tomorrow&rdquo;, &ldquo;forget that I take the 8:15 train&rdquo;.</>}>
+        {next ? <>Next, I&rsquo;ll remind you to <b>{next.text.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</b>, {when(next.due_ts)}.</>
+          : data.memories.length || data.goals.length ? <>I&rsquo;m keeping <b>{data.goals.length + data.memories.length} {data.goals.length + data.memories.length === 1 ? "thing" : "things"}</b> for you.</>
+            : <>Tell me what to <b>remember</b>.</>}</Hero>
+      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
       <Section icon={Bell} title="Reminders" kind="reminder" items={data.reminders} sel={sel} toggle={toggle} op={op}
         empty="No reminders." hint="New reminder…" />
       <Section icon={Target} title="Goals" kind="goal" items={data.goals} sel={sel} toggle={toggle} op={op}
         empty="No goals yet. Saying “focus on …” adds one too." hint="New goal…" />
+      </div>
       <Section icon={Brain} title="Things I remember" kind="memory" items={data.memories} sel={sel} toggle={toggle} op={op}
         empty="Nothing yet. Say “Jimmy, remember that …”." hint="Something to remember…" />
+      </div>
       <section className="rounded-2xl bg-white/[0.035] p-4">
         <h2 className="mb-1 flex items-center gap-2 text-[13px] font-medium text-neutral-100">
           <span className="disc size-7 bg-sky-400/12 text-sky-300"><BookOpen size={14} /></span> What I know about you
@@ -184,6 +191,7 @@ export default function Memory() {
           {!(data.wiki || []).length && <li className="px-3 py-2 text-[12.5px] text-neutral-500">Nothing yet.</li>}
         </ul>
       </section>
+     </div>
       <AnimatePresence>
         {sel.size > 0 && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}

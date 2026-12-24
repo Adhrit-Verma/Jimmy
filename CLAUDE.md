@@ -139,6 +139,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage25.py  # 12 checks: D76 control state, several-part requests, `done` checked; D77 no-model path, playing checked, newest needs evidence, bot check, local last
 .\.venv\Scripts\python.exe tests\test_stage26.py  # 8 checks: Spotify detection/cover art, CurtainMeter FFT/beat, audio-reactive curtain wiring
 .\.venv\Scripts\python.exe tests\test_stage27.py  # 8 checks: D82 encryption at rest, pauses, a lost microphone
+.\.venv\Scripts\python.exe tests\test_stage28.py  # 6 checks: D85 keys from Settings, ElevenLabs, the startup switch's real states
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
@@ -176,7 +177,7 @@ by serving the API (see `tests/test_stage5.py` for the hooks) and running
 
 Without `NVIDIA_API_KEY`, Jimmy runs **offline**: every answer shows what retrieval
 found instead of a model reply. That is intended, not a bug. The key is read from
-the process environment, *or* `HKCU\Environment` (so a fresh `setx` works without
+what was typed into Jimmy (Settings or setup; it wins, D85), the process environment, *or* `HKCU\Environment` (so a fresh `setx` works without
 restarting anything), *or* `.env` at the repo root (D44; git-ignored, loaded by
 `jimmy/config.py`). Never read, print or ask for the key's value, and never `cat` `.env`.
 
@@ -209,6 +210,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `jimmy/config.py` | core tunables: endpoint, model, context budget. |
 | `jimmy/llm.py` | **the only LLM client in the repo.** Streaming, one warm connection, `<think>` stripping. |
 | `jimmy/vault.py` | D82: encryption at rest: `connect()` (the only way to open a database), `read`/`write` for screenshots, one-time conversion, the DPAPI-wrapped key. |
+| `jimmy/tts.py` | D85: ElevenLabs, the optional voice: one sentence → PCM, the account's voices, errors in plain words. `ambient/ask.py`'s `Voice.cloud` plays it, or Windows' voice does. |
 | `jimmy/memory.py` | Jimmy's memory (`data/jimmy.db`): remembered facts, chat turns, and the safe `fts_query`. |
 | `jimmy/core.py` | `Jimmy.ask` (whole answer: `str`) and `Jimmy.ask_stream` (`Iterator[str]`): gather from memory + plugins → bounded context → LLM. The prompt lives here. |
 | `jimmy/__main__.py` | CLI: `chat`, `ask`, `remember`, `doctor`. |
@@ -267,7 +269,9 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage21.py` / `test_stage22.py` | D71 checks: the idle-only camera and live switch; own windows, desktop, room speech, camera/help by voice, health, card detail, takeaway. |
 | `overlay/src/Onboarding.jsx` | D61/D62: the first run, eight steps, in Jimmy's design. |
 | `overlay/src/Logo.jsx` | D62: Jimmy's mark, animated (the pill and its listening bars). |
-| `overlay/src/Settings.jsx` | D60: Settings → storage, limits, profile, clean-up, start with Windows (the timeline window's 4th tab). |
+| `overlay/src/Settings.jsx` | D60, D85: Settings as pages behind a rail (start and updates, brain and keys, voice, camera, storage, performance, sharing). `--page=voice` renders one. |
+| `overlay/src/Page.jsx` | D85: `Hero`, the sentence a page of Settings or Memory opens with. |
+| `tests/test_stage28.py` | D85 check: keys, ElevenLabs on mocks, the startup switch as real Electron answers. |
 | `overlay/build/` | D61: `installer.nsh` (welcome text, what stays on C:, update-safe uninstall), the icon and NSIS images. |
 | `.github/workflows/installer.yml` | D61: builds the setup on a fresh Windows VM and tests it on another (install to D:, setup, self-test, update, C: footprint, uninstall). |
 | `tests/test_stage15.py` | D60–D61 check. |
@@ -328,7 +332,7 @@ setting that defaults to off.
    for redaction, counting, diarization assist and shoulder-surf warning only.
 6. **The exclusion list ships before first run.** It already does. Adding capture
    surfaces without checking them against `Exclusions` is a regression.
-7. **One LLM client: `jimmy/llm.py`.** Nothing in `ambient/` may import an HTTP
+7. **One LLM client: `jimmy/llm.py`.** (`jimmy/tts.py` speaks HTTP too, to a voice, D85.) Nothing in `ambient/` may import an HTTP
    library or construct an `LLM`. `test_only_one_llm_client` scans the source.
    It has two endpoints: the cloud (NVIDIA) for chat, and local Ollama
    (`local_llm()`) for card decisions (D20).
@@ -692,6 +696,12 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **The launcher refuses unwanted sign-in starts** (D75): switch off + `--autostart` (the entry's
   argument) or no arguments within 120 s of sign-in → quit. Test a start right after sign-in with
   that in mind; a second start within 3 min always goes through.
+- **`openAtLogin` lies for a named entry with arguments** (D85): read `updater.loginEntry` (`launchItems`).
+  A fake of an API must answer as the real one does: the old fake hid this for a month.
+- **A key: `api_key(env) or ""` when building a client for another provider** (D85). `None` means "find the
+  default provider's key", which sent Gemini's key to NVIDIA.
+- **Settings routes start with `settings`** (D85): `api.py` and `main.cjs` treat only those (and `storage`) as
+  replies; any other POST's answer is taken for the overlay's state. A reply never carries a key.
 - **An eval on invented screens can't find automation bugs** (D76): it said 8/8 while the real window
   said 3/10. Judge by the app's state, never by what Jimmy says.
 - **`uiautomation` pattern calls sleep 0.5 s by default** (D77): always pass `waitTime=0`, then poll.

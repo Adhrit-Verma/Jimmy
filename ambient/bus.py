@@ -1018,11 +1018,88 @@ class ContextBus:
     def _storage_view(self) -> dict:
         from jimmy import install
         from . import storage
-        return {**storage.usage(), "settings": install.settings(), "installed": install.INSTALLED}
+        return {**storage.usage(), "settings": install.settings(), "installed": install.INSTALLED,
+                "keys": self._keys(), "can_restart": bool(os.environ.get("JIMMY_OVERLAY_EXE")),
+                "voice_error": getattr(self._cloud_voice(), "error", ""), "brain": self._brain()}
+
+    # --- keys and the voice (D85) ------------------------------------------
+    KEYS = {"gemini": "GEMINI_API_KEY", "nvidia": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY",
+            "elevenlabs": "ELEVENLABS_API_KEY"}
+
+    def _keys(self) -> dict:
+        """Which keys there are and where each lives. Never a value, nor part of one."""
+        from jimmy import install
+        from jimmy.core import api_key
+        mine = install.secrets() if install.SECRETS.exists() else {}
+        return {k: "jimmy" if mine.get(env) else "windows" if api_key(env) else "" for k, env in self.KEYS.items()}
+
+    @staticmethod
+    def _brain() -> dict:
+        from jimmy import config as jcfg
+        return {"provider": jcfg.PROVIDER, "model": jcfg.MODEL, "backup": jcfg.BACKUP_PROVIDER}
+
+    def _cloud_voice(self):
+        return getattr(getattr(self, "_voice", None), "cloud", None)
+
+    def _set_voice(self) -> None:
+        """The voice Settings asks for, from the next sentence on."""
+        from jimmy import install, tts
+        if getattr(self, "_voice", None):
+            s = install.settings()
+            self._voice.cloud = tts.ElevenLabs(s["eleven_voice"]) if s["voice"] == "elevenlabs" else None
+
+    def _save_key(self, body: dict) -> dict:
+        """Settings: check a key with its provider, then keep it (DPAPI-encrypted), or remove it.
+        A key the provider refuses isn't kept; one that couldn't be checked is, and says so."""
+        from jimmy import install, tts
+        from jimmy.core import check_key, rekey
+        name, value = str(body.get("name", "")), "".join(str(body.get("value") or "").split())
+        if name not in self.KEYS or len(value) > 500 or not value.isascii():
+            return {"error": "that doesn't look like a key"}
+        why = ""
+        if value:
+            ok, why = tts.check(value) if name == "elevenlabs" else check_key(name, value)
+            if ok is False:
+                return {"error": f"Not saved: {why}.", "keys": self._keys()}
+        install.set_secret(self.KEYS[name], value or None)
+        rekey()
+        self._set_voice()
+        print(f"[settings] {name} key {'saved' if value else 'removed'}{f' ({why})' if why else ''}")
+        return {"keys": self._keys(), "note": f"Saved, but {why}." if why else ""}
+
+    def _voices(self) -> dict:
+        from jimmy import tts
+        try:
+            return {"voices": tts.ElevenLabs().voices()}
+        except tts.TTSError as exc:
+            return {"voices": [], "error": str(exc)}
+
+    def _try_voice(self) -> dict:
+        """Settings → Hear it: the real path (volume, mute, the microphone off while it speaks)."""
+        v = getattr(self, "_voice", None)
+        if not v:
+            return {"error": "spoken answers are off"}
+        if v.muted:
+            return {"error": "I'm muted: say “Jimmy, unmute”"}
+        v.stop()
+        self._set_voice()                    # a voice that failed a minute ago gets another go
+        cloud = self._cloud_voice()
+        v.say("Good evening. Jimmy here. Everything is running, and nothing needs you yet.")
+        if cloud:
+            v.fetched(8)
+        return {"error": cloud.error} if cloud and cloud.error else {}
+
+    def _restart(self) -> dict:
+        """Settings → Restart Jimmy: the same clean stop as Quit, then Jimmy.exe again (__main__)."""
+        if not os.environ.get("JIMMY_OVERLAY_EXE"):
+            return {"error": "this copy was started by hand; restart it there"}
+        self.restart = True
+        threading.Timer(0.4, self.stop_running).start()     # after this reply has gone out
+        return {"ok": True}
 
     def _change_settings(self, body: dict) -> dict:
-        """Save what Settings changed. Limits and the camera apply now (D71); the profile and
-        voice at the next start (they decide what loads)."""
+        """Save what Settings changed. Limits, the camera (D71) and the voice (D85) apply now; the
+        profile and which brain comes first at the next start (they decide what loads)."""
         from jimmy import install
         from . import storage
         changes = body.get("changes") if isinstance(body.get("changes"), dict) else {}
@@ -1039,7 +1116,9 @@ class ContextBus:
             self.set_camera_mode(saved["camera_mode"])
         if "webcam" in changes:
             self.set_camera_use(bool(saved["webcam"]))
-        restart = bool({"profile", "voice", "local_ai", "whisper_model", "whisper_device",
+        if {"voice", "eleven_voice"} & set(changes):         # D85: from the next sentence
+            self._set_voice()
+        restart = bool({"profile", "local_ai", "whisper_model", "whisper_device",
                         "provider"} & set(changes))
         print(f"[settings] changed {sorted(changes)}" + ("; applies after a restart" if restart else ""))
         if self._api:
@@ -1305,6 +1384,7 @@ class ContextBus:
         if self._voice:                    # D35: the volume you asked for last time
             self._voice.volume = int(mem.setting("voice_volume", config.VOICE_VOLUME))
             self._voice.muted = mem.setting("voice_muted") == "1"
+            self._set_voice()
         self._api = OverlayAPI({"state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
                                 "resume": self.resume, "dismiss": self.dismiss,   # (minutes|by): api.py names the source
                                 "post_ask": lambda b: self._asker.ask(str(b.get("q", "")).strip(), "typed")
@@ -1324,6 +1404,10 @@ class ContextBus:
                                 "get_storage": lambda p: self._storage_view(),
                                 "post_settings": lambda b: self._change_settings(b),
                                 "post_storage_clear": lambda b: self._storage_clear(str(b.get("what", ""))),
+                                "post_settings_key": self._save_key,        # D85: keys, the voice, restart
+                                "get_settings_voices": lambda p: self._voices(),
+                                "post_settings_try_voice": lambda b: self._try_voice(),
+                                "post_settings_restart": lambda b: self._restart(),
                                 "post_memory": lambda b: self._edit_memory(mem, b),
                                 # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)
                                 "post_settings_send": lambda b: self._send_prep(bool(b.get("report"))),

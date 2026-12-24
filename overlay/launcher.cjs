@@ -358,7 +358,8 @@ function startJimmy() {
     // D71 re-applied only "on", while the Settings switch and the onboarding box never saved
     // "off" there: turning it off came undone at the next start.
     const want = settings.start_with_windows !== false;
-    log(`start with Windows: ${want} (openAtLogin ${updater.loginItem(app, want)})`);
+    const blocked = want && updater.loginEntry(app)?.enabled === false;   // D85: turned off in Task Manager: leave it
+    log(`start with Windows: ${want} (${blocked ? "turned off in Windows' own list; left alone" : `now ${updater.loginItem(app, want)}`})`);
   }
   const ollama = path.join(OLLAMA_DIR, "ollama.exe");
   const local = settings.local_ai && fs.existsSync(ollama)
@@ -417,12 +418,14 @@ function testKey(provider, key) {
   const req = provider === "gemini"
     ? { host: "generativelanguage.googleapis.com", path: "/v1beta/openai/models", method: "GET" }
     : { host: "integrate.api.nvidia.com", path: "/v1/chat/completions", method: "POST",
-        body: JSON.stringify({ model: "openai/gpt-oss-20b", messages: [{ role: "user", content: "hi" }], max_tokens: 1 }) };
+        body: JSON.stringify({ model: "qwen/qwen4-35b-a3b", messages: [{ role: "user", content: "hi" }], max_tokens: 1 }) };
   return new Promise((resolve) => {
     const r = https.request({ host: req.host, path: req.path, method: req.method, timeout: 15000,
       headers: { Authorization: `Bearer ${String(key).trim()}`, "Content-Type": "application/json" } }, (res) => {
       res.resume();
-      resolve({ ok: res.statusCode === 200, status: res.statusCode });
+      // D85: only 401/403 (400 at Google) is about the key. The model this asked had been retired
+      // (410), so every good NVIDIA key "didn't work" in the onboarding.
+      resolve({ ok: res.statusCode === 200 || (provider === "nvidia" && ![400, 401, 403].includes(res.statusCode)), status: res.statusCode });
     });
     r.on("timeout", () => { r.destroy(); resolve({ ok: false, status: 0, error: "timed out" }); });
     r.on("error", (e) => resolve({ ok: false, status: 0, error: e.message }));

@@ -71,6 +71,7 @@ function openTimeline(view, params) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.day || "")) deep.day = p.day;
   if (typeof p.q === "string" && p.q) deep.q = p.q.slice(0, 200);
   if (typeof p.filter === "string") deep.filter = p.filter.slice(0, 60);
+  if (/^[a-z]+$/.test(p.page || "")) deep.page = p.page;                  // D85: a page of Settings
   target = "timeline";
   if (timeline && !timeline.isDestroyed()) {
     timeline.webContents.send("event", { type: "goto", view, ...deep });
@@ -387,9 +388,14 @@ function demoGet(route) {
       compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
   }
   if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
-  if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
+  if (route === "settings_voices") return { voices: [{ id: "j", name: "Jimmy", mine: true, about: "a warm low baritone, composed" },
+    { id: "g", name: "George", about: "male, british, warm" }, { id: "s", name: "Sarah", about: "female, american, confident" },
+    { id: "d", name: "Daniel", about: "male, british, formal" }] };
+  if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, can_restart: true, voice_error: "",
+    keys: { gemini: "jimmy", nvidia: "windows", openai: "", elevenlabs: "jimmy" }, brain: { provider: "gemini", model: "gemini-3.5-flash-lite" }, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
     models: 1.6e9, runtime: 0.4e9, memory: 0.02e9, logs: 0.01e9 }, settings: { retention_days: 90, storage_cap_gb: 50, profile: "balanced",
-    webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600 } };
+    webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600,
+      provider: "gemini", voice: "elevenlabs", eleven_voice: "j", eleven_voice_name: "Jimmy" } };
   if (route === "memory") return { reminders: [{ id: 1, text: "Call the bank", due_ts: at(17, 0) }], goals: [{ id: 1, text: "Ship 1.0.7", state: "open" }],
     memories: [{ id: 1, text: "Standup is at 10:30" }], wiki: [] };
   return null;
@@ -561,6 +567,7 @@ app.whenReady().then(() => {
   // D60: Settings. Start with Windows (HKCU Run, the packaged exe only), the data folder,
   // and the onboarding again (change the profile, repair).
   ipcMain.handle("login-item", (_e, on) => {
+    if (DEMO) return on !== false;
     if (!app.isPackaged) return null;
     const upd = require("./updater.cjs");
     if (typeof on === "boolean") {
@@ -610,7 +617,8 @@ app.whenReady().then(() => {
 
   if (OPEN_TIMELINE) {
     const t = openTimeline(process.argv.includes("--insights") ? "insights" : process.argv.includes("--memory") ? "memory"
-      : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : "timeline");
+      : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : "timeline",
+      { page: (process.argv.find((a) => a.startsWith("--page=")) || "").slice(7) });
     if (SNAPSHOT) {
       t.webContents.once("did-finish-load", () => setTimeout(async () => {
         if (process.argv.includes("--snap-end")) {     // 1.0.7: the bottom of a long tab

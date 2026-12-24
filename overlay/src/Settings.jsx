@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { Camera, CameraOff, Check, Download, Eye, FileText, FolderOpen, Gauge, HardDrive, Lock, Loader2, Power, RefreshCw, RotateCcw, ScanFace, Send, Sparkles, Trash2, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { AudioLines, Camera, Check, Download, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Play, Power,
+  RefreshCw, RotateCcw, ScanFace, Send, Share2, Sparkles, Trash2, Zap } from "lucide-react";
+import Logo from "./Logo.jsx";
+import { Hero, ease } from "./Page.jsx";
 
-// D60: Settings → Storage & performance, in the timeline window. What Jimmy uses, the
-// limits (applied at once), the profile (at the next start), the caches, start with Windows.
+// D85: Settings as pages. The rail says how each one stands now; each page opens with the setting
+// as a sentence, then its rows. Everything applies at once unless the restart bar says otherwise.
 const bridge = window.jimmy;
 const GB = 1e9;
 const size = (b) => (b >= GB ? `${(b / GB).toFixed(b >= 10 * GB ? 0 : 1)} GB` : `${Math.max(0, Math.round(b / 1e6))} MB`);
-const card = "rounded-2xl bg-white/[0.035] p-5";   // 1.0.7: a tone lighter, no outline
 const PARTS = [["captures", "Captures", "#38bdf8"], ["thumbnails", "Screenshots", "#818cf8"], ["models", "Models", "#34d399"],
   ["runtime", "Jimmy's Python", "#fbbf24"], ["memory", "Memory", "#f472b6"], ["cache", "Downloads cache", "#a3a3a3"], ["logs", "Logs", "#737373"]];
 const ago = (ms) => {
@@ -15,41 +17,147 @@ const ago = (ms) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
 const PROFILES = [["lite", "Lite", Gauge, "Lighter speech on the processor, no webcam"],
-  ["balanced", "Balanced", Sparkles, "Best speech, GPU if there is one"], ["full", "Full", Zap, "+ local AI: recall by meaning"]];
+  ["balanced", "Balanced", Sparkles, "Best speech, on the GPU if there is one"], ["full", "Full", Zap, "Adds local AI: search by meaning"]];
+const BRAINS = [["gemini", "Gemini", "Google's free tier. Google may review free-tier questions.", "https://aistudio.google.com/apikey"],
+  ["nvidia", "NVIDIA", "Free. Answers when Gemini can't, or on its own.", "https://build.nvidia.com/settings/api-keys"],
+  ["openai", "OpenAI", "Paid, billed to your OpenAI account.", "https://platform.openai.com/api-keys"]];
+const brainName = (id) => (BRAINS.find((b) => b[0] === id) || [0, "NVIDIA"])[1];
+const DAYS = [[7, "7 days"], [14, "14"], [30, "30"], [90, "90"], [365, "1 year"], [0, "Always"]];
+const CAPS = [[5, "5 GB"], [10, "10"], [20, "20"], [50, "50"], [100, "100"], [200, "200"], [0, "No limit"]];
 
-// 1.0.7: a switch row (index.css `.switch`, a real checkbox underneath).
+function Row({ label, hint, children, off }) {
+  return (
+    <div className={`row ${off ? "opacity-45" : ""}`}>
+      <div className="min-w-0">
+        <div className="text-[13.5px] text-neutral-100">{label}</div>
+        {hint && <div className="mt-0.5 max-w-[58ch] text-[12px] leading-snug text-neutral-500">{hint}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+// A switch row: the whole row is the label (a real checkbox underneath).
 function Toggle({ label, hint, checked, onChange, disabled }) {
   return (
-    <label className={`flex items-start gap-3 text-[13px] ${disabled ? "opacity-45" : "cursor-pointer"}`}>
-      <input type="checkbox" role="switch" className="switch mt-px" checked={checked} disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)} />
-      <span className="min-w-0">
-        <span className="flex items-center gap-1.5 text-neutral-200">{label}</span>
-        {hint && <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">{hint}</span>}
-      </span>
+    <label className={`block ${disabled ? "" : "cursor-pointer"}`}>
+      <Row label={label} hint={hint} off={disabled}>
+        <input type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      </Row>
     </label>
   );
 }
 
-function Section({ title, children, right }) {
+function Picks({ label, options, value, onPick }) {
+  const all = options.some(([v]) => v === value) ? options : [[value, `${value}`], ...options];
   return (
-    <section className={card}>
-      <div className="mb-4 flex items-center justify-between"><h2 className="text-[13px] font-medium uppercase tracking-wider text-neutral-400">{title}</h2>{right}</div>
-      {children}
-    </section>
+    <div role="radiogroup" aria-label={label} className="picks">
+      {all.map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={v === value} className="pick" onClick={() => v !== value && onPick(v)}>{t}</button>)}
+    </div>
   );
 }
 
+const Title = ({ children }) => <h2 className="label mb-1 mt-8">{children}</h2>;
+
+// One provider's key. The page never gets a key back: only whether there is one, and where it lives.
+function KeyRow({ id, name, hint, url, where, role, onSave, action }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (v) => {
+    setBusy(true);
+    setError("");
+    const r = (await onSave(id, v)) || { error: "Jimmy didn't answer" };
+    setBusy(false);
+    if (r.error) return setError(r.error);
+    setValue("");
+    setOpen(false);
+  };
+  return (
+    <div className="row-line">
+      <Row label={<span className="flex items-center gap-2">{name}{role && <span className="rounded-full bg-white/[0.07] px-2 py-px text-[11px] text-neutral-300">{role}</span>}</span>} hint={hint}>
+        <span className={`mr-1 flex items-center gap-1.5 text-[12px] ${where ? "text-emerald-300/90" : "text-neutral-500"}`}
+          title={where === "windows" ? "It's one of your Windows environment variables. A key saved here is used instead." : where ? "Encrypted; only your Windows account can read it." : ""}>
+          <span className={`size-1.5 rounded-full ${where ? "bg-emerald-400" : "bg-neutral-600"}`} />
+          {where === "windows" ? "Set in Windows" : where ? "Key saved" : "No key"}
+        </span>
+        {action}
+        <button type="button" className="btn px-3 py-1.5 text-[12.5px]" aria-expanded={open} onClick={() => { setOpen((o) => !o); setError(""); setValue(""); }}>
+          {open ? "Cancel" : where ? "Replace" : "Add key"}</button>
+        {where === "jimmy" && !open && (
+          <button type="button" className="btn btn-ghost p-1.5" aria-label={`Remove the ${name} key`} title="Remove" disabled={busy} onClick={() => save("")}><Trash2 size={13} /></button>
+        )}
+      </Row>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.form initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18, ease }}
+            className="overflow-hidden" onSubmit={(e) => { e.preventDefault(); if (value.trim()) save(value); }}>
+            <div className="flex items-center gap-2 px-0.5 pb-4 pt-0.5">
+              <input autoFocus type="password" autoComplete="off" spellCheck={false} className="field flex-1" value={value} aria-label={`${name} key`}
+                placeholder={`Paste your ${name} key`} onChange={(e) => { setValue(e.target.value); setError(""); }} />
+              <button type="submit" disabled={busy || !value.trim()} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium">
+                {busy ? <><Loader2 size={13} className="animate-spin" /> Checking</> : "Check and save"}</button>
+              <button type="button" className="btn btn-ghost py-1.5 text-[12.5px]" onClick={() => bridge?.openUrl(url)}>Get a key <ExternalLink size={12} /></button>
+            </div>
+          </motion.form>
+        )}
+      </AnimatePresence>
+      {error && <div role="alert" className="pb-3 text-[12.5px] text-amber-200">{error}</div>}
+    </div>
+  );
+}
+
+function Voices({ st, onPick, reload }) {
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    let live = true;
+    bridge?.get("settings_voices").then((r) => { if (live) setList(r || { voices: [] }); }).catch(() => live && setList({ voices: [], error: "Jimmy didn't answer" }));
+    return () => { live = false; };
+  }, [reload]);
+  if (!list) return <div className="flex items-center gap-2 py-4 text-[12.5px] text-neutral-500"><Loader2 size={13} className="animate-spin" /> Asking ElevenLabs for your voices</div>;
+  if (list.error) return <div className="py-3 text-[12.5px] text-amber-200">Can't list your voices: {list.error}.</div>;
+  return (
+    <div role="radiogroup" aria-label="Voice" className="mt-2 grid max-h-[236px] grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+      {list.voices.map((v) => {
+        const on = v.id === st.eleven_voice;
+        return (
+          <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => onPick(v)}
+            className={`pick flex items-center gap-2.5 !rounded-xl !px-3 !py-2 text-left ${on ? "" : "bg-white/[0.03]"}`}>
+            <span className={`flex size-4 shrink-0 items-center justify-center rounded-full ${on ? "bg-teal-400 text-neutral-950" : "bg-white/[0.08]"}`}>{on && <Check size={11} strokeWidth={3} />}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] text-neutral-100">{v.name}{v.mine && <span className="ml-1.5 text-[11px] text-teal-300/90">yours</span>}</span>
+              <span className="block truncate text-[11.5px] text-neutral-500">{v.about}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const RAIL = [["start", "Start and updates", Power, "#38bdf8"], ["brain", "Brain", KeyRound, "#a5b4fc"], ["voice", "Voice", AudioLines, "#2dd4bf"],
+  ["camera", "Camera", Camera, "#34d399"], ["storage", "Storage", HardDrive, "#c4b5fd"], ["power", "Performance", Gauge, "#fbbf24"],
+  ["share", "Sharing", Share2, "#f9a8d4"]];
+
 export default function Settings() {
   const [s, setS] = useState(null);
+  const [page, setPage] = useState(() => new URLSearchParams(location.hash.split("?")[1] || "").get("page") || "start");
   const [busy, setBusy] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(null);      // { text, bad }
+  const [restart, setRestart] = useState("");  // "" | "needed" | "going"
+  const [less, setLess] = useState(null);      // a smaller limit, waiting for a yes: it deletes
   const [login, setLogin] = useState(null);
   const [last, setLast] = useState({});        // 1.0.10: what was sent, and when
-  const [sending, setSending] = useState("");
   const [upd, setUpd] = useState(null);
+  const noteTimer = useRef(0);
 
-  const load = useCallback(() => bridge?.get("storage").then(setS).catch(() => setS({ error: true })), []);
+  const say = useCallback((text, bad = false) => {
+    clearTimeout(noteTimer.current);
+    setNote({ text, bad });
+    noteTimer.current = setTimeout(() => setNote(null), bad ? 9000 : 3500);
+  }, []);
+  const load = useCallback(() => bridge?.get("storage").then((r) => setS(r || { error: true })).catch(() => setS({ error: true })), []);
   useEffect(() => {
     load();
     bridge?.loginItem().then(setLogin);
@@ -59,255 +167,278 @@ export default function Settings() {
       if (ev.type === "update") setUpd(ev);
     });
   }, [load]);
+
   const send = async (withReport) => {
-    setSending(withReport ? "report" : "stats");
+    setBusy(withReport ? "report" : "stats");
     const r = (await bridge?.statsSend?.(withReport)) || { error: "not available here" };
-    setSending("");
+    setBusy("");
     bridge?.statsLast?.().then((l) => setLast(l || {}));
     const failed = r.error || (withReport && r.report !== "sent");
-    setNote(failed ? `Not sent: ${r.error || r.report.replace(/^not sent: /, "")}${r.report_file ? ". The report is saved in its folder (now open)." : ""}`
-      : withReport ? `Report sent; numbers for ${r.days} day(s) sent.` : `Sent the numbers for ${r.days} day(s).`);
+    say(failed ? `Not sent: ${r.error || r.report.replace(/^not sent: /, "")}${r.report_file ? ". The report is saved in its folder (now open)." : ""}`
+      : withReport ? `Report sent; numbers for ${r.days} day(s) sent.` : `Sent the numbers for ${r.days} day(s).`, !!failed);
     if (failed && r.report_file) bridge?.openData(r.report_file.replace(/[\\/][^\\/]+$/, ""));
   };
-
   const change = async (changes) => {
-    setBusy("settings");
-    const r = await bridge?.api("settings", { changes });
-    setBusy("");
-    if (r?.settings) setS((x) => ({ ...x, settings: r.settings, bytes: r.usage?.bytes || x.bytes }));
-    setNote(r?.restart ? "Saved. This one applies the next time Jimmy starts." : "Saved.");
+    let r;
+    try { r = await bridge?.api("settings", { changes }); } catch { r = null; }
+    if (!r?.settings) return say("Not saved: Jimmy didn't answer.", true);
+    setS((x) => ({ ...x, settings: r.settings, bytes: r.usage?.bytes || x.bytes }));
+    if (r.restart) setRestart("needed");
+    else say("Saved");
+    return r;
   };
+  const limit = (changes, smaller, text) => (smaller ? setLess({ changes, text }) : change(changes));
   const clear = async (what) => {
     setBusy(what);
     const r = await bridge?.api("storage_clear", { what });
     setBusy("");
     if (r?.usage) setS((x) => ({ ...x, bytes: r.usage.bytes }));
-    setNote(r?.freed !== undefined ? `Freed ${size(r.freed)}.` : "");
+    say(r?.freed !== undefined ? `Freed ${size(r.freed)}` : "Nothing was cleared", r?.freed === undefined);
+  };
+  const saveKey = async (name, value) => {
+    let r;
+    try { r = await bridge?.api("settings_key", { name, value }); } catch { r = null; }
+    if (!r) return null;
+    if (r.keys) setS((x) => ({ ...x, keys: r.keys, voice_error: "" }));
+    if (r.error) return r;
+    say(value ? r.note || "Key saved and in use" : "Key removed", !!r.note);
+    if (name === "elevenlabs" && value) {      // a key is a wish to hear it: your own "Jimmy" voice first, else one you made
+      const { voices = [] } = (await bridge?.get("settings_voices").catch(() => null)) || {};
+      const v = voices.find((x) => /^jimmy/i.test(x.name)) || voices.find((x) => x.mine) || voices[0];
+      const st = s.settings;
+      await change({ voice: "elevenlabs", ...(v && !st.eleven_voice ? { eleven_voice: v.id, eleven_voice_name: v.name } : {}) });
+    }
+    if (name === "elevenlabs" && !value && !r.keys?.elevenlabs) await change({ voice: "sapi" });
+    return r;
+  };
+  const hear = async () => {
+    setBusy("voice");
+    let r;
+    try { r = await bridge?.api("settings_try_voice", {}); } catch { r = { error: "Jimmy didn't answer" }; }
+    setS((x) => ({ ...x, voice_error: r?.error || "" }));
+    setTimeout(() => setBusy(""), r?.error ? 0 : 4500);
+  };
+  const restartNow = async () => {
+    setRestart("going");
+    const r = await bridge?.api("settings_restart", {}).catch(() => ({}));
+    if (r?.error) { setRestart("needed"); say(`Not restarted: ${r.error}.`, true); }
   };
 
-  if (!s) return <div className="flex h-full items-center justify-center text-neutral-500"><Loader2 className="animate-spin" size={18} /></div>;
+  if (!s) return <div className="flex flex-1 items-center justify-center text-neutral-500"><Loader2 className="animate-spin" size={18} /></div>;
   if (s.error) return <div className="p-8 text-[13px] text-neutral-500">Settings need Jimmy running.</div>;
-  const st = s.settings || {};
-  const parts = PARTS.filter(([k]) => s.bytes[k] !== undefined && s.bytes[k] > 0);
+  const st = s.settings || {}, keys = s.keys || {}, brain = s.brain || {};
+  const first = st.provider || brain.provider || "nvidia";
+  const backup = first === "gemini" && keys.nvidia ? "nvidia" : "";
+  const thinking = !!keys[first] || !!backup;
+  const cloudVoice = st.voice === "elevenlabs";
+  const voiceName = cloudVoice ? st.eleven_voice_name || "George" : "Windows' voice";
+  const parts = PARTS.filter(([k]) => s.bytes[k] > 0);
   const total = parts.reduce((a, [k]) => a + s.bytes[k], 0) || 1;
-
+  const keep = st.retention_days === 365 ? "a year" : `${st.retention_days} days`;
   const ph = upd?.phase || "idle";
-  const pct = Math.round((upd?.progress || 0) * 100);
   const canCheck = !["dev", "off", "downloading", "installing", "checking"].includes(ph);
   const updLabel = {
-    idle: "Not checked yet",
-    checking: "Checking for updates…",
-    uptodate: "Up to date",
-    downloading: `Downloading Jimmy ${upd?.latest || ""} · ${pct}%`,
-    ready: `Jimmy ${upd?.latest || ""} is ready to install`,
-    installing: `Installing Jimmy ${upd?.latest || ""}…`,
-    error: upd?.error ? `Couldn't check: ${upd.error}` : "Couldn't check for updates",
-    off: "Automatic updates switched off",
-    dev: "Development copy",
+    idle: "Not checked yet", checking: "Checking for updates", uptodate: "Up to date",
+    downloading: `Downloading ${upd?.latest || ""}, ${Math.round((upd?.progress || 0) * 100)}%`, ready: `${upd?.latest || "An update"} is ready to install`,
+    installing: `Installing ${upd?.latest || ""}`, error: upd?.error ? `Couldn't check: ${upd.error}` : "Couldn't check for updates",
+    off: "Automatic updates are off", dev: "Development copy",
   }[ph] || ph;
+  const now = {
+    start: login === null ? `v${upd?.version || "?"}` : login ? "With Windows" : "By hand",
+    brain: thinking ? brainName(keys[first] ? first : backup) : "No key", voice: cloudVoice ? voiceName : "Windows",
+    camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
+    power: (PROFILES.find(([k]) => k === st.profile) || PROFILES[1])[1], share: st.share_stats ? "Numbers" : "Nothing",
+  };
+  const tint = RAIL.find(([k]) => k === page)?.[3] || "#38bdf8";
+
+  const pages = {
+    start: () => (<>
+      <Hero tint={tint} figure={<Logo size={92} mood="idle" glow={false} />}
+        sub={login === false ? "Open me from the Start menu when you want me." : "Quietly, without a window. Say my name when you need something."}>
+        {login === false ? <>I start <b>when you open me</b>.</> : <>I start <b>with Windows</b>.</>}</Hero>
+      {login !== null && (
+        <Toggle label="Start with Windows" hint="Also in Windows' own Startup apps list; turning it off there works too." checked={!!login}
+          onChange={async (on) => {
+            const got = await bridge?.loginItem(on);
+            setLogin(got);
+            say(got === on ? (on ? "I'll start with Windows" : "I won't start with Windows") : "Windows didn't accept that. Its Startup apps settings may be managed.", got !== on);
+          }} />
+      )}
+      <Toggle label="Update automatically" hint="New versions come from GitHub, are verified, and install the next time I start." checked={st.auto_update !== false} onChange={(on) => change({ auto_update: on })} />
+      <Row label={<span className={ph === "ready" ? "text-sky-200" : ph === "error" ? "text-amber-200" : ""}>{updLabel}</span>}
+        hint={`Version ${upd?.version || "?"}${upd?.checked ? `. Last checked ${ago(upd.checked)}` : ""}`}>
+        {ph === "ready" && <button type="button" onClick={() => bridge?.updateNow?.()} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium"><Download size={13} /> Update now</button>}
+        {["checking", "installing", "downloading"].includes(ph) && <RefreshCw size={14} className="animate-spin text-neutral-400" />}
+        {canCheck && ph !== "ready" && <button type="button" onClick={() => bridge?.updateCheck?.()} className="btn px-3 py-1.5 text-[12.5px]">Check now</button>}
+      </Row>
+      {s.installed && (
+        <Row label="Run setup again" hint="Change where I keep things, or repair an install.">
+          <button type="button" onClick={() => bridge?.runSetup()} className="btn px-3 py-1.5 text-[12.5px]"><RotateCcw size={13} /> Open setup</button>
+        </Row>
+      )}
+    </>),
+    brain: () => (<>
+      <Hero tint={tint} sub={thinking ? "Only your question and the few lines it needs leave this PC. Keys are encrypted for your Windows account and never shown again."
+        : "I still capture and search without a key, but I can't explain what I find. Add one below; Gemini and NVIDIA are free."}>
+        {thinking ? <>I think with <b>{brainName(keys[first] ? first : backup)}</b>{backup && keys[first] ? <>, and <b>NVIDIA</b> when it can&rsquo;t.</> : "."}</> : <>I have <b>no key</b> to think with.</>}</Hero>
+      {BRAINS.map(([id, name, hint, url]) => (
+        <KeyRow key={id} id={id} name={name} hint={hint} url={url} where={keys[id]} onSave={saveKey}
+          role={id === first ? "First" : id === backup ? "Backup" : ""}
+          action={keys[id] && id !== first && <button type="button" className="btn btn-ghost px-2.5 py-1.5 text-[12.5px]" onClick={() => change({ provider: id })}>Use first</button>} />
+      ))}
+      {brain.model && <p className="mt-4 text-[12px] text-neutral-500">Running now: {brain.model}</p>}
+    </>),
+    voice: () => (<>
+      <Hero tint={tint} figure={<Logo size={92} mood={busy === "voice" ? "working" : "idle"} glow={false} />}
+        sub={cloudVoice ? "Each sentence I say goes to ElevenLabs and comes back as sound. If it can't, Windows' voice says it instead." : "Built into Windows, and nothing leaves this PC. ElevenLabs sounds far better, and speaks Hindi."}>
+        {cloudVoice ? "I speak as" : "I speak with"} <b>{voiceName}</b>.</Hero>
+      <Row label="Voice" hint="Louder, softer or mute: just say so.">
+        <Picks label="Voice engine" value={cloudVoice ? "elevenlabs" : "sapi"} options={[["sapi", "Windows"], ["elevenlabs", "ElevenLabs"]]}
+          onPick={(v) => (v === "elevenlabs" && !keys.elevenlabs ? say("Add your ElevenLabs key first, just below.", true) : change({ voice: v }))} />
+        <button type="button" disabled={busy === "voice"} onClick={hear} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium"><Play size={12} fill="currentColor" /> Hear it</button>
+      </Row>
+      {s.voice_error && cloudVoice && <div role="alert" className="pb-3 text-[12.5px] text-amber-200">Using Windows&rsquo; voice for now: {s.voice_error}.</div>}
+      <KeyRow id="elevenlabs" name="ElevenLabs" hint="Your own account; it has a free tier. The key needs Text to Speech, and Voices (read)."
+        url="https://elevenlabs.io/app/developers/api-keys" where={keys.elevenlabs} onSave={saveKey} />
+      {cloudVoice && keys.elevenlabs && (<>
+        <Title>Your voices</Title>
+        <Voices st={st} reload={keys.elevenlabs} onPick={(v) => change({ eleven_voice: v.id, eleven_voice_name: v.name }).then(hear)} />
+      </>)}
+    </>),
+    camera: () => (<>
+      <Hero tint={tint} sub="For the privacy curtain: I notice when you leave, or when someone else sits down. No picture is ever kept.">
+        {!st.webcam ? <>My eyes are <b>closed</b>.</> : st.camera_mode === "always" ? <>I <b>keep watch</b> while I run.</> : <>I look only <b>when you&rsquo;re away</b>.</>}</Hero>
+      <Toggle checked={!!st.webcam} onChange={(on) => change({ webcam: on })} label="Use the camera" hint="Off means nothing watches, and the curtain only comes down when you ask." />
+      <Toggle checked={st.camera_mode !== "always"} disabled={!st.webcam} onChange={(on) => change({ camera_mode: on ? "idle" : "always" })}
+        label="Only when I'm away from the keyboard" hint="While you type or move the mouse it stays off. After 90 s idle I look for a few seconds, then let go." />
+      <Row label="Know my face" hint="So the curtain lifts for you and nobody else. One encrypted template, on this PC." off={!st.webcam}>
+        <button type="button" disabled={!st.webcam} onClick={() => { bridge?.api("ask", { q: "remember my face" }); say("Look at the screen: it's starting"); }} className="btn px-3 py-1.5 text-[12.5px]"><ScanFace size={13} /> Remember it</button>
+      </Row>
+      <Row label="Eye contact" hint="Look at the screen and ask without my name. Takes a short calibration." off={!st.webcam}>
+        <button type="button" disabled={!st.webcam} onClick={() => { bridge?.api("ask", { q: "eye calibration" }); say("Look at the screen: it's starting"); }} className="btn px-3 py-1.5 text-[12.5px]"><Eye size={13} /> Calibrate</button>
+      </Row>
+    </>),
+    storage: () => (<>
+      <Hero tint={tint} sub="When a limit is reached the oldest days go first. Today is always kept.">
+        I remember {st.retention_days ? <b>{keep}</b> : <b>everything</b>}{st.storage_cap_gb ? <>, in up to <b>{st.storage_cap_gb} GB</b>.</> : "."}</Hero>
+      <div className="flex h-2 gap-[2px] overflow-hidden rounded-full">
+        {parts.map(([k, , c], i) => (
+          <motion.div key={k} className="h-full origin-left" style={{ background: c, width: `${(100 * s.bytes[k]) / total}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: i * 0.04, duration: 0.3, ease }} />
+        ))}
+      </div>
+      <div className="mb-5 mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+        {parts.map(([k, label, c]) => (
+          <span key={k} className="flex items-center gap-1.5 text-[12px] text-neutral-400"><span className="size-1.5 rounded-full" style={{ background: c }} />{label} <span className="tabular-nums text-neutral-200">{size(s.bytes[k])}</span></span>
+        ))}
+      </div>
+      <Row label="Keep captures for">
+        <Picks label="Keep captures for" options={DAYS} value={st.retention_days}
+          onPick={(v) => limit({ retention_days: v }, v && (!st.retention_days || v < st.retention_days), `Captures older than ${v} days will be deleted for good.`)} />
+      </Row>
+      <Row label="Never use more than">
+        <Picks label="Never use more than" options={CAPS} value={st.storage_cap_gb}
+          onPick={(v) => limit({ storage_cap_gb: v }, v && v * GB < s.bytes.total, `The oldest days will be deleted for good until I fit in ${v} GB.`)} />
+      </Row>
+      <AnimatePresence>
+        {less && (
+          <motion.div role="alertdialog" aria-label="Delete older captures?" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+            className="mb-3 flex items-center justify-between gap-4 rounded-xl bg-amber-400/[0.09] px-4 py-3 text-[13px] text-amber-100">
+            {less.text}
+            <span className="flex shrink-0 gap-2">
+              <button type="button" className="btn px-3 py-1.5 text-[12.5px]" onClick={() => setLess(null)}>Keep them</button>
+              <button type="button" className="btn bg-amber-400/90 px-3 py-1.5 text-[12.5px] font-medium !text-neutral-950 hover:!bg-amber-300" onClick={() => { change(less.changes); setLess(null); }}>Delete older</button>
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <Row label={<span className="break-all">{s.data_dir}</span>}
+        hint={s.encrypted ? <span className="inline-flex items-center gap-1.5 text-emerald-300/90"><Lock size={12} /> Encrypted: only your Windows account can open it</span> : "Where everything I keep lives"}>
+        <button type="button" onClick={() => bridge?.openData(s.data_dir)} className="btn px-3 py-1.5 text-[12.5px]"><FolderOpen size={13} /> Open</button>
+      </Row>
+      <Title>Clean up</Title>
+      {[["cache", "Downloads cache", "Installers and partial downloads"], ["logs", "Old logs", "Today's is kept"],
+        ["index", "Meaning-search index", "Rebuilt while I run"]].map(([k, label, t]) => (
+        <Row key={k} label={label} hint={t}>
+          <button type="button" onClick={() => clear(k)} disabled={!!busy} className="btn px-3 py-1.5 text-[12.5px]">{busy === k ? <Loader2 size={13} className="animate-spin" /> : null} Clear</button>
+        </Row>
+      ))}
+      <p className="mt-4 text-[12px] text-neutral-500">To delete a stretch of time, say &ldquo;Jimmy, forget 1 to 15 September&rdquo;.</p>
+    </>),
+    power: () => (<>
+      <Hero tint={tint} sub="How much of this PC I may use for listening and thinking.">I run <b>{now.power}</b>.</Hero>
+      <div role="radiogroup" aria-label="Profile" className="mb-3 grid grid-cols-3 gap-2">
+        {PROFILES.map(([k, label, Icon, t]) => {
+          const on = st.profile === k;
+          return (
+            <button key={k} type="button" role="radio" aria-checked={on}
+              onClick={() => !on && change({ profile: k, local_ai: k === "full", ...(k === "lite" ? { whisper_model: "small", whisper_device: "cpu", webcam: false } : { whisper_model: "", whisper_device: "" }) })}
+              className={`rail flex flex-col rounded-2xl p-4 text-left transition-colors duration-150 ${on ? "bg-amber-300/[0.1]" : "bg-white/[0.035] hover:bg-white/[0.06]"}`}>
+              <span className="flex h-5 w-full items-center justify-between"><Icon size={17} className={on ? "text-amber-300" : "text-neutral-500"} />{on && <Check size={14} className="text-amber-300" />}</span>
+              <span className="mt-4 block text-[14px] font-medium text-neutral-100">{label}</span>
+              <span className="mt-0.5 block text-[12px] leading-snug text-neutral-500">{t}</span>
+            </button>
+          );
+        })}
+      </div>
+      <Toggle label="Local AI" hint="Card decisions and search by meaning, on this PC. Needs the Full setup's models." checked={!!st.local_ai} onChange={(on) => change({ local_ai: on })} />
+      <Toggle label="Free GPU memory when I'm away" hint="Loads again when you're back." checked={st.gpu_release_away_s > 0} onChange={(on) => change({ gpu_release_away_s: on ? 600 : 0 })} />
+    </>),
+    share: () => (<>
+      <Hero tint={tint} sub="Never what you said, what was on screen, window titles or your name.">I share {st.share_stats ? <b>a few numbers a day</b> : <b>nothing</b>} about how you use me.</Hero>
+      <Toggle checked={!!st.share_stats} onChange={(on) => change({ share_stats: on })} label="Send a daily summary of numbers"
+        hint="How many requests of each kind, how long they took, which failed, crashes. Off means I never connect for this." />
+      <Row label="Send the numbers now" hint={<>{last.stats_at ? `Last sent ${ago(last.stats_at)} (${last.stats_days} day${last.stats_days === 1 ? "" : "s"})` : "Nothing sent yet"}
+        {last.stats_error && last.stats_error_at > (last.stats_at || 0) ? `. Last try failed: ${last.stats_error}` : ""}</>}>
+        <button type="button" onClick={() => bridge?.openData(`${s.data_dir}\\telemetry`)} className="btn btn-ghost px-3 py-1.5 text-[12.5px]">See what&rsquo;s sent</button>
+        {/* the click is the consent: these work with the switch off too */}
+        <button type="button" disabled={!!busy} onClick={() => send(false)} className="btn px-3 py-1.5 text-[12.5px]">{busy === "stats" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send now</button>
+      </Row>
+      <Row label="Send a diagnostic report" hint={<>This PC&rsquo;s details, my log and your last 80 requests to me: what you said to me and what I answered. Nothing from your screen or the room.
+        {last.report_at ? ` Last sent ${ago(last.report_at)}.` : ""}{last.report_error && last.report_error_at > (last.report_at || 0) ? ` Last try failed: ${last.report_error}.` : ""}</>}>
+        <button type="button" disabled={!!busy} onClick={() => send(true)} className="btn px-3 py-1.5 text-[12.5px]">{busy === "report" ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Send report</button>
+      </Row>
+    </>),
+  };
 
   return (
-    <div data-scroll="settings" className="relative h-full min-w-0 flex-1 overflow-y-auto px-6 py-5 [scrollbar-width:thin]">
-      <div className="mx-auto grid max-w-[860px] gap-4 pb-10">
-        <Section title="Updates" right={<span className="text-[12.5px] tabular-nums text-neutral-400">v{upd?.version || "?"}</span>}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className={`text-[13.5px] font-medium ${ph === "ready" ? "text-sky-200" : ph === "error" ? "text-amber-200" : "text-neutral-100"}`}>
-                {updLabel}
-              </div>
-              {upd?.checked ? (
-                <div className="mt-0.5 text-[12px] text-neutral-500">
-                  Last checked {ago(upd.checked)}
-                </div>
-              ) : (
-                <div className="mt-0.5 text-[12px] text-neutral-500">
-                  Checks GitHub Releases automatically in the background.
-                </div>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {ph === "ready" && (
-                <button type="button" onClick={() => bridge?.updateNow?.()} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-semibold">
-                  <Download size={13} /> Update now
-                </button>
-              )}
-              {ph === "checking" || ph === "installing" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1.5 text-[12.5px] text-neutral-300">
-                  <RefreshCw size={13} className="animate-spin" /> {ph === "installing" ? "Installing…" : "Checking…"}
-                </span>
-              ) : canCheck ? (
-                <button type="button" onClick={() => bridge?.updateCheck?.()} className="btn px-3 py-1.5 text-[12.5px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09)]">
-                  <RefreshCw size={13} /> {ph === "error" ? "Retry check" : "Check for updates"}
-                </button>
-              ) : null}
-            </div>
-          </div>
-          {ph === "downloading" && (
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div className="h-full origin-left rounded-full bg-sky-400 transition-transform duration-500" style={{ transform: `scaleX(${upd?.progress || 0})` }} />
-            </div>
-          )}
-          <div className="mt-4">
-            <Toggle label="Update Jimmy automatically" checked={st.auto_update !== false} onChange={(on) => change({ auto_update: on })} />
-          </div>
-        </Section>
-
-        <Section title="Storage" right={<span className="text-[13px] text-neutral-300">{size(s.bytes.total)} in all</span>}>
-          <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
-            {parts.map(([k, , c], i) => (
-              <motion.div key={k} className="h-full" style={{ background: c }} initial={{ width: 0 }}
-                animate={{ width: `${(100 * s.bytes[k]) / total}%` }} transition={{ delay: i * 0.04 }} />
-            ))}
-          </div>
-          <div className="mt-3 grid grid-cols-4 gap-x-4 gap-y-2">
-            {parts.map(([k, label, c]) => (
-              <div key={k} className="flex items-center gap-2 text-[12.5px]">
-                <span className="size-2 rounded-full" style={{ background: c }} />
-                <span className="text-neutral-400">{label}</span><span className="ml-auto tabular-nums text-neutral-200">{size(s.bytes[k])}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex items-center gap-2 rounded-xl bg-white/[0.04] px-3.5 py-2.5 text-[12.5px] text-neutral-400">
-            <HardDrive size={14} className="text-sky-300" /> <span className="truncate">{s.data_dir}</span>
-            {s.encrypted && (
-              <span title="The capture database, Jimmy's memory and the screenshots. Another account, or another PC, can't open them."
-                className="ml-auto flex shrink-0 items-center gap-1.5 text-emerald-300/90"><Lock size={13} /> Encrypted, only your Windows account opens it</span>
-            )}
-            <button onClick={() => bridge?.openData(s.data_dir)} className="ml-auto shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-neutral-300 hover:bg-white/10"><FolderOpen size={13} /> Open</button>
-          </div>
-        </Section>
-
-        <Section title="Limits">
-          <div className="grid grid-cols-2 gap-6">
-            <label className="block">
-              <div className="flex justify-between text-[13px] text-neutral-300"><span>Keep captures for</span>
-                <span className="text-sky-300">{st.retention_days ? `${st.retention_days} days` : "ever"}</span></div>
-              <input type="range" min={0} max={5} value={Math.max(0, [7, 14, 30, 90, 365, 0].indexOf(st.retention_days))}
-                onChange={(e) => setS((x) => ({ ...x, settings: { ...x.settings, retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] } }))}
-                onPointerUp={(e) => change({ retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] })}
-                onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) change({ retention_days: [7, 14, 30, 90, 365, 0][+e.target.value] }); }}
-                className="mt-3 w-full accent-sky-400" />
-            </label>
-            <label className="block">
-              <div className="flex justify-between text-[13px] text-neutral-300"><span>Never use more than</span>
-                <span className="text-sky-300">{st.storage_cap_gb ? `${st.storage_cap_gb} GB` : "no limit"}</span></div>
-              <input type="range" min={0} max={200} step={5} value={st.storage_cap_gb || 0}
-                onChange={(e) => setS((x) => ({ ...x, settings: { ...x.settings, storage_cap_gb: +e.target.value } }))}
-                onPointerUp={(e) => change({ storage_cap_gb: +e.target.value })}
-                onKeyUp={(e) => { if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) change({ storage_cap_gb: +e.target.value }); }}
-                className="mt-3 w-full accent-sky-400" />
-            </label>
-          </div>
-          <div className="mt-2 text-[12px] text-neutral-500">Applied now. The oldest days go first; today is always kept.</div>
-        </Section>
-
-        {/* 1.0.7: the camera, by hand. Both switches apply at once (no restart). */}
-        <Section title="Camera" right={<span className={`flex items-center gap-1.5 text-[12.5px] ${st.webcam ? "text-emerald-300" : "text-neutral-500"}`}>
-          {st.webcam ? <Camera size={13} /> : <CameraOff size={13} />} {st.webcam ? (st.camera_mode === "always" ? "Always on" : "Only when you're away") : "Off"}</span>}>
-          <div className="grid gap-3">
-            <Toggle checked={!!st.webcam} onChange={(on) => change({ webcam: on })}
-              label="Use the camera" hint="For the privacy curtain: it notices when you leave, or when someone else sits down. Off means nothing watches." />
-            <Toggle checked={st.camera_mode !== "always"} disabled={!st.webcam} onChange={(on) => change({ camera_mode: on ? "idle" : "always" })}
-              label="Only when I'm away from the keyboard"
-              hint="While you type or move the mouse, the camera stays off. After 90 s idle Jimmy looks for a few seconds, then lets go." />
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => { bridge?.api("ask", { q: "remember my face" }); setNote("Started face enrollment on screen."); }}
-              className="btn px-3 py-1.5 text-[12.5px]">
-              <ScanFace size={13} /> Remember my face
+    <div className="flex min-w-0 flex-1">
+      <nav aria-label="Settings" className="flex w-[232px] shrink-0 flex-col gap-0.5 overflow-y-auto bg-white/[0.018] px-3 py-5">
+        {RAIL.map(([k, label, Icon, c]) => {
+          const on = page === k;
+          return (
+            <button key={k} type="button" aria-current={on ? "page" : undefined} onClick={() => { setPage(k); setLess(null); setNote(null); }}
+              className={`rail relative flex items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 ${on ? "" : "hover:bg-white/[0.04]"}`}>
+              {on && <motion.span layoutId="rail" className="absolute inset-0 rounded-xl bg-white/[0.08]" transition={{ duration: 0.2, ease }} />}
+              <Icon size={16} className="relative shrink-0" style={{ color: on ? c : "#737373" }} />
+              <span className="relative min-w-0">
+                <span className={`block text-[13px] ${on ? "text-neutral-50" : "text-neutral-300"}`}>{label}</span>
+                <span className="block truncate text-[11.5px] text-neutral-500">{now[k]}</span>
+              </span>
             </button>
-            <button type="button" onClick={() => { bridge?.api("ask", { q: "eye calibration" }); setNote("Started eye calibration on screen."); }}
-              className="btn px-3 py-1.5 text-[12.5px]">
-              <Eye size={13} /> Eye calibration
-            </button>
-          </div>
-        </Section>
-
-        {/* D72: opt-in, off by default; the user can read every file before it goes */}
-        <Section title="Help improve Jimmy">
-          <Toggle checked={!!st.share_stats} onChange={(on) => change({ share_stats: on })}
-            label="Send a daily summary of numbers"
-            hint="Once a day: how many requests of each kind, how long they took, which failed or were slow, crashes. Never what you said, what was on screen, window titles or your name. Off means Jimmy never connects for this." />
-          <div className="mt-3 text-[12px] text-neutral-500">
-            {last.stats_at ? `Last sent ${ago(last.stats_at)} (${last.stats_days} day${last.stats_days === 1 ? "" : "s"})` : "Nothing sent yet"}
-            {last.stats_error && last.stats_error_at > (last.stats_at || 0) ? ` \u00b7 last try failed: ${last.stats_error}` : ""}
-            {last.report_error && last.report_error_at > (last.report_at || 0) ? ` \u00b7 report failed: ${last.report_error}` : ""}
-            {last.report_at ? ` \u00b7 report sent ${ago(last.report_at)}` : ""}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {/* the click is the consent: these work with the switch off too */}
-            <button type="button" disabled={!!sending} onClick={() => send(false)}
-              className="flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] text-neutral-200 hover:bg-white/[0.09] disabled:opacity-50">
-              {sending === "stats" ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} Send now
-            </button>
-            <button type="button" disabled={!!sending} onClick={() => send(true)}
-              title="The report Jimmy makes for problems (this PC, its log, the camera), plus your last 80 requests to Jimmy: what you said to it, what it did and said back. Nothing from your screen or the room."
-              className="flex items-center gap-1.5 rounded-full bg-white/[0.05] px-3 py-1.5 text-[12.5px] text-neutral-200 hover:bg-white/[0.09] disabled:opacity-50">
-              {sending === "report" ? <Loader2 size={13} className="animate-spin" /> : <FileText size={13} />} Send a diagnostic report
-            </button>
-            <button type="button" onClick={() => bridge?.openData(`${s.data_dir}\\telemetry`)}
-              className="rounded-full px-3 py-1.5 text-[12.5px] text-neutral-400 hover:bg-white/[0.08]">
-              See what's sent
-            </button>
-          </div>
-          <div className="mt-2 text-[12px] leading-snug text-neutral-500">
-            A diagnostic report adds this PC's details, Jimmy's log and your last 80 requests to Jimmy (what you said to it and what it answered), to help fix what it got wrong. Nothing from your screen or the room.
-          </div>
-        </Section>
-
-        <Section title="Performance">
-          <div className="grid grid-cols-3 gap-3">
-            {PROFILES.map(([k, label, Icon, t]) => (
-              <button key={k} onClick={() => change({ profile: k, local_ai: k === "full", ...(k === "lite" ? { whisper_model: "small", whisper_device: "cpu", webcam: false } : { whisper_model: "", whisper_device: "" }) })}
-                className={`rounded-xl p-3.5 text-left transition-colors duration-150 ${st.profile === k ? "bg-sky-500/[0.14] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.45)]" : "bg-white/[0.04] hover:bg-white/[0.07]"}`}>
-                <Icon size={16} className={st.profile === k ? "text-sky-300" : "text-neutral-400"} />
-                <div className="mt-2 text-[14px] text-neutral-100">{label}</div>
-                <div className="mt-0.5 text-[12px] text-neutral-500">{t}</div>
-              </button>
-            ))}
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
-            <Toggle label="Local AI (needs the Full setup's models)" checked={!!st.local_ai} onChange={(on) => change({ local_ai: on })} />
-            <Toggle label="Free GPU memory when I'm away" checked={st.gpu_release_away_s > 0}
-              onChange={(on) => change({ gpu_release_away_s: on ? 600 : 0 })} />
-            {login !== null && (
-              <Toggle label={<><Power size={13} className="text-neutral-500" /> Start with Windows</>} checked={!!login}
-                onChange={async (on) => setLogin(await bridge?.loginItem(on))} />
-            )}
-          </div>
-        </Section>
-
-
-        <Section title="Clean up">
-          <div className="grid grid-cols-3 gap-3">
-            {[["cache", "Downloads cache", "Installers and partial downloads"], ["logs", "Old logs", "Keeps today's log"],
-              ["index", "Meaning-search index", "Rebuilt while Jimmy runs"]].map(([k, label, t]) => (
-              <button key={k} onClick={() => clear(k)} disabled={!!busy}
-                className="flex items-start gap-3 rounded-xl bg-white/[0.04] p-3.5 text-left transition-colors duration-150 hover:bg-white/[0.07] disabled:opacity-50">
-                {busy === k ? <Loader2 size={15} className="mt-0.5 animate-spin text-sky-300" /> : <Trash2 size={15} className="mt-0.5 text-neutral-400" />}
-                <div><div className="text-[13.5px] text-neutral-100">{label}</div><div className="text-[12px] text-neutral-500">{t}</div></div>
-              </button>
-            ))}
-          </div>
-          <div className="mt-3 text-[12px] text-neutral-500">To delete what Jimmy captured in a span, say "Jimmy, forget 1 to 15 September".</div>
-        </Section>
-
-        <div className="flex items-center justify-end pb-2">
-          {s.installed && (
-            <button onClick={() => bridge?.runSetup()} className="flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-100">
-              <RotateCcw size={13} /> Run setup again</button>
-          )}
+          );
+        })}
+      </nav>
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div data-scroll="settings" key={page} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-10 py-6">
+          <div className="mx-auto max-w-[720px] pb-16">{(pages[page] || pages.start)()}</div>
         </div>
+        <AnimatePresence>
+          {restart && (
+            <motion.div key="restart" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ duration: 0.24, ease }}
+              className="glass absolute inset-x-0 bottom-5 mx-auto flex w-fit items-center gap-4 rounded-full px-5 py-2 text-[13px] has-[button]:pr-2 text-neutral-200">
+              {restart === "going" ? "Restarting. This window closes; I'll be back in a few seconds." : s.can_restart ? "Saved. This one needs a restart." : "Saved. It applies the next time Jimmy starts."}
+              {s.can_restart && <button type="button" disabled={restart === "going"} onClick={restartNow} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium">
+                {restart === "going" ? <Loader2 size={13} className="animate-spin" /> : null} Restart Jimmy</button>}
+            </motion.div>
+          )}
+          {note && !restart && (
+            <motion.div key="note" role="status" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease }}
+              className={`glass absolute inset-x-0 bottom-5 mx-auto flex w-fit max-w-[80%] items-center gap-2 rounded-full px-4 py-2 text-[12.5px] ${note.bad ? "text-amber-200" : "text-neutral-100"}`}>
+              {!note.bad && <Check size={13} className="text-emerald-300" />} {note.text}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      {note && (
-        <div className={`sticky bottom-4 float-right mr-1 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] shadow-lg backdrop-blur-md ${
-          note.startsWith("Not sent")
-            ? "bg-amber-950/90 text-amber-200 shadow-[inset_0_0_0_1px_rgba(251,191,36,0.3)]"
-            : "bg-neutral-900/95 text-emerald-200 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.28)]"
-        }`}>
-          <Check size={13} /> {note}
-        </div>
-      )}
     </div>
   );
 }

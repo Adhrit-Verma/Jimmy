@@ -377,7 +377,7 @@ def test_only_one_llm_client_exists():
     # Inside the core, only the client and the doctor (a GET of the model list) speak HTTP.
     offenders += [p.relative_to(ROOT).as_posix()
                   for p in (ROOT / "jimmy").glob("*.py")
-                  if p.name not in ("llm.py", "__main__.py")
+                  if p.name not in ("llm.py", "__main__.py", "tts.py")   # D85: tts.py is a voice, not a model
                   and http.search(p.read_text(encoding="utf-8"))]
     assert not offenders, f"HTTP / LLM client outside jimmy/llm.py: {offenders}"
     print("ok  one llm client")

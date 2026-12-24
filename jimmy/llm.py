@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import time
+import weakref
 from typing import Iterator
 
 import httpx
@@ -39,19 +40,21 @@ def api_key(env: str | None = None) -> str | None:
     `setx` writes HKCU\\Environment but only new processes see it; reading the
     registry too means a key set a minute ago works without restarting the app.
     `env` (D54): another provider's variable. Gemini's key may also be GOOGLE_API_KEY.
+    D85: a key typed into Jimmy wins; otherwise replacing one in Settings did nothing on a PC
+    that also has it as an environment variable.
     """
     names = [env or config.API_KEY_ENV]
     if names[0] == "GEMINI_API_KEY":
         names.append("GOOGLE_API_KEY")
-    for name in names:
-        key = os.environ.get(name)
-        if key:
-            return key.strip()
-    from . import install                  # D60: keys typed in onboarding, DPAPI-encrypted
+    from . import install                  # D60: keys typed in onboarding or Settings, DPAPI-encrypted
     stored = install.secrets() if install.SECRETS.exists() else {}
     for name in names:
         if stored.get(name):
             return stored[name]
+    for name in names:
+        key = os.environ.get(name)
+        if key:
+            return key.strip()
     for name in names:
         try:
             import winreg
@@ -62,6 +65,32 @@ def api_key(env: str | None = None) -> str | None:
         except OSError:
             continue
     return None
+
+
+def check_key(provider: str, key: str, transport: httpx.BaseTransport | None = None) -> tuple[bool | None, str]:
+    """D85: does the provider accept this key? (True, ""), (False, why), or (None, why) when it
+    couldn't be asked. NVIDIA lists its models without a key, so only a tiny chat proves one; any
+    answer but 401/403 means the key itself is fine (a retired or busy model isn't its fault)."""
+    url, _ = config.ENDPOINTS[provider]
+    try:
+        with httpx.Client(transport=transport, timeout=12, headers={"Authorization": f"Bearer {key}"}) as c:
+            r = c.post(f"{url}/chat/completions", json={"model": config.NVIDIA_TOOLS_MODEL, "max_tokens": 1,
+                                                        "messages": [{"role": "user", "content": "hi"}]}) \
+                if provider == "nvidia" else c.get(f"{url}/models")
+    except httpx.HTTPError as exc:
+        return None, f"couldn't reach it ({type(exc).__name__})"
+    if r.status_code in (401, 403) or (r.status_code == 400 and "api key" in r.text.lower()):
+        return False, "it wasn't accepted"
+    return (None, f"it answered HTTP {r.status_code}") if r.status_code >= 500 else (True, "")
+
+
+_CLIENTS: "weakref.WeakSet[LLM]" = weakref.WeakSet()    # D85: the ones that found their own key
+
+
+def rekey() -> None:
+    """D85: a key changed in Settings: every running client takes it now, without a restart."""
+    for c in list(_CLIENTS):
+        c._take_key()
 
 
 def endpoint_for(model: str) -> str:
@@ -76,7 +105,7 @@ def for_model(model: str, like: "LLM | None" = None, **kw) -> "LLM":
     url, env = config.ENDPOINTS[endpoint_for(model)]
     if like is not None and (like.base_url == url.rstrip("/") or like._transport is not None):
         return LLM(key=like.key, model=model, base_url=like.base_url, transport=like._transport, **kw)
-    return LLM(key=api_key(env), model=model, base_url=url, **kw)
+    return LLM(key=api_key(env) or "", model=model, base_url=url, **kw)   # D85: None would mean "the default provider's"
 
 
 def _pacific_midnight_in(now: float | None = None) -> float:
@@ -143,6 +172,8 @@ class LLM:
                  base_url: str = config.BASE_URL, transport: httpx.BaseTransport | None = None,
                  attempts: int | None = None, read_timeout_s: float | None = None):
         self.key = key if key is not None else api_key()
+        if key is None:
+            _CLIENTS.add(self)
         self.model = model
         # D43: only the default cloud client has a tools model and fallbacks; vision
         # and local clients keep exactly the model they were given.
@@ -161,11 +192,23 @@ class LLM:
         self._down_until = 0.0
         self._model_down: dict[str, float] = {}   # D54: a model that just failed rests (BACKUP_RETRY_S)
         self._strikes: dict[str, tuple[int, float]] = {}   # D69: (failures in a row, when its rest ends)
-        if default and config.BACKUP_PROVIDER and transport is None:   # a test's client never reaches out
+        self._wants_backup = bool(default and config.BACKUP_PROVIDER and transport is None)   # a test's client never reaches out
+        self._make_backup()
+
+    def _take_key(self) -> None:
+        self.key = api_key()
+        self._client = None                # not closed: a request may be on it; it goes when that ends
+        self._down_until = 0.0
+        self._model_down.clear()
+        self._strikes.clear()
+        self._make_backup()
+
+    def _make_backup(self) -> None:
+        if self._wants_backup:
             url, env = config.ENDPOINTS[config.BACKUP_PROVIDER]
             # D58: the backup has limits too. On 2026-11-01 gpt-oss hung while Gemini was down
             # and, with 3 tries of 60 s, one eval step took 186 s.
-            b = LLM(key=api_key(env), model=config.NVIDIA_MODEL, base_url=url, attempts=2,
+            b = LLM(key=api_key(env) or "", model=config.NVIDIA_MODEL, base_url=url, attempts=2,
                     read_timeout_s=config.GEMINI_ANSWER_S)
             b.tools_model, b.fallbacks = config.NVIDIA_TOOLS_MODEL, [config.NVIDIA_TOOLS_MODEL]
             self.backup = b if b.key else None

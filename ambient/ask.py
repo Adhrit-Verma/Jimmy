@@ -16,10 +16,13 @@ mic pauses while Jimmy speaks, and commands to Jimmy are never evidence.
 """
 from __future__ import annotations
 
+import array
 import queue
 import re
 import threading
 import time
+from concurrent.futures import CancelledError, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Callable
 
 import numpy as np
@@ -403,8 +406,7 @@ _WHY_YOU = re.compile(r"^(?:but\s+|and\s+|so\s+|okay\s+)?why (?:did|do|would|hav
                       re.I)
 
 CHAT_STYLE = """This is conversation, not a search. Reply in one or two short sentences, plain
-text, the way a friend sitting beside them would say it: natural, warm, contractions, no
-lists or headings (it's read aloud). Match their language: Hindi or Hinglish gets the
+text, as natural speech: no lists or headings (it's read aloud). Match their language: Hindi or Hinglish gets the
 same back. General questions (a tip, a fact, an explanation) you answer from what you
 know; never mention "context", "my context" or what you were given. If the request is
 unclear, ask one short question back instead.
@@ -832,27 +834,78 @@ def speakable(text: str, limit: int = config.VOICE_MAX_CHARS) -> str:
 
 
 def make_voice(**kw) -> "Voice":
-    """D52 (V4): the configured voice: SAPI, or Kokoro (which falls back to SAPI)."""
+    """D52 (V4): the configured voice: SAPI, or Kokoro (which falls back to SAPI). D85:
+    ElevenLabs is SAPI plus `cloud`, so it can be switched on and off while Jimmy runs."""
     return KokoroVoice(**kw) if config.VOICE_ENGINE.lower() == "kokoro" else Voice(**kw)
 
 
 class Voice:
     """Windows' built-in text-to-speech (SAPI via comtypes, already installed).
-    Its own thread (COM likes one), interruptible, reports start and end."""
+    Its own thread (COM likes one), interruptible, reports start and end.
+
+    D85: with `cloud` set (jimmy.tts.ElevenLabs), a sentence is fetched as soon as it is known,
+    while the one before is still being said, and SAPI plays the audio: the same output device,
+    the same stop. If it doesn't come, Windows' own voice says that sentence."""
+
+    CLOUD_WAIT_S = 6.0
 
     def __init__(self, on_start: Callable[[], None] = lambda: None,
                  on_end: Callable[[], None] = lambda: None,
                  volume: int = config.VOICE_VOLUME, muted: bool = False):
         self.on_start, self.on_end = on_start, on_end
         self.volume, self.muted = volume, muted     # D35: changed by voice, applied per sentence
-        self._q: queue.Queue = queue.Queue()
+        self.cloud = None
+        self._fetch = ThreadPoolExecutor(1, thread_name_prefix="voice-fetch")
+        self._q: queue.Queue = queue.Queue()        # (text, the audio on its way or None)
         self._stop = threading.Event()
         threading.Thread(target=self._run, daemon=True, name="voice").start()
 
     def say(self, text: str) -> None:
         if text.strip() and not self.muted:
             self._stop.clear()
-            self._q.put(text)
+            cloud = self.cloud
+            self._q.put((text, self._fetch.submit(self._cloud_pcm, cloud, text) if cloud and cloud.ready else None))
+
+    def fetched(self, wait_s: float) -> None:
+        """Wait until what was asked of the cloud so far has come, or failed (Settings → Hear it)."""
+        try:
+            self._fetch.submit(lambda: None).result(wait_s)
+        except FutureTimeout:
+            pass
+
+    @staticmethod
+    def _cloud_pcm(cloud, text: str) -> bytes | None:
+        if not cloud.ready:                             # the sentence before this one failed
+            return None
+        try:
+            return cloud.pcm(text)
+        except Exception as exc:
+            print(f"[voice] {type(exc).__name__}: {exc}; using Windows' voice")
+            return None
+
+    def _await(self, coming) -> bytes | None:
+        """The audio, or None: it failed, took too long, or we were told to stop."""
+        until = time.monotonic() + self.CLOUD_WAIT_S
+        while coming and time.monotonic() < until and not self._stop.is_set():
+            try:
+                return coming.result(timeout=0.1)
+            except FutureTimeout:
+                continue
+            except CancelledError:
+                return None
+        if coming:
+            coming.cancel()
+        return None
+
+    @staticmethod
+    def _audio(pcm: bytes, volume: int):
+        """24 kHz 16-bit mono as a SAPI stream. SAPI's Volume doesn't touch streams (measured)."""
+        from comtypes.client import CreateObject
+        loud = (np.frombuffer(pcm, "<i2") * (volume / 100)).astype("<i2")
+        s = CreateObject("SAPI.SpMemoryStream")
+        s.Format.Type = 26                              # SAFT24kHz16BitMono
+        s.SetData(array.array("B", loud.tobytes()))
+        return s
 
     def stop(self) -> None:
         self._stop.set()
@@ -864,6 +917,8 @@ class Voice:
             if item is None:
                 self._q.put(None)
                 break
+            if item[1]:
+                item[1].cancel()
 
     def close(self) -> None:
         self._stop.set()
@@ -880,13 +935,20 @@ class Voice:
             print(f"[voice] unavailable: {type(exc).__name__}: {exc}")
             return
         speaking = False
-        while (text := self._q.get()) is not None:
+        while (item := self._q.get()) is not None:
+            text, coming = item
             if not speaking:                            # D38: one start/end per answer,
                 speaking = True                         # not per sentence: the mic stays
                 self.on_start()                         # paused between sentences
             try:
-                sapi.Volume = self.volume
-                sapi.Speak(text, 1)                     # 1 = asynchronous
+                pcm = self._await(coming)
+                if self._stop.is_set():
+                    continue
+                if pcm:
+                    sapi.SpeakStream(self._audio(pcm, self.volume), 1)
+                else:
+                    sapi.Volume = self.volume
+                    sapi.Speak(text, 1)                 # 1 = asynchronous
                 while not sapi.WaitUntilDone(100):
                     if self._stop.is_set():
                         sapi.Speak("", 3)               # 3 = async + purge: stop now
@@ -923,7 +985,8 @@ class KokoroVoice(Voice):
             print(f"[voice] Kokoro unavailable ({type(exc).__name__}: {exc}); using Windows' voice")
             return Voice._run(self)
         speaking, stream, rate = False, None, 0
-        while (text := self._q.get()) is not None:
+        while (item := self._q.get()) is not None:
+            text = item[0]
             if not speaking:
                 speaking = True
                 self.on_start()

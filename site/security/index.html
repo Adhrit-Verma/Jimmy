@@ -85,6 +85,7 @@
     <li><strong>The window's buttons and boxes</strong> while Jimmy works out what you asked it to do: their names, whether they're on or off, and what the boxes hold. When a task needs it ("tell me the total"), the window's text too, or what Windows says is playing. Never a password box, never an excluded window, and long numbers such as a card's are blanked first. Plain instructions that name their controls go through code on your PC and send nothing.</li>
     <li><strong>Once a day, what it needs to keep your wiki</strong> (what Jimmy knows about you): your lists, your questions to it, and window titles.</li>
   </ul>
+  <p><strong>An ElevenLabs voice</strong> (from 2.4.0), only if you add your ElevenLabs key and choose it: each sentence Jimmy says aloud goes to ElevenLabs to be spoken, and an answer can mention what was on your screen. The voice built into Windows, the default, sends nothing.</p>
   <p><strong>Weather on the curtain</strong> (from 2.2.0): when the privacy curtain comes down (at most every 30 minutes), the app looks up your rough location from your IP address (ipwho.is, or get.geojs.io) and asks open-meteo.com for the weather there. Those services see your IP address; nothing Jimmy captured is sent. This happens with or without a key.</p>
   <p>Without a key, none of the list above is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. Jimmy has no account.</p>
   <h3>What reaches Jimmy's author</h3>
@@ -125,7 +126,7 @@
     <li>Jimmy has <strong>not had an independent security audit</strong>. The code and every design decision are public for anyone to review.</li>
     <li><strong>Encryption stops other accounts and other PCs, not programs running as you.</strong> Since 2.3 the capture databases (SQLCipher, AES-256) and the screenshots are encrypted with keys Windows' DPAPI ties to your account. A program running in your account can ask Windows for the same key.</li>
     <li><strong>The wiki is plain text.</strong> Jimmy's short pages about your projects and goals, in <code>okf</code> in the data folder, are left readable so you can edit them.</li>
-    <li><strong>Keys from a source install are plain text</strong> in <code>.env</code> or your user environment. Keys typed into the installed app's setup are encrypted with Windows DPAPI.</li>
+    <li><strong>Keys from a source install are plain text</strong> in <code>.env</code> or your user environment. Keys typed into the installed app's setup or Settings are encrypted with Windows DPAPI.</li>
     <li><strong>A source install has no retention limit.</strong> The installed app keeps 30 days and 20 GB by default, which you can change in Settings.</li>
     <li><strong>The setup isn't code-signed yet.</strong> Check its SHA-256 against the published value before running it.</li>
     <li><strong>The face-matching threshold</strong> is OpenCV's reference value, not yet tuned on real webcam footage.</li>

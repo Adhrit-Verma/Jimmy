@@ -316,6 +316,9 @@ waiting reminders, active goals and memories (text + id, ≤ 12 each). A screen
 question sends the window's latest thumbnail (blurred, never excluded) to a vision
 model with its text. Both only with a key set.
 
+**The voice (D85):** with ElevenLabs chosen, each sentence Jimmy is about to say goes to
+`api.elevenlabs.io` and comes back as PCM, kept in RAM until it is said. Otherwise speech never leaves the PC.
+
 **At rest (D82):** both databases (and their write-ahead logs) are SQLCipher files; thumbnails are
 DPAPI blobs named `.jpg`. A plain database is converted on first open: copy, compare row counts,
 check integrity, then replace; in use, no space or any mismatch leaves it plain until the next start.

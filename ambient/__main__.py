@@ -4,10 +4,22 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 
 from . import config
+
+
+def _relaunch() -> None:
+    """D85: Settings → Restart Jimmy: Jimmy.exe as its launcher, which starts everything again.
+    Never raises: the process must still end (D67)."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("JIMMY_OVERLAY_URL", "JIMMY_OVERLAY_TOKEN", "ELECTRON_RUN_AS_NODE")}
+    try:
+        subprocess.Popen([os.environ["JIMMY_OVERLAY_EXE"], "--restarted"], env=env, close_fds=True)
+    except (KeyError, OSError) as exc:
+        print(f"[bus] couldn't start again: {type(exc).__name__}: {exc}")
 
 
 def _doctor() -> int:
@@ -281,6 +293,8 @@ def main(argv: list[str] | None = None) -> int:
                          overlay=not a.no_overlay, demo=a.demo)
         counters = bus.run(duration_s=a.seconds)
         print(json.dumps(counters.as_dict(), indent=2))
+        if getattr(bus, "restart", False):
+            _relaunch()
         # D67: "Quit" left Jimmy running in the background: a thread stuck in a camera or audio
         # driver call kept Python alive (and the camera claimed). Everything is closed and saved
         # by now (bus.run's close), so end the process whatever is still waiting.

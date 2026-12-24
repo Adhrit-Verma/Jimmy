@@ -177,16 +177,23 @@ function apply(p, data, install) {
 const LOGIN_NAME = "Jimmy";
 const LOGIN_ARGS = ["--autostart"];      // 1.0.12: the launcher knows a start came from this entry
 const OLD_LOGIN_NAMES = ["electron.app.Jimmy", "dev.jimmy.ambient"];
+// D85: what Windows really has. `openAtLogin` was false even with the entry there and working (real
+// Electron, 2026-12-24: it doesn't match an entry that has a name and arguments), so the switch in
+// Settings always read off. `launchItems` is right in all four states: on, turned off in Task
+// Manager (`enabled: false`), on again, gone.
+function loginEntry(app) {
+  return (app.getLoginItemSettings({ path: process.execPath }).launchItems || []).find((i) => i.name === LOGIN_NAME) || null;
+}
 function loginItem(app, on) {
   const path = process.execPath;
   if (typeof on === "boolean") {
     for (const name of OLD_LOGIN_NAMES) app.setLoginItemSettings({ openAtLogin: false, path, name });
     app.setLoginItemSettings({ openAtLogin: on, path, args: LOGIN_ARGS, name: LOGIN_NAME });
   }
-  return app.getLoginItemSettings({ path, args: LOGIN_ARGS, name: LOGIN_NAME }).openAtLogin;
+  return !!loginEntry(app)?.enabled;
 }
 
-module.exports = { newer, enabled, pending, check, apply, download, dataDir, loginItem, REPO };
+module.exports = { newer, enabled, pending, check, apply, download, dataDir, loginItem, loginEntry, REPO };
 
 if (require.main === module) {          // node overlay/updater.cjs: self-check of the comparison
   const assert = require("assert");

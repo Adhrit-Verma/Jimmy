@@ -302,7 +302,12 @@ and its models go in the folder you pick on first start. **On C: only** a 55-byt
 remembers where your data is, the shortcuts and the uninstall entry. Nothing in Windows' own folders.
 
 **Afterwards**: Settings (Ctrl+Alt+T, then the Settings tab) shows what Jimmy uses and lets you set
-how many days to keep, a size cap, the profile, clean-ups and start with Windows.
+how many days to keep, a size cap, keys, the voice, the camera, the profile, clean-ups and start with Windows.
+
+**Keys and the voice.** Settings → **Brain** adds, replaces or removes a Gemini, NVIDIA or OpenAI key and
+picks which is used first. Settings → **Voice** can give Jimmy an [ElevenLabs](https://elevenlabs.io) voice with
+your own key (Text to Speech, and Voices: read): pick any voice in your account, or design one. The sentences
+Jimmy says then go to ElevenLabs; without credits or a network, Windows' own voice takes over.
 
 **What's Jimmy doing?** Hover the pill and click **Status** (or say "Jimmy, show status", "how much
 RAM are you using?", "are you updating?"): listening and for how long, the camera, Jimmy's CPU and

@@ -30,7 +30,7 @@ const u = require(process.argv[1]);
 const calls = [], reg = { "electron.app.Jimmy": true };
 const app = {
   setLoginItemSettings: (o) => { calls.push(o); if (o.openAtLogin) reg[o.name] = true; else delete reg[o.name]; },
-  getLoginItemSettings: (o) => ({ openAtLogin: !!reg[o.name] }),
+  getLoginItemSettings: () => ({ openAtLogin: false, launchItems: Object.keys(reg).map((name) => ({ name, enabled: true })) }),   // D85: as real Electron answers
 };
 const a = u.loginItem(app, false), b = u.loginItem(app, true), c = u.loginItem(app);
 console.log(JSON.stringify({ a, b, c, reg, named: calls.every((o) => o.name && o.path) }));

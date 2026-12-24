@@ -3265,3 +3265,39 @@ one spec sheet; one card style, only where the app shows a card; the film and ev
 
 **Found on the way:** `site.js` is one function scope, so two demos sharing a `var` name break each other
 (`at` in the ask and act demos did, before this change). Give each demo its own names.
+
+---
+
+## D85 — Keys, a voice of its own, and Settings that say where you stand (2026-12-24)
+
+The owner: no way to change API keys, Settings look bland, the startup switch is wrong again, and
+ElevenLabs for Jimmy's audio, "serious ... behaviour like Jarvis".
+
+**The startup switch.** It worked and always read off. `loginItem` returned Electron's `openAtLogin`, which
+is false for an entry with a name and arguments (ours since 1.0.12); measured on real Electron with a
+throwaway entry, `launchItems` is right in all four states (on, off in Task Manager, on again, gone). The
+test's fake answered `openAtLogin` truthfully, so it passed. The fake now answers as Electron does. Also: a
+start no longer switches back on what the user turned off in Windows' own list.
+
+**Keys.** Settings → Brain and Voice: add, replace, remove. A key is tried with its provider first; a
+refused one isn't kept. DPAPI-encrypted, used at once (`llm.rekey`), and the page only ever learns whether
+there is one and where. A key saved in Jimmy now wins over an environment variable (it was the other way
+round, so replacing one would have done nothing on the owner's PC). Two bugs found on the way: without an
+NVIDIA key the "backup" was built with Gemini's key and sent it to NVIDIA; and the onboarding tested NVIDIA
+keys against a model that has been retired, so every good key "didn't work".
+
+**ElevenLabs** (`jimmy/tts.py`), optional, with the user's own key. One sentence at a time, fetched while the
+one before is said, 24 kHz PCM (allowed on the free plan's API as far as their docs say: only 44.1 kHz is
+named as paid), played by SAPI (`SpeakStream`): the same device, the same stop, no second audio path after
+D82's leak. SAPI's volume doesn't touch streams (measured), so ours is applied to the samples. No answer in
+6 s, no credits, offline: Windows' voice says that sentence and the reason shows in Settings. Only the
+sentence leaves the PC. Not measured yet: the delay with a real key. `tts.py` is the second file allowed to
+speak HTTP in `jimmy/`; it's a voice, not a model, so invariant 7 stands.
+
+**The manner** is one text (`core.MANNER`), in the system prompt every answer uses: composed, precise, dry
+now and then, never cheering. The voice itself was designed in the owner's account from a description; no
+actor or character was cloned or named.
+
+**Settings** are pages behind a rail, and each opens with the setting as a sentence ("I look only when you're
+away"). Lowering a limit deletes captures, so it now asks first: the old slider deleted on release. Things
+that need a restart have a **Restart Jimmy** button. From Unsloth Studio: the rail, and rows without boxes.
