@@ -3301,3 +3301,9 @@ actor or character was cloned or named.
 **Settings** are pages behind a rail, and each opens with the setting as a sentence ("I look only when you're
 away"). Lowering a limit deletes captures, so it now asks first: the old slider deleted on release. Things
 that need a restart have a **Restart Jimmy** button. From Unsloth Studio: the rail, and rows without boxes.
+
+**2.4.1, the same day.** The owner's first try said "ElevenLabs didn't accept the key". The dots in the
+screenshot counted 70: an ElevenLabs key is 51 characters, an NVIDIA key is 70. So a pasted key's start is
+checked first, and one provider's key is never sent to another; a `NAME=key` line is cut to the key; a key ID
+(64 hex) is named as one. ElevenLabs answers 400, not 401, for a malformed key. One that couldn't be checked
+because ElevenLabs was unreachable is now kept, with a note, like the others.

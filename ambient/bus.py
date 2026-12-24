@@ -7,6 +7,7 @@ happiest where it was initialised; audio runs on its own threads.
 from __future__ import annotations
 
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -1048,14 +1049,24 @@ class ContextBus:
             s = install.settings()
             self._voice.cloud = tts.ElevenLabs(s["eleven_voice"]) if s["voice"] == "elevenlabs" else None
 
+    # What each provider's keys start with: enough to catch the wrong key before it's sent anywhere.
+    KEY_STARTS = (("nvapi-", "nvidia", "an NVIDIA"), ("sk_", "elevenlabs", "an ElevenLabs"),
+                  ("AIza", "gemini", "a Gemini"), ("sk-", "openai", "an OpenAI"))
+
     def _save_key(self, body: dict) -> dict:
         """Settings: check a key with its provider, then keep it (DPAPI-encrypted), or remove it.
         A key the provider refuses isn't kept; one that couldn't be checked is, and says so."""
         from jimmy import install, tts
         from jimmy.core import check_key, rekey
         name, value = str(body.get("name", "")), "".join(str(body.get("value") or "").split())
+        value = re.sub(r"^(export)?[A-Z][A-Z0-9_]*=", "", value).strip("\"'")      # a copied .env line
         if name not in self.KEYS or len(value) > 500 or not value.isascii():
             return {"error": "that doesn't look like a key"}
+        kind = next(((of, a) for start, of, a in self.KEY_STARTS if value.startswith(start)), None)
+        if kind and kind[0] != name:                  # never send one provider's key to another
+            return {"error": f"Not saved: that's {kind[1]} key. Copy the other one and paste it here."}
+        if name == "elevenlabs" and re.fullmatch(r"[0-9a-f]{64}", value):
+            return {"error": "Not saved: that's the key's ID. The key starts with sk_ and is shown once, when you create it."}
         why = ""
         if value:
             ok, why = tts.check(value) if name == "elevenlabs" else check_key(name, value)

@@ -298,7 +298,7 @@ export default function Settings() {
         <button type="button" disabled={busy === "voice"} onClick={hear} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium"><Play size={12} fill="currentColor" /> Hear it</button>
       </Row>
       {s.voice_error && cloudVoice && <div role="alert" className="pb-3 text-[12.5px] text-amber-200">Using Windows&rsquo; voice for now: {s.voice_error}.</div>}
-      <KeyRow id="elevenlabs" name="ElevenLabs" hint="Your own account; it has a free tier. The key needs Text to Speech, and Voices (read)."
+      <KeyRow id="elevenlabs" name="ElevenLabs" hint="Your own account; it has a free tier. The key starts with sk_ and needs Text to Speech, and Voices (read)."
         url="https://elevenlabs.io/app/developers/api-keys" where={keys.elevenlabs} onSave={saveKey} />
       {cloudVoice && keys.elevenlabs && (<>
         <Title>Your voices</Title>

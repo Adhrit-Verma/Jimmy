@@ -35,7 +35,7 @@ def explain(status: int, code: str) -> TTSError:
         return TTSError("this key isn't allowed to do that: give it Text to Speech and Voices (read)", True)
     if status == 402 or "quota" in c or "credit" in c:
         return TTSError("out of ElevenLabs credits, or this voice needs a paid plan", True)
-    if status in (401, 403):
+    if status in (401, 403) or "api_key" in c:             # a malformed key is a 400
         return TTSError("ElevenLabs didn't accept the key", True)
     if status == 404:
         return TTSError("that voice isn't available any more: pick another", True)
@@ -96,10 +96,10 @@ class ElevenLabs:
         return out
 
 
-def check(key: str) -> tuple[bool, str]:
-    """(usable, why not). A valid key without the Voices permission can still speak."""
+def check(key: str) -> tuple[bool | None, str]:
+    """(usable, why not); None when ElevenLabs couldn't say. Without the Voices permission a key can still speak."""
     try:
         ElevenLabs(key=key)._request("GET", "/v2/voices", params={"page_size": 1})
         return True, ""
     except TTSError as exc:
-        return "isn't allowed" in str(exc), str(exc)
+        return ("isn't allowed" in str(exc)) or (False if "accept the key" in str(exc) else None), str(exc)

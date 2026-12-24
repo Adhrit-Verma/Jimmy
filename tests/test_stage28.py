@@ -78,6 +78,13 @@ def test_a_key_is_checked_saved_encrypted_used_and_never_shown():
         r = b._save_key({"name": "openai", "value": ""})
         assert r["keys"]["openai"] == "windows"
         assert b._save_key({"name": "PATH", "value": "x"})["error"]
+        assert b._save_key({"name": "openai", "value": 'OPENAI_API_KEY="sk-line"'})["keys"]["openai"] == "jimmy"
+        assert llm.api_key("OPENAI_API_KEY") == "sk-line", "a copied .env line is a key too"
+        n = len(seen)
+        for name, value, word in (("elevenlabs", "nvapi-" + "a" * 64, "an NVIDIA key"), ("openai", "sk_" + "0" * 48, "an ElevenLabs key"),
+                                  ("elevenlabs", "a" * 64, "key's ID")):
+            assert word in b._save_key({"name": name, "value": value})["error"], (name, word)
+        assert len(seen) == n, "the wrong provider's key never leaves the PC"
         assert all(h == "api.openai.com" for h, _ in seen)
         nvidia = lambda code: real("nvidia", "k", transport=httpx.MockTransport(lambda r: httpx.Response(code)))[0]  # noqa: E731
         assert [nvidia(c) for c in (200, 410, 429, 401, 403, 500)] == [True, True, True, False, False, None], \
@@ -118,7 +125,7 @@ def test_elevenlabs_request_errors_and_rest():
     assert r.headers["xi-api-key"] == "k" and json.loads(r.content) == {"text": "Hello.", "model_id": tts.MODEL}
     for status, code, word, lasting in ((401, "invalid_api_key", "accept the key", True), (402, "insufficient_credits", "credits", True),
                                         (401, "missing_permissions", "allowed", True), (429, "rate_limit_exceeded", "busy", False),
-                                        (404, "voice_not_found", "pick another", True), (500, "", "problem", False)):
+                                        (400, "invalid_api_key", "accept the key", True), (404, "voice_not_found", "pick another", True), (500, "", "problem", False)):
         e, _ = _eleven(status, {"detail": {"code": code}})
         try:
             e.pcm("x")
