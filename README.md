@@ -5,29 +5,36 @@
 <h1 align="center">Jimmy</h1>
 
 <p align="center">
-  <b>An always-on assistant for Windows 11 that remembers what you saw and heard,<br>
+  <b>An always-on assistant for Windows that remembers what you saw and heard,<br>
   answers out loud when you ask, and otherwise stays quiet.</b>
 </p>
 
 <p align="center">
-  <img alt="Windows 11" src="https://img.shields.io/badge/Windows%2011-0078D6">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6">
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
   <img alt="Electron + React" src="https://img.shields.io/badge/overlay-Electron%20%2B%20React-47848F?logo=electron&logoColor=white">
   <img alt="Local first" src="https://img.shields.io/badge/capture-stays%20on%20your%20laptop-2ea44f">
   <img alt="English and Hindi" src="https://img.shields.io/badge/speaks-English%20%2B%20Hindi-f97316">
   <br>
-  <img alt="Stages" src="https://img.shields.io/badge/stages-5%20of%205%20done-8b5cf6">
-  <img alt="Checks" src="https://img.shields.io/badge/checks-175%20%2B%20177--utterance%20matrix-0ea5e9">
-  <img alt="Decisions" src="https://img.shields.io/badge/design%20decisions-52%2C%20written%20down-64748b">
+  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Adhrit-Verma/Jimmy?color=8b5cf6"></a>
+  <img alt="Checks" src="https://img.shields.io/badge/checks-284%20%2B%20177--utterance%20matrix-0ea5e9">
+  <img alt="Decisions" src="https://img.shields.io/badge/design%20decisions-85%2C%20written%20down-64748b">
   <img alt="GPU" src="https://img.shields.io/badge/fits-6%20GB%20laptop%20GPU-76B900?logo=nvidia&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-read--only%20recall-111827">
 </p>
+
+<h3 align="center">
+  <a href="https://jimmy-r80u.onrender.com">Website</a> ·
+  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest">Download for Windows</a> ·
+  <a href="https://jimmy-r80u.onrender.com/video/film.mp4">Watch the film (66 s)</a>
+</h3>
 
 <p align="center">
   <a href="#-a-day-with-jimmy">A day with Jimmy</a> ·
   <a href="#-talk-to-it">Talk to it</a> ·
   <a href="#-what-it-looks-like">Screenshots</a> ·
-  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-install-on-any-windows-pc">Install</a> ·
+  <a href="#-run-it-from-source">From source</a> ·
   <a href="#%EF%B8%8F-how-it-works">How it works</a> ·
   <a href="#%EF%B8%8F-privacy-by-construction">Privacy</a> ·
   <a href="#-engineering-notes">Engineering notes</a> ·
@@ -67,22 +74,22 @@
       quiet after you dismiss one.
     </td>
     <td width="33%" valign="top">
-      <h3>🙋 It proposes, you approve</h3>
-      Focus, drafts, calendar events, opening a page: each waits for your
-      <i>"yes"</i>. Nothing is sent or saved behind your back.
+      <h3>🙋 It asks when it matters</h3>
+      Anything that can't be undone (send, delete, buy, close) waits for your
+      <i>"yes"</i>. So do drafts, calendar events and anything it isn't sure about.
     </td>
     <td width="33%" valign="top">
       <h3>🛡️ Private by construction</h3>
-      Faces are blurred before anything touches disk. Banking, password managers and
-      incognito windows are never captured, and that rule shipped before the first run.
+      Captures are encrypted on your disk, and faces are blurred before they get there.
+      Banking, password managers and incognito windows are never captured.
     </td>
   </tr>
   <tr>
     <td width="33%" valign="top">
       <h3>🤖 It does things</h3>
-      <i>"Search YouTube for CarryMinati"</i>: a short plan, played back live as its own
-      cursor types and presses, checking each step worked. When it's sure, no <i>"yes"</i>
-      needed; when it isn't, it asks <i>"which one?"</i>.
+      Say the whole task: <i>"set the language to Hindi, mute notifications and save"</i>. Its own
+      cursor glides, presses and types, checks each step worked, and says so when it didn't.
+      Not sure? It asks <i>"which one?"</i>.
     </td>
     <td width="33%" valign="top">
       <h3>🔒 Rules in code, not in a prompt</h3>
@@ -106,12 +113,12 @@ follows a real card or answer format from the code.
 
 | When | What happens |
 |---|---|
-| **09:12**: you sit down | The curtain lifts as soon as the webcam sees you facing the screen. A card: **"Left off: Fellowship essay · draft 2"**. |
+| **09:12**: you sit down | The privacy curtain lifts at your first key or mouse move. A card: **"Left off: Fellowship essay · draft 2"**. |
 | **11:40**: deep in VS Code | Nothing. Jimmy is capturing, indexing and deciding, silently. Most hours produce no card at all. |
 | **13:31**: you open a form | A **RECALL** card: **"Same Northwind Fellowship as Tue 15:02"**. It linked what's on screen now to a concrete earlier moment. |
 | **14:05**: *"Jimmy, when does it close?"* | It searches Tuesday by meaning, shows the screenshots it used, and answers out loud in about a second. |
 | **15:30**: you drift to YouTube | You told it *"focus on the essay"* earlier, so you get one **FOCUS** nudge. After that it stays quiet for 45 minutes. |
-| **16:02**: you step away | Out of the camera's view for 1.5 seconds, so the **privacy curtain** comes down and Jimmy rests: no capture, no listening. Looking away or down at your phone never counts. |
+| **16:02**: you step away | After a minute and a half without input, Jimmy takes one short look with the webcam. You're gone, so the **privacy curtain** comes down with a clock, the weather and dots that move with your music. Nothing is captured or stored; it only listens for its name. |
 | **17:00**: the day before a deadline | **"Tomorrow: Northwind Fellowship"**. It noticed a date on a page, and the local model agreed it was a deadline. |
 | **21:00**: wrapping up | One recap card: **"Today: 10h 42m, mostly VS Code"**. Ask *"how was my day?"* to get the chart. |
 
@@ -119,12 +126,13 @@ follows a real card or answer format from the code.
 
 ## 💬 Talk to it
 
-While `ambient run` is going, say **"Jimmy,"** and then what you want. Or skip the name: look at
-the screen and ask (an eye in the pill shows Jimmy sees you looking), and after Jimmy answers,
-just keep talking for 10 seconds, like a conversation. *"Thanks"* ends it. Say **"Jimmy, eye
-calibration"** once (about 20 seconds, guided on screen) so it knows your camera, your eyes and
-your lips. On a call (another app has the mic, Discord in a voice channel counts), looking isn't
-enough and the pill says so; *"Jimmy, I'm not on a call"* if you aren't.
+While Jimmy is running, say **"Jimmy,"** and then what you want. After it answers, just keep talking
+for 10 seconds, like a conversation. *"Thanks"* ends it.
+
+You can also skip the name altogether: look at the screen and ask. That needs the camera set to look
+continuously (Settings → **Camera**; by default it's off while you use the PC) and **"Jimmy, eye
+calibration"** once, about 20 seconds, guided on screen. On a call, looking isn't enough and the pill
+says so; *"Jimmy, I'm not on a call"* if you aren't.
 
 <table>
 <tr><th width="20%">Kind</th><th width="42%">You say</th><th>Jimmy</th></tr>
@@ -180,12 +188,12 @@ enough and the pill says so; *"Jimmy, I'm not on a call"* if you aren't.
 </tr>
 <tr>
   <td><b>Hands</b></td>
-  <td><i>"click Sign in"</i> · <i>"the blue link"</i> · <i>"search YouTube for CarryMinati"</i> · <i>"close this tab"</i> · <i>"open Chrome"</i> · <i>"close Discord"</i></td>
-  <td>When Jimmy is sure (you named the control, nothing else fits as well) and the action can be undone, it shows its cursor there, says <i>"Pressing Images… say stop"</i>, and does it. A task gets a short plan, shown as a live card that ticks each step; a plan with nothing risky in it starts on its own. Not sure which control you meant? <i>"Which one: Search (box) or Search (button)?"</i>, as buttons or by voice (<i>"the second one"</i>). Anything that can't be undone (send, delete, buy, close), or a site you didn't name, still asks. Each step is checked (the box holds the text, the page changed), and it stops at the first surprise. Through Windows' accessibility, never your mouse. It understands controls by name, and by look ("the yellow icon") by looking at the screen.</td>
+  <td><i>"click Sign in"</i> · <i>"the blue link"</i> · <i>"open Spotify, pick any playlist and play it"</i> · <i>"set the volume to 70 percent and turn on dark mode"</i> · <i>"close this tab"</i> · <i>"open Chrome"</i> · <i>"close Discord"</i></td>
+  <td>Works through the whole sentence with its own cursor, never your mouse. Sure of the control, and it can be undone? It shows where it's pressing and does it; say <i>"stop"</i> any time. Not sure? <i>"Which one: Search (box) or Search (button)?"</i>, once per task. Anything that can't be undone, or a site you didn't name, always asks. It handles switches, sliders, dropdowns and long lists, reads back what it changed, and checks with Windows that music is really playing before it says so. Controls are found by name, or by look ("the yellow icon").</td>
 </tr>
 <tr>
   <td><b>About Jimmy</b></td>
-  <td><i>"do you have a cursor?"</i> · <i>"am I on a call?"</i> · <i>"what did you just do?"</i> · <i>"Discord isn't a call"</i></td>
+  <td><i>"show status"</i> · <i>"what's wrong with the camera?"</i> · <i>"am I on a call?"</i> · <i>"what did you just do?"</i> · <i>"Discord isn't a call"</i></td>
   <td>Answered from its live state. Every request is logged: <code>python -m jimmy trace</code>.</td>
 </tr>
 <tr>
@@ -195,13 +203,13 @@ enough and the pill says so; *"Jimmy, I'm not on a call"* if you aren't.
 </tr>
 <tr>
   <td><b>Control</b></td>
-  <td><i>"pause for 30 minutes"</i> · <i>"focus on the essay"</i> · <i>"curtain"</i> · <i>"close your UI"</i> · <i>"copy the text on my screen"</i></td>
+  <td><i>"pause for 30 minutes"</i> · <i>"pause until I resume"</i> · <i>"focus on the essay"</i> · <i>"curtain"</i> · <i>"close your UI"</i> · <i>"copy the text on my screen"</i></td>
   <td>Does it and confirms in the pill.</td>
 </tr>
 <tr>
   <td><b>Your windows</b></td>
   <td><i>"what's open on my PC?"</i> · <i>"switch to Chrome"</i> · <i>"minimize VS Code"</i> · <i>"maximize the window"</i></td>
-  <td>Lists, switches, minimizes or maximizes apps after your <i>"yes"</i>. Minimizing never closes anything.</td>
+  <td>Lists, switches, minimizes or maximizes apps. Minimizing never closes anything.</td>
 </tr>
 <tr>
   <td><b>Voice & face</b></td>
@@ -274,6 +282,18 @@ or says plainly that it can't. Say *"stop"* to end a task that's running; if the
       from captures already on disk, with no new tracking and no model.
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/img/status.png" alt="The status popover under the pill: listening, camera idle, capture remembering, which AI model answers, processor and memory load, and an update downloading"><br>
+      <b>Status.</b> Is it listening, is the camera on, what is it using? One look, and a
+      button beside each to stop it.
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/img/settings.png" alt="Settings, on the Voice page: 'I speak as Jimmy', a choice of Windows or ElevenLabs, and a list of voices"><br>
+      <b>Settings.</b> Each page opens by saying how Jimmy is set: its brain and keys, voice,
+      camera, storage, performance and sharing.
+    </td>
+  </tr>
 </table>
 
 <sub>Every screenshot is the real overlay UI showing invented pages and data ("Northwind
@@ -289,7 +309,7 @@ For Windows 10 (22H2) or 11, 64-bit. No Python, Node, CUDA or admin rights neede
 
 1. **Download** `Jimmy-Setup-<version>.exe` (about 170 MB) and its `.sha256` from
    [Releases](https://github.com/Adhrit-Verma/Jimmy/releases/latest). Check it in PowerShell:
-   `(Get-FileHash .\Jimmy-Setup-1.0.0.exe).Hash` must equal the `.sha256` file's value.
+   `(Get-FileHash .\Jimmy-Setup-<version>.exe).Hash` must equal the `.sha256` file's value.
 2. **Run it.** The setup isn't code-signed yet, so Windows shows *"Windows protected your PC"*:
    click **More info → Run anyway**. Pick a folder on any drive.
 3. **Jimmy opens its own setup**: it checks your PC, asks where to keep your data (any drive)
@@ -302,17 +322,18 @@ and its models go in the folder you pick on first start. **On C: only** a 55-byt
 remembers where your data is, the shortcuts and the uninstall entry. Nothing in Windows' own folders.
 
 **Afterwards**: Settings (Ctrl+Alt+T, then the Settings tab) shows what Jimmy uses and lets you set
-how many days to keep, a size cap, keys, the voice, the camera, the profile, clean-ups and start with Windows.
+how many days to keep (30 at first), a size cap (20 GB at first), keys, the voice, the camera, the profile,
+clean-ups and start with Windows. Keeping less asks before it deletes anything.
 
 **Keys and the voice.** Settings → **Brain** adds, replaces or removes a Gemini, NVIDIA or OpenAI key and
 picks which is used first. Settings → **Voice** can give Jimmy an [ElevenLabs](https://elevenlabs.io) voice with
 your own key (Text to Speech, and Voices: read): pick any voice in your account, or design one. The sentences
-Jimmy says then go to ElevenLabs; without credits or a network, Windows' own voice takes over.
+Jimmy says then go to ElevenLabs, and nothing else does; without credits or a network, Windows' own voice takes over.
 
 **What's Jimmy doing?** Hover the pill and click **Status** (or say "Jimmy, show status", "how much
 RAM are you using?", "are you updating?"): listening and for how long, the camera, Jimmy's CPU and
 RAM with a one-minute graph, the update (checking, downloading with %, ready: **Update now**),
-capture and the AI model. The pill itself shows a ring while you can talk without the name, the
+capture and the AI model. It closes by itself; **Pin** keeps it open. The pill itself shows a ring while you can talk without the name, the
 camera, a call, and a pulsing download badge while an update arrives.
 
 **Jimmy only looks when you're away.** By default the webcam stays off while you use the PC;
@@ -357,8 +378,8 @@ and say what it found; "you can use the camera, fix it" makes it repair what it 
 you can switch on.
 
 **Updates come by themselves.** From 1.0.1 on, Jimmy checks this repo's Releases 10 minutes after it
-starts and every 6 hours, downloads a newer setup into your data folder and checks its SHA-256.
-A notification then says it's ready: click it to update now, or it installs the next time Jimmy
+starts and every 6 hours, downloads what's new into your data folder and checks its SHA-256. Most
+updates are about 0.6 MB; only a new Electron or model needs the whole setup again. A notification then says it's ready: click it to update now, or it installs the next time Jimmy
 starts, keeping your data and settings. Settings → *Update Jimmy automatically* turns it off.
 (1.0.0 has no updater: install 1.0.1 over it once, by hand.) **Uninstalling**
 (Windows Settings → Apps) removes Jimmy and its Python and asks before deleting your data.
@@ -372,7 +393,7 @@ Building the setup yourself: `python installer/build.py` (needs Node and interne
 `v<version>` with the setup and its `.sha256`, and installed copies update themselves. A push that
 doesn't change the version releases nothing.
 
-## 🚀 Quick start
+## 🚀 Run it from source
 
 **You need:** Windows 11, an NVIDIA GPU (built on a 6 GB RTX 4050), **Python 3.12**
 (not 3.14, which the ML wheels don't support yet), Node.js, and [Ollama](https://ollama.com).
@@ -380,7 +401,8 @@ doesn't change the version releases nothing.
 **1 · Install**
 
 ```powershell
-cd C:\Code\Jimmy
+git clone https://github.com/Adhrit-Verma/Jimmy.git
+cd Jimmy
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 cd overlay; npm install; npm run build; cd ..
@@ -400,7 +422,8 @@ ollama pull bge-m3
 setx NVIDIA_API_KEY "nvapi-your-key-here"
 ```
 
-Or put `NVIDIA_API_KEY=nvapi-…` in a `.env` file in the repo folder (git ignores it).
+Or add it in Jimmy's own Settings → **Brain** (encrypted for your Windows account; it wins over the
+others), or put `NVIDIA_API_KEY=nvapi-…` in a `.env` file in the repo folder (git ignores it).
 
 To use OpenAI instead (paid; GPT-6 Luna is about ₹300–550 a month for normal use), put these
 two lines in `.env`:
@@ -410,7 +433,7 @@ OPENAI_API_KEY=sk-your-key-here
 JIMMY_PROVIDER=openai
 ```
 
-Or Google's **Gemini 3.8 Flash, free**: make a key at [aistudio.google.com](https://aistudio.google.com/apikey)
+Or Google's **Gemini, on its free tier** (3.5 Flash-Lite answers first, the fastest here at 0.6–1 s): make a key at [aistudio.google.com](https://aistudio.google.com/apikey)
 and put these in `.env` next to your NVIDIA key (NVIDIA answers whenever Gemini's free quota
 runs out or it's down, so Jimmy never goes quiet):
 
@@ -442,13 +465,12 @@ says what to measure before you leave it on.
 
 | Extra | Install | Turn on | What you get |
 |---|---|---|---|
-| Windows OCR | `pip install winocr` | on by itself | Text from canvas apps, games and video, with no Tesseract install |
 | Silero VAD | `pip install onnxruntime silero-vad` | `VAD_ENGINE = "silero"` | Fewer false speech segments in a noisy room, so fewer Whisper runs |
 | Wake word while paused | `pip install openwakeword` + a "Jimmy" model at `models\jimmy.onnx` | `PAUSE_WAKEWORD = True` | The GPU idles through a pause; Whisper wakes only for the name |
 | Natural voice | `pip install kokoro-onnx` + its model files in `models\` | `VOICE_ENGINE = "kokoro"` | A Kokoro voice instead of Windows', with Hindi voices |
 | Turn detector | `pip install onnxruntime tokenizers` + a model folder | `TURN_DETECTOR = Path(...)` | A request cut at "and…" waits for the rest only when it sounds unfinished |
-| Local fallback | `ollama pull qwen3:4b` | `JIMMY_LOCAL_TOOLS=qwen3:4b` | Agent steps keep working when the cloud is down |
-| Lighter webcam, GPU, storage | none | `PRESENCE_STILL_SKIP`, `GPU_RELEASE_AWAY_S`, `JIMMY_EMBED_ON_CPU=1`, `VECTOR_INT8`, `SMALL_THUMBS_UNCHANGED_TEXT` | Fewer face checks while you sit still, VRAM freed while you're away, vectors at a quarter of the size, small screenshots for video |
+| Local fallback | `ollama pull qwen3:4b-instruct-2507-q4_K_M`, then a Modelfile with `num_ctx 8192` named `qwen3-4b-instruct-8k` | on once it's installed | Screen tasks go on when every cloud model has failed: 7 of 11 test tasks, against 10 with the cloud |
+| Lighter webcam and storage | none | `PRESENCE_STILL_SKIP`, `VECTOR_INT8`, `SMALL_THUMBS_UNCHANGED_TEXT` | Fewer face checks while you sit still, vectors at a quarter of the size, small screenshots for video |
 | Recipes | none | `AGENT_RECIPES = True` | Jimmy remembers which buttons worked for a request and uses that next time |
 | Trace file | none | `JIMMY_OTEL=1` | Every request as OpenTelemetry spans in `data\logs\otel.jsonl`, for Jaeger or Phoenix |
 
@@ -461,11 +483,12 @@ says what to measure before you leave it on.
 | Action | How |
 |---|---|
 | Ask | Say *"Jimmy, …"*, or **Ctrl + Alt + Space** to type |
-| Ask without the name | Look at the screen and ask. *"Jimmy, eye calibration"* tunes it to you (~20 s); *"only answer to your name"* turns it off, *"listen without your name"* back on |
+| Ask without the name | Camera set to look continuously, then *"Jimmy, eye calibration"* once (~20 s): look at the screen and ask. *"only answer to your name"* turns it off, *"listen without your name"* back on |
 | Scroll the window you're on | *"Jimmy, scroll down"* (then just *"scroll up"*, *"scroll down"*): the page or chat in front moves, wherever your pointer is |
 | Pause capture (and resume) | **Ctrl + Alt + J** (2 hours), or hover the pill → **Pause**: 15 min, 1 hour, 2 hours or until you resume (also *"Jimmy, pause until I resume"*). It outlasts a restart. While paused nothing is stored, but *"Jimmy, resume"* still works |
 | Open the timeline | **Ctrl + Alt + T**, or hover the pill → **Timeline** |
 | See where the day went | **Ctrl + Alt + I**, or hover the pill → **Insights** |
+| Settings, Help | **Ctrl + Alt + T**, then the Settings or Help tab. Help's examples run when you click them |
 | Privacy curtain | Draws itself when you walk away. By hand: **Ctrl + Alt + L** |
 | Set or clear a focus | Hover the pill → **Focus** / **Unfocus**, or say *"Jimmy, focus on …"* |
 | Let the curtain know you | *"Jimmy, remember my face"*, then follow the on-screen guide (~20 s) |
@@ -545,8 +568,8 @@ flowchart LR
     direction LR
     scr["Screen<br/>DXGI frames + UI Automation text"] --> gate0{"Exclusions<br/>+ face blur"}
     mic["Microphone<br/>Whisper large-v3-turbo"] --> gate0
-    cam["Webcam<br/>follows where you sit"] --> curtain["Privacy curtain"]
-    gate0 --> db[("SQLite + FTS5<br/>bge-m3 vectors<br/>blurred thumbnails")]
+    cam["Webcam<br/>one short look when you're away"] --> curtain["Privacy curtain"]
+    gate0 --> db[("SQLite + FTS5, encrypted<br/>bge-m3 vectors<br/>blurred thumbnails")]
     db --> cards["Trigger gate<br/>rules, then qwen2.5:3b"]
     db --> own["Jimmy's own cards<br/>resume · remind · deadline · recap"]
     db --> ask["Voice Q&A<br/>router: chat / screen / recall / stats / ask back"]
@@ -556,7 +579,7 @@ flowchart LR
     curtain --> ui
     db --> mcp["MCP recall<br/>read-only, for other assistants"]
   end
-  ask -. "only the evidence it shows you" .-> llm[("Cloud model<br/>NVIDIA Nemotron")]
+  ask -. "only the evidence it shows you" .-> llm[("Cloud model of your choice<br/>Gemini, NVIDIA or OpenAI")]
 ```
 
 ### The life of a question
@@ -570,7 +593,7 @@ sequenceDiagram
   participant S as Hybrid search (local)
   participant O as Overlay
   participant M as Cloud model
-  participant V as Windows voice
+  participant V as Voice (Windows or ElevenLabs)
   You->>W: "Jimmy, what was that fellowship form on Tuesday?"
   W->>R: transcript (stored as a command, never as captured speech)
   R->>O: "Thinking…" right away
@@ -612,25 +635,28 @@ sequenceDiagram
   participant M as Cloud model
   participant U as UI Automation
   You->>A: "Jimmy, search YouTube for CarryMinati"
-  A->>M: your request + the window's numbered controls + 19 core tools
+  A->>M: your request + the window's numbered controls + 22 core tools
   M-->>A: plan: type "CarryMinati" into [2] Search, press Enter in [2]
   A->>P: each action: right control? your words? risky?
   P-->>A: allow
-  A->>You: "Here's the plan… Okay?"
-  You->>A: "yes"
+  A->>You: shows the plan and a moment to say "stop" (asks first if anything is risky)
   A->>U: type, then Enter, with Jimmy's cursor showing where
   U-->>A: ✓ the box holds the text · ✓ the page changed
   A->>M: what ran + the screen now
   M-->>A: done: "Searched YouTube for CarryMinati."
 ```
 
+- **Plain instructions need no model.** When your words name the controls ("turn on dark mode, set the
+  language to German"), code does it: a four-part form took 22–29 s before and 2.1 s now. The model
+  takes over at the first part code can't place.
 - **One loop, native tool calls.** Each step sees Jimmy's live state, your wiki's index, your
   lists, the open apps and the window in front as numbered controls. Stable parts come first, so
   the provider can cache them between steps.
-- **Fewer tools per step.** 19 core tools plus the features your words point at, about 1,400
-  tokens instead of 3,300 for all 54; the model can ask for more with `more_tools`.
+- **Fewer tools per step.** 22 core tools of 66, plus the features your words point at; the model can
+  ask for more with `more_tools`.
 - **Every action is checked in code** and the model is told ✓ or ✗, instead of assuming it worked.
-- **A plan's steps run back to back** after your *"yes"*: a two-step search takes two model calls,
+  "Done" is compared with what really ran.
+- **A plan's steps run back to back:** a two-step search takes two model calls,
   not four. A renamed button, a failed check or anything risky hands control back.
 - **The policy layer decides, not the prompt.** Refused: password boxes, text you didn't say,
   stale or rejected controls, closing an app that isn't open. Stopped: CAPTCHAs. Asked again: anything
@@ -665,9 +691,12 @@ Measured on the development laptop (Ryzen 7 7840HS, RTX 4050 6 GB):
 | Replay of 1.18 h of real history | **5 candidates → 1 card** |
 | Tier 2 precision against blind judges | **0.83** (the bar was 0.80) |
 | Face detection, single-threaded | **20 ms** CPU at 640 px, vs 65 ms on OpenCV's default thread pool |
-| Tools sent per agent step | **19 core, ~1,400 tokens** (all 54 were ~3,300) |
+| Tools sent per agent step | **22 core**, of 66 |
+| A four-part form, no model | **2.1 s** (22–29 s with the model) |
 | Model calls for a two-step screen task | **2** (plan, done), down from 4 |
-| Agent first decision on 130 real commands | **95 %** (the D41 baseline: 71 %) |
+| Agent first decision on 130 real commands | **124 of 130** on Gemini, **112** on NVIDIA (the first version: 71 %) |
+| Whole tasks on a real window, judged by the app's own state | **10 of 11** on Gemini and on NVIDIA |
+| Jimmy's own processes, installed 2.2.5, in use | **0.7 %** CPU, **614 MB** RAM, plus ~1 GB of GPU memory for speech |
 
 ---
 
@@ -705,25 +734,31 @@ These are **absent code paths**, not settings that happen to be off.
   isn't lost.
 - **Recording others is off.** System audio (the far end of a call) is not captured. That's a
   consent problem, not a feature flag.
-- **The webcam recognises only you, and only if you ask.** By default it finds a face, then follows
-  where you sit for the curtain. After *"remember my face"*, it compares a new face with your
+- **The webcam is off while you use the PC.** After 90 seconds without input it takes one look of at most
+  6 seconds, and lets go. It steps aside for calls, OBS and the Camera app.
+- **It recognises only you, and only if you ask.** Otherwise it just finds a face for the curtain. After *"remember my face"*, it compares a new face with your
   encrypted template once, not every frame. Every other face's vector exists for one comparison and
   is dropped. For your face only, it notes whether you're looking at the screen and whether your lips
-  are moving, as yes/no values kept in memory for two minutes, so you can ask without the name. No
-  frame is kept.
-- **Jimmy proposes; you approve.** It acts on another app only when you ask, one action per
-  *"yes"*: a scroll, or pressing / typing into the control its cursor is showing you. It never moves
+  are moving, as yes/no values kept in memory for two minutes, so you can ask without the name (only
+  with the camera set to look continuously). No frame is kept.
+- **It acts only when you ask, and asks when it matters.** An action it's sure of, that can be undone,
+  is shown first with a moment to say *"stop"*; anything else waits for your *"yes"*. It never moves
   your mouse, never acts in banking or password-manager windows, and never types into a password box.
   Those rules live in a policy layer in code, which every proposed action passes, whichever model
   proposed it.
-- **What leaves the laptop:** only the evidence shown with an answer (at most 6,000 characters, and
+- **What leaves the laptop:** to the AI model you chose, only the evidence shown with an answer (at most 6,000 characters, and
   only with a key set), the rare RECALL candidates the cloud double-checks, for a question about
   your screen (or a task that needs a look) that window's latest picture (faces already blurred; never
-  an excluded window), the names of the window's buttons and boxes while Jimmy works out a request,
+  an excluded window), the window's controls, what's in its boxes and its text while Jimmy works on a task there
+  (never a password box),
   and once a day what it needs to keep your wiki (your lists, your questions to it, window titles). Set
   `JIMMY_RECALL_VERIFY=none` to keep cards fully local, and `VISION_SCREEN = False` for text-only
   screen answers. If you connect the MCP server, what `recall` returns goes to that assistant too.
-  The optional trace file and recipes stay on your disk and hold no text you typed or said.
+- **And to other services:** with an ElevenLabs voice, the sentences Jimmy says. While the curtain is
+  down, at most every 30 minutes, a weather lookup (ipwho.is or geojs.io, then open-meteo.com), which
+  sees your IP address and nothing Jimmy captured; there's no switch for it yet. GitHub, for updates.
+  Usage numbers only if you turn them on.
+- The optional trace file and recipes stay on your disk and hold no text you typed or said.
 
 A face embedding is a biometric template under India's DPDP Act whether or not it's persisted.
 This design shrinks that exposure substantially; it does not take it to zero. The one stored
@@ -733,16 +768,14 @@ template is yours, created only on request, and *"forget my face"* deletes it.
 <summary><b>Storage, microphone and tuning</b></summary>
 
 - **Storage.** Thumbnails are 1280 px so they're readable when opened big, at about 80–88 KB each.
-  That's roughly 30–85 MB per active hour, or 90–250 GB a year at 8 hours a day. It's all on your
-  own disk, and there's no retention policy yet.
+  That's roughly 30–85 MB per active hour. An installed Jimmy keeps 30 days and at most 20 GB until you
+  change that in Settings; run from source, it keeps everything.
 - **Which microphone.** Capture uses the Windows default input. To pick another, set `MIC_DEVICE`
   in `ambient/config.py` to part of its name, for example `"Microphone Array"`. A quiet room can
   read as near-silent because of noise suppression, so test by speaking during `ambient doctor`.
-- **OCR is optional.** `pip install winocr` uses Windows' own OCR engine (offline, nothing else to
-  install); Tesseract works too. Without either, canvas-rendered apps and video contribute no text.
-  Normal apps are unaffected.
-- **Upgrades behind flags.** Silero VAD, a wake word while paused, a still webcam, freeing the GPU
-  while you're away, recipes, a local model fallback, an OpenTelemetry trace file, a turn detector,
+- **OCR** uses Windows' own engine, offline, for canvas-rendered apps and video that expose no text.
+  Tesseract works too.
+- **Upgrades behind flags.** Silero VAD, a wake word while paused, a still webcam, recipes, an OpenTelemetry trace file, a turn detector,
   the Kokoro voice, int8 vectors and small thumbnails are built but off. Each flag in
   `ambient/config.py` says what to install and what to measure before turning it on.
 - **Every tunable** lives in [`ambient/config.py`](ambient/config.py), with its reasoning next to it.
@@ -756,7 +789,7 @@ template is yours, created only on request, and *"forget my face"* deletes it.
 ## 🔬 Engineering notes
 
 Every non-obvious call is written down with its evidence in
-[`DECISIONS-AND-WHY.md`](DECISIONS-AND-WHY.md), 52 so far. A few worth knowing:
+[`DECISIONS-AND-WHY.md`](DECISIONS-AND-WHY.md), 85 so far. A few worth knowing:
 
 | Finding | What it changed |
 |---|---|
@@ -768,11 +801,13 @@ Every non-obvious call is written down with its evidence in
 | **Screen furniture looks like content.** Every false RECALL rested on a sidebar or a friend list. | Lines seen in 3 or more capture windows are ignored, and the gate was closed by blind judges. ([D22](DECISIONS-AND-WHY.md#d22--stage-3-closed-on-recorded-data-checked-by-blind-ai-judges)) |
 | **`useEffect(() => el.scrollIntoView())` blanked the overlay.** In this Chromium it returns a Promise, which React then called as a cleanup. | A test scans the overlay source for effects without braces. ([D26](DECISIONS-AND-WHY.md#d26--the-overlay-blanked-on-the-second-answer-a-promise-returned-from-an-effect)) |
 | **`localhost` costs 2.4 s per connection on Windows.** It tries IPv6 first, but Ollama listens on IPv4. | Every local call uses `127.0.0.1` with kept-open clients, and search went from 2.8 s to 0.5 s. ([D38](DECISIONS-AND-WHY.md#d38--performance-with-no-feature-or-accuracy-given-up)) |
-
 | **Every agent step sent all 53 tools**, about 3,300 tokens before the request was even read. | A fixed core plus the feature groups the words point at, and a `more_tools` escape hatch. ([D48](DECISIONS-AND-WHY.md#d48--the-agent-sees-fewer-tools-checks-every-action-and-is-scored-on-whole-tasks)) |
 | **Agents assume their actions worked.** It's the failure the computer-use guides name first. | After each action, code reads the box's value or compares the page and tells the model ✓ or ✗. ([D48](DECISIONS-AND-WHY.md#d48--the-agent-sees-fewer-tools-checks-every-action-and-is-scored-on-whole-tasks)) |
 | **Rules in a prompt lose to a page written to beat them.** Captured text is exactly where an injection would hide. | The guards moved into a policy layer in code that judges every action, whatever model proposed it. ([D49](DECISIONS-AND-WHY.md#d49--a-policy-layer-in-code-a-plans-actions-run-without-a-model-call-each)) |
 | **A model call per click is slow.** A two-step search took four calls. | A plan carries its first concrete actions; after the yes they run back to back until a surprise. ([D49](DECISIONS-AND-WHY.md#d49--a-policy-layer-in-code-a-plans-actions-run-without-a-model-call-each)) |
+| **An eval on invented screens hid real failures.** It said 8 of 8; the same agent on a real window did 3 of 10. | A real test app now writes its own state to a file, and that judges the task, never what Jimmy says. It's at 10 of 11. ([D76](DECISIONS-AND-WHY.md#d76--hands-that-see-state-and-an-agent-judged-by-a-real-window-for-20)) |
+| **Most of a slow task wasn't the model.** The automation library sleeps 0.5 s after every press unless told not to. | No fixed sleeps, and plain instructions skip the model altogether. ([D77](DECISIONS-AND-WHY.md#d77--plain-instructions-without-a-model-real-apps-nothing-claimed-that-wasnt-checked-for-20)) |
+| **An unplugged headset could take the PC down.** Reading a dead microphone in a loop leaked 155 MB a second, up to 38 GB. | One failed read ends the session, and a new one opens whichever microphone Windows has. ([D82](DECISIONS-AND-WHY.md#d82--captures-encrypted-at-rest-a-pause-for-as-long-as-you-say-the-38-gb-microphone-2026-12-22)) |
 
 The performance pass (D38) was checked for **equivalence on a frozen copy of the real database**:
 43 read paths gave the same results before and after.
@@ -798,35 +833,30 @@ The performance pass (D38) was checked for **equivalence on a frozen copy of the
 | + · Agent | One loop that sees its state, your wiki, your lists and the screen; multi-step tasks on one yes; a decision log; 95 % on 130 real commands (was 71 %) | ✅ |
 | + · Lighter and safer | Efficiency mode, a slower idle tick, cached UI Automation; fewer tools per step, every action checked, a policy layer in code, a plan's steps run back to back; OCR via Windows; read-only MCP recall. Voice, GPU and memory upgrades built behind flags, to be measured | ✅ |
 | + · Smarter, quicker hands | Gemini 3.8 Flash on the free tier (NVIDIA answers when it can't); acts on its own when sure, asks "which one?" when not; answers with cards (steps, choices, tables, checklists, charts); plans played back live | ✅ |
+| 1.0 · Installer | One setup for any Windows 10/11 PC, no admin; updates by itself; a camera that repairs itself and steps aside for calls; quiet in games; diagnostic reports | ✅ |
+| 2.0 · Whole tasks | Finishes a sentence with several parts, sees what's on, off or selected, checks before it says "done"; plain instructions without a model | ✅ |
+| 2.1–2.2 · Curtain | Dots that move with your music, Spotify's cover art, a clock and the weather; everything at full frame rate | ✅ |
+| 2.3 · Encrypted | Captures encrypted on disk; pause for as long as you say, even through a restart | ✅ |
+| 2.4 · Settings | Your own keys, an optional ElevenLabs voice, and Settings that say how Jimmy is set | ✅ |
 
-What's next is measuring those flagged upgrades on the laptop, one at a time (see
-[`TIMELINE.md`](TIMELINE.md)). Other ideas are in [`SCOPE.md`](SCOPE.md) →
-*Possible future changes*. The biggest known gap: the vision models this key can reach are
-mid-size, so a picture alone (canvases, video) is described less exactly than a window's text.
+Each release is written up in the [changelog](https://jimmy-r80u.onrender.com/changelog/). Still open:
+the setup isn't code-signed, the curtain's weather has no off switch, Jimmy can't yet carry text it read
+from one app into another, and it describes a picture (canvases, video) less exactly than a window's text.
+More in [`TIMELINE.md`](TIMELINE.md) and [`SCOPE.md`](SCOPE.md) → *Possible future changes*.
 
 <details>
-<summary><b>Checks</b>: 175 assert-based checks, a 177-utterance command matrix and two live evals</summary>
+<summary><b>Checks</b>: 284 assert-based checks, a 177-utterance command matrix and live evals</summary>
 
 ```powershell
-.\.venv\Scripts\python.exe tests\test_stage1.py    # 15 · capture, blur, store
-.\.venv\Scripts\python.exe tests\test_stage2.py    # 17 · LLM client, mocked network
-.\.venv\Scripts\python.exe tests\test_stage3.py    # 11 · trigger gate, no network
-.\.venv\Scripts\python.exe tests\test_stage4.py    #  5 · overlay API and window flags
-.\.venv\Scripts\python.exe tests\test_stage5.py    # 14 · recall, voice, ask-back, demo
-.\.venv\Scripts\python.exe tests\test_stage6.py    #  6 · insights, usage answers, commands
-.\.venv\Scripts\python.exe tests\test_stage7.py    # 11 · own cards, hands-free, curtain
-.\.venv\Scripts\python.exe tests\test_stage8.py    #  7 · the first real session's misses
-.\.venv\Scripts\python.exe tests\test_stage9.py    # 14 · curtain that follows you, no-name asks, calibration, forget, timers
-.\.venv\Scripts\python.exe tests\test_stage10.py   #  7 · your lists by voice, heard feedback, cursor, Memory tab, vision
-.\.venv\Scripts\python.exe tests\test_stage11.py   # 10 · the agent: plans, risky steps, typing guard, trace, wiki
-.\.venv\Scripts\python.exe tests\test_stage12.py   # 28 · the 2026-10-05 session's misses, and pause
-.\.venv\Scripts\python.exe tests\test_stage13.py   # 24 · footprint, tool retrieval, checks, policy, the flagged upgrades
-.\.venv\Scripts\python.exe tests\test_stage14.py   # 15 · Gemini + backup, ask when unsure, answer cards, live steps
-.\.venv\Scripts\python.exe tests\eval_agent.py     #  live: 130 real commands, rules + agent (95 %)
-.\.venv\Scripts\python.exe tests\eval_trajectory.py  #  live: 8 whole tasks on invented screens
-.\.venv\Scripts\python.exe tests\test_face.py      #  6 · remember my face
-.\.venv\Scripts\python.exe tests\test_commands.py  #  4 · 177 commands, talk that mustn't trigger, a drill
-.\.venv\Scripts\python.exe tests\eval_tools.py     #  live: the model's tool pick, English + Hindi
+.\.venv\Scripts\python.exe tests\run_all.py          # every offline suite, in parallel; releases wait for it
+.\.venv\Scripts\python.exe tests\test_commands.py    # one suite on its own: the command matrix
+
+# Live: these need a key
+.\.venv\Scripts\python.exe tests\eval_desktop.py     # 11 whole tasks on a real window (--hands: no model, no key)
+.\.venv\Scripts\python.exe tests\eval_agent.py       # 130 real commands, rules + agent
+.\.venv\Scripts\python.exe tests\eval_trajectory.py  # 8 whole tasks on invented screens
+.\.venv\Scripts\python.exe tests\eval_tools.py       # the model's tool pick, English + Hindi
+
 .\.venv\Scripts\python.exe tests\equiv_db.py snap before   # then change code, snap after, diff
 ```
 
@@ -851,7 +881,10 @@ Jimmy/
 │   ├── proactive.py      resume / suggest / remind / deadline / recap cards
 │   ├── insights.py       where the day went, estimated from captures
 │   ├── presence.py       webcam presence for the privacy curtain
-│   ├── act.py            the virtual cursor's hands (UI Automation, one action per yes)
+│   ├── act.py            the virtual cursor's hands (UI Automation)
+│   ├── direct.py         plain instructions done in code, without a model
+│   ├── selfcheck.py      what's wrong with the camera, and fixing it
+│   ├── storage.py        what Jimmy uses; days to keep and the size cap
 │   ├── agent.py          the agent: context, native tools, the loop, plan approval
 │   ├── policy.py         what the agent may do, decided in code (refuse / stop / ask / allow)
 │   ├── power.py          efficiency mode, battery and busy-CPU checks for background work
@@ -859,8 +892,11 @@ Jimmy/
 │   ├── api.py            127.0.0.1 API for the overlay (stdlib only)
 │   └── config.py         every tunable, with its reasoning
 ├── jimmy/              the core: the one LLM client, memory, card engine, user wiki,
-│                       MCP recall (mcp.py), OpenTelemetry export (otel.py)
-├── overlay/            Electron + React + Tailwind + Motion: pill, cards, answers, timeline, insights
+│                       encryption (vault.py), ElevenLabs (tts.py), MCP recall (mcp.py)
+├── overlay/            Electron + React + Tailwind + Motion: pill, cards, answers, timeline, settings
+├── installer/          builds Jimmy-Setup.exe
+├── server/             receives the opt-in usage numbers and reports (a Cloudflare Worker)
+├── site/               the website
 ├── models/             YuNet + SFace ONNX (small, pinned, committed on purpose)
 ├── tests/              assert-based checks, no framework; live evals; frozen eval sets in tests/eval/
 ├── docs/               the agent/footprint research roadmap; img/: README screenshots (invented data only)
@@ -883,5 +919,10 @@ Jimmy/
 | [`TIMELINE.md`](TIMELINE.md) | Stage status and acceptance gates |
 | [`docs/RESEARCH-AGENT-2026-10.md`](docs/RESEARCH-AGENT-2026-10.md) | The research behind D47–D52: where Jimmy stands, what was built, what to measure |
 | [`CLAUDE.md`](CLAUDE.md) | Orientation for AI coding sessions; verified environment facts |
+| [`docs/PLAN-2026-11-01-installer.md`](docs/PLAN-2026-11-01-installer.md) | How the installer works, and what goes where |
 
-<p align="center"><sub>Built for one laptop and one person.</sub></p>
+## 📄 License
+
+[MIT](LICENSE). Questions: [works.omen@gmail.com](mailto:works.omen@gmail.com).
+
+<p align="center"><sub>Built on one laptop, for one person first.</sub></p>
