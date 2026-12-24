@@ -31,3 +31,4 @@ installer/stage/
 installer/out/
 installer/cache/
 installer/dev-install/
+overlay/Users*/
