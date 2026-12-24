@@ -1,0 +1,23 @@
+[
+  { "version": "2.5.0", "date": "2026-12-24", "title": "I hear you better",
+    "items": [
+      { "kind": "better", "title": "Speech, rebuilt around the open models", "text": "A newer voice detector, cleaner sound, and a more careful Whisper. \"Lift the curtain\" is no longer \"lift the button\"." },
+      { "kind": "new", "title": "A Hearing page", "text": "Pick your microphone, see the last thing I heard, and update or switch my speech model.", "go": ["settings", "hearing"] },
+      { "kind": "new", "title": "What's new", "text": "This page, once after each update. Click my version number to open it again." },
+      { "kind": "fixed", "title": "The screen no longer freezes", "text": "Chrome, Discord and others stopped drawing while the mouse was on me, and clicks could stay stuck after Status closed." },
+      { "kind": "fixed", "title": "Your headset, when you plug it in", "text": "I move to the microphone Windows uses now, without a restart." }
+    ] },
+  { "version": "2.4.1", "date": "2026-12-24", "title": "The right key in the right place",
+    "items": [ { "kind": "better", "text": "Paste the wrong provider's key and I say whose it is, without sending it anywhere." } ] },
+  { "version": "2.4.0", "date": "2026-12-24", "title": "Your keys, a better voice and a new Settings",
+    "items": [
+      { "kind": "new", "text": "Add, replace or remove API keys in Settings." },
+      { "kind": "new", "text": "An ElevenLabs voice, with your own key." },
+      { "kind": "fixed", "text": "Start with Windows shows what Windows really has." }
+    ] },
+  { "version": "2.3.0", "date": "2026-12-22", "title": "Captures encrypted",
+    "items": [
+      { "kind": "new", "text": "Everything I capture is encrypted for your Windows account." },
+      { "kind": "fixed", "text": "A disconnected microphone could fill the PC's memory." }
+    ] }
+]

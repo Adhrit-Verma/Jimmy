@@ -34,6 +34,9 @@ HALLUCINATIONS = {
     "thank you very much", "thank you for watching", "thanks for watching",
     "please subscribe", "you're welcome", "okay", "ok", "oh", "hmm", "mm",
     "yeah", "so", "the", "i", "uh", "um", ".", "..", "...", "!", "?",
+    # D86: the ends of videos, from humming (measured) and from the room on 2026-12-21, when Jimmy answered it
+    "see you next time", "we'll see you next time", "i'll see you next time", "see you in the next video",
+    "i'll see you in the next video", "thank you so much for watching", "don't forget to subscribe",
 }
 
 
@@ -188,24 +191,44 @@ def _holders(capability: str, alive_only: bool = True) -> list[tuple[str, int]]:
     return out
 
 
-def is_hallucination(text: str) -> bool:
+# D86: real answers when Jimmy has just asked something. "Okay." and "Yeah." were dropped even then.
+ACKS = {"okay", "ok", "yeah"}
+
+
+def is_hallucination(text: str, asked: bool = False) -> bool:
     stripped = text.strip().lower()
     if not stripped:
         return True
+    if asked and stripped.rstrip(".!?,") in ACKS:
+        return False
     return stripped.rstrip(".!?,") in {h.rstrip(".!?,") for h in HALLUCINATIONS}
 
 
+# D86: what people say to Jimmy, as Whisper's hint. "Curtain" was heard as "button" and "Garton".
+# The Hindi keeps Hindi in Hindi: with an English hint alone Whisper translated it.
+SAID = "Jimmy, lift the curtain. Scroll down. Set a timer. Remind me. जिमी, पर्दा हटाओ।"
+
+
+def _sayable(name: str) -> bool:
+    """A name a person would say. "RvRvpnGui" and "RazerAppEngine" are process names: as hints
+    they came back as speech on 2026-12-24. YouTube, GitHub and VS Code are fine."""
+    import re as _re
+    if name in ("YouTube", "GitHub", "WhatsApp", "LinkedIn", "PowerPoint", "OneNote", "OneDrive", "ChatGPT", "DaVinci Resolve"):
+        return True
+    return bool(_re.fullmatch(r"[\w .&+-]{2,30}", name)) and not _re.search(r"[a-z][A-Z]|_|\.\w{2,4}$", name)
+
+
 def app_prompt(apps: list[str], titles: list[str] = ()) -> str:
-    """D45: Whisper's initial prompt: Jimmy's name and the open apps (and the site at
-    the end of a browser title, "… - YouTube - Google Chrome"), so app names are
+    """D45: Whisper's initial prompt: what's said to Jimmy (D86) and the open apps (and the
+    site at the end of a browser title, "… - YouTube - Google Chrome"), so app names are
     spelled right. Names only: never a page title's words."""
-    names = ["Jimmy", *apps]
+    names = list(apps)
     for t in titles:
         parts = [x.strip() for x in t.split(" - ") if x.strip()]
         if len(parts) >= 3 and len(parts[-2]) <= 20:
             names.append(parts[-2])
-    seen = list(dict.fromkeys(n for n in names if n and len(n) <= 30))
-    return ", ".join(seen[:16]) + "." if len(seen) > 1 else ""
+    seen = list(dict.fromkeys(n for n in names if n and _sayable(n)))
+    return f"{SAID} Open {', '.join(seen[:12])}." if seen else SAID
 
 
 def echoes_prompt(text: str, prompt: str) -> bool:
@@ -361,6 +384,36 @@ def to_mono16k(raw: bytes, in_rate: int, channels: int) -> np.ndarray:
     return np.clip(a, -32768, 32767).astype(np.int16)
 
 
+class Resampler:
+    """D86: the device's interleaved int16 → 16 kHz mono, with a real low-pass kept across blocks.
+    `to_mono16k`'s average of three let sound above 8 kHz fold back into speech, where hiss and
+    fans sit on the consonants, and began every block afresh."""
+
+    def __init__(self, in_rate: int, channels: int):
+        self.rate, self.channels = in_rate, channels
+        n = 2 * int(in_rate / RATE * 24) + 1                       # taps: ~1 kHz of transition
+        t = np.arange(n) - n // 2
+        h = np.sinc(t * 2 * 7400 / in_rate) * np.blackman(n)
+        self.taps = (h / h.sum()).astype(np.float32)
+        self.hist = np.zeros(n - 1, np.float32)
+        self.pos = 0.0                                             # where the next output sample falls
+
+    def __call__(self, raw: bytes) -> np.ndarray:
+        a = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
+        if self.channels > 1:
+            a = a[:len(a) // self.channels * self.channels].reshape(-1, self.channels).mean(axis=1)
+        if self.rate == RATE or not a.size:
+            return a.astype(np.int16)
+        x = np.concatenate([self.hist, a])
+        self.hist = x[-len(self.hist):]
+        y = np.convolve(x, self.taps, "valid")                     # one per input sample
+        step = self.rate / RATE
+        at = np.arange(self.pos, len(y), step)
+        self.pos = (at[-1] + step if at.size else self.pos) - len(y)
+        out = y[at.astype(int)] if self.rate % RATE == 0 else np.interp(at, np.arange(len(y)), y)
+        return np.clip(out, -32768, 32767).astype(np.int16)
+
+
 class WebRtcVad:
     """D2's detector: WebRTC VAD on 30 ms frames."""
     frame_ms = 30
@@ -377,49 +430,57 @@ class WebRtcVad:
 
 
 class SileroVad:
-    """D50 (V1): Silero VAD v5 through onnxruntime, on 32 ms frames (512 samples), on
-    one CPU thread. The model keeps a recurrent state and the last 64 samples as context
-    between frames, like the reference wrapper; `reset` clears both between utterances."""
+    """D50, D86: Silero VAD through onnxruntime, on 32 ms frames (512 samples), on one CPU
+    thread. The model keeps a recurrent state and the last 64 samples as context between frames,
+    like the reference wrapper; `reset` clears both between utterances. By default the v6 file
+    faster-whisper ships, so there is nothing to download; a v5 file works too."""
     frame_ms = 32
     _CONTEXT = 64
+    speaking = False                   # set by the chunker: going on needs less than starting (Silero's advice)
 
     def __init__(self, model: Path | str | None = None, threshold: float = config.SILERO_THRESHOLD,
                  session=None):
         self.threshold = threshold
         if session is None:
             import onnxruntime as ort
-            path = Path(model or config.SILERO_VAD_MODEL)
-            if not path.exists():
-                path = _silero_from_package()
+            path = Path(model) if model else _silero_file()
             opts = ort.SessionOptions()
             opts.intra_op_num_threads = opts.inter_op_num_threads = 1
             session = ort.InferenceSession(str(path), sess_options=opts, providers=["CPUExecutionProvider"])
         self.session = session
+        names = [i.name for i in session.get_inputs()] if hasattr(session, "get_inputs") else []
+        self.v6 = "h" in names
         self.reset()
 
     def reset(self) -> None:
         self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self._h = self._c = np.zeros((1, 1, 128), dtype=np.float32)
         self._context = np.zeros((1, self._CONTEXT), dtype=np.float32)
 
     def prob(self, frame: np.ndarray) -> float:
         x = (frame.astype(np.float32) / 32768.0).reshape(1, -1)
         x = np.concatenate([self._context, x], axis=1)
-        out, self._state = self.session.run(None, {"input": x, "state": self._state,
-                                                   "sr": np.array(RATE, dtype=np.int64)})
+        if self.v6:
+            out, self._h, self._c = self.session.run(None, {"input": x, "h": self._h, "c": self._c})
+        else:
+            out, self._state = self.session.run(None, {"input": x, "state": self._state,
+                                                       "sr": np.array(RATE, dtype=np.int64)})
         self._context = x[:, -self._CONTEXT:]
         return float(np.asarray(out).reshape(-1)[0])
 
     def is_speech(self, frame: np.ndarray) -> bool:
-        return self.prob(frame) >= self.threshold
+        return self.prob(frame) >= self.threshold - (0.15 if self.speaking else 0)
 
 
-def _silero_from_package() -> Path:
-    """The ONNX file the silero-vad pip package ships, if it's installed."""
+def _silero_file() -> Path:
+    """The Silero model: SILERO_VAD_MODEL if set, else the one inside faster-whisper."""
     from importlib import resources
-    path = Path(str(resources.files("silero_vad") / "data" / "silero_vad.onnx"))
-    if not path.exists():
-        raise FileNotFoundError(f"no Silero model at {config.SILERO_VAD_MODEL} or in silero_vad")
-    return path
+    if config.SILERO_VAD_MODEL:
+        return Path(config.SILERO_VAD_MODEL)
+    found = sorted(Path(str(resources.files("faster_whisper") / "assets")).glob("silero_vad*.onnx"))
+    if not found:
+        raise FileNotFoundError("faster-whisper ships no Silero model")
+    return found[-1]
 
 
 _VAD_WARNED: set[str] = set()
@@ -491,7 +552,7 @@ class VadChunker:
                  silence_ms: int = config.VAD_SILENCE_MS,
                  min_ms: int = config.SEG_MIN_MS,
                  max_ms: int = config.SEG_MAX_MS,
-                 preroll_frames: int = 5,
+                 preroll_frames: int = 10,        # D86: 0.3 s; at 0.15 s the J of "Jimmy" could go
                  vad=None):
         self.source = source
         # D50: WebRTC (30 ms frames) or Silero (32 ms); the frame size is the detector's.
@@ -501,15 +562,17 @@ class VadChunker:
         self.frame_len = int(RATE * frame_ms / 1000)
         self.frame_ms = frame_ms
         self.silence_frames = max(1, silence_ms // frame_ms)
+        self.breath_frames = max(1, min(silence_ms, config.SEG_BREATH_MS) // frame_ms)
         self.min_ms, self.max_ms = min_ms, max_ms
         self.preroll_frames = preroll_frames
         self._tail = np.zeros(0, dtype=np.int16)
         self._pre: list[np.ndarray] = []
         self._cur: list[np.ndarray] = []
-        self._quiet = 0
+        self._quiet = self._voiced = 0
         self._start_ms = 0
 
     def _vad_reset(self) -> None:
+        self._voiced, self.vad.speaking = 0, False
         reset = getattr(self.vad, "reset", None)       # Silero's state is per utterance
         if reset:
             reset()
@@ -517,10 +580,11 @@ class VadChunker:
     def _emit(self, end_ms: int) -> Segment | None:
         if not self._cur:
             return None
-        pcm = np.concatenate(self._cur)
+        pcm, voiced = np.concatenate(self._cur), self._voiced * self.frame_ms
         self._cur, self._quiet = [], 0
         self._vad_reset()
-        if len(pcm) * 1000 // RATE < self.min_ms:
+        # D86: speech, not length: with 0.7 s of silence in every segment, a click was "long enough".
+        if len(pcm) * 1000 // RATE < self.min_ms or voiced < min(self.min_ms, config.SEG_MIN_VOICED_MS):
             return None
         return Segment(self._start_ms, end_ms, self.source, pcm)
 
@@ -545,10 +609,14 @@ class VadChunker:
                         self.on_start(self.source)     # D41: "listening…" now, not after Whisper
                 self._cur.append(frame)
                 self._quiet = 0
+                self._voiced += 1
+                self.vad.speaking = True
             elif self._cur:
                 self._cur.append(frame)
                 self._quiet += 1
-                if self._quiet >= self.silence_frames:
+                # D86: a long talk is cut at its next breath, not in the middle of a word at 20 s.
+                long = len(self._cur) * self.frame_ms >= config.SEG_SOFT_MS
+                if self._quiet >= (self.breath_frames if long else self.silence_frames):
                     seg = self._emit(f_ms + self.frame_ms)
                     if seg:
                         out.append(seg)
@@ -579,16 +647,18 @@ class Transcriber:
 
     def __init__(self, model_name: str = config.WHISPER_MODEL,
                  device: str = config.WHISPER_DEVICE,
-                 compute: str = config.WHISPER_COMPUTE):
+                 compute: str = config.WHISPER_COMPUTE, fallback: bool = True):
         from faster_whisper import WhisperModel
         self.name, self.device, self.compute = model_name, device, compute
+        from .models import path_of
         attempts = [(model_name, device, compute),
                     (config.WHISPER_FALLBACK_MODEL, device, compute),
-                    (config.WHISPER_FALLBACK_MODEL, "cpu", "int8")]
+                    (config.WHISPER_FALLBACK_MODEL, "cpu", "int8")][:3 if fallback else 1]
         last = None
         for name, dev, comp in attempts:
             try:
-                self.model = WhisperModel(name, device=dev, compute_type=comp)
+                # D86: from the folder when it's here: no look at the network, so it starts offline too.
+                self.model = WhisperModel(path_of(name) or name, device=dev, compute_type=comp)
                 self.name, self.device, self.compute = name, dev, comp
                 return
             except Exception as exc:
@@ -596,6 +666,7 @@ class Transcriber:
         raise RuntimeError(f"no Whisper model would load: {last}")
 
     prompt = ""                     # D45: set by the bus each minute (app_prompt)
+    asked: Callable[[], bool] = staticmethod(lambda: False)     # D86: is Jimmy waiting for an answer?
 
     def transcribe(self, pcm: np.ndarray) -> str:
         """Decode, then throw away what the model clearly invented.
@@ -612,8 +683,20 @@ class Transcriber:
             return ""
 
         audio = pcm.astype(np.float32) / 32768.0
-        opts = dict(beam_size=1, vad_filter=False, condition_on_previous_text=False)
         prompt = self.prompt if config.WHISPER_PROMPT else ""
+        text = self._decode(audio, prompt)
+        if echoes_prompt(text, prompt):
+            # D86: only the hint's own words: a real "Jimmy, scroll down", or the hint read back
+            # from noise. Heard again without it, a real line still sounds much the same.
+            from difflib import SequenceMatcher
+            bare = self._decode(audio, "")
+            if SequenceMatcher(None, text.lower(), bare.lower()).ratio() < 0.5:
+                text = bare
+        return "" if is_hallucination(text, self.asked()) else text
+
+    def _decode(self, audio: np.ndarray, prompt: str) -> str:
+        opts = dict(beam_size=config.WHISPER_BEAM, temperature=0.0, vad_filter=False,
+                    condition_on_previous_text=False)
         if prompt:
             opts["initial_prompt"] = prompt
         segs, info = self.model.transcribe(audio, language=config.WHISPER_LANGUAGE, **opts)
@@ -625,13 +708,16 @@ class Transcriber:
             probs["hi"] = probs.get("hi", 0.0) + probs.get("ur", 0.0)
             segs, info = self.model.transcribe(audio, language=max(allowed, key=lambda c: probs.get(c, 0.0)),
                                                **opts)
-        kept = [s.text.strip() for s in segs
-                if getattr(s, "no_speech_prob", 0.0) <= config.NO_SPEECH_MAX
-                and getattr(s, "avg_logprob", 0.0) >= config.AVG_LOGPROB_MIN]
-        text = " ".join(t for t in kept if t).strip()
-        if is_hallucination(text) or echoes_prompt(text, prompt):
-            return ""
-        return text
+        return " ".join(s.text.strip() for s in segs if self._sure(s)).strip()
+
+    @staticmethod
+    def _sure(s) -> bool:
+        """Whisper's own doubts. "No speech" counts only when the words are shaky too, as in
+        OpenAI's rule (D86): alone it dropped clear short commands."""
+        logprob = getattr(s, "avg_logprob", 0.0)
+        if logprob < config.AVG_LOGPROB_MIN or getattr(s, "compression_ratio", 1.0) > 2.4:
+            return False                              # unsure, or the same words over and over
+        return getattr(s, "no_speech_prob", 0.0) <= config.NO_SPEECH_MAX or logprob > -0.5
 
 
 def input_devices(p) -> list[dict]:
@@ -642,14 +728,15 @@ def input_devices(p) -> list[dict]:
             if d["hostApi"] == host and d["maxInputChannels"] > 0 and not d.get("isLoopbackDevice")]
 
 
-def pick_mic(p, want: str | None = config.MIC_DEVICE) -> dict:
-    """`MIC_DEVICE` by name if set (e.g. "Microphone Array"), else the Windows default."""
+def pick_mic(p, want: str | None = None) -> dict:
+    """The microphone chosen in Settings (MIC_DEVICE, part of its name), else Windows' default.
+    D86: a chosen one that's unplugged gives way to the default instead of leaving Jimmy deaf."""
     import pyaudiowpatch as pa
+    want = want or config.MIC_DEVICE
     if want:
         for d in input_devices(p):
             if want.lower() in d["name"].lower():
                 return d
-        raise RuntimeError(f"no input device matching MIC_DEVICE={want!r}")
     return p.get_device_info_by_index(p.get_host_api_info_by_type(pa.paWASAPI)["defaultInputDevice"])
 
 
@@ -681,6 +768,33 @@ class SilenceWatch:
         return None
 
 
+def default_mic_id() -> str:
+    """Windows' id for the default microphone now, "" if it can't say. PortAudio reads the devices
+    once per session, so it never notices a headset being plugged in (D86)."""
+    try:
+        import comtypes
+        import comtypes.client
+        from ctypes import POINTER, c_int, c_void_p, c_wchar_p
+
+        class Device(comtypes.IUnknown):
+            _iid_ = comtypes.GUID("{D666063F-1587-4E43-81F1-B948E807363F}")
+            _methods_ = [comtypes.COMMETHOD([], comtypes.HRESULT, "Activate"),
+                         comtypes.COMMETHOD([], comtypes.HRESULT, "OpenPropertyStore"),
+                         comtypes.COMMETHOD([], comtypes.HRESULT, "GetId", (["out"], POINTER(c_wchar_p), "id"))]
+
+        class Enumerator(comtypes.IUnknown):
+            _iid_ = comtypes.GUID("{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+            _methods_ = [comtypes.COMMETHOD([], comtypes.HRESULT, "EnumAudioEndpoints", (["in"], c_int), (["in"], c_int),
+                                            (["in"], POINTER(c_void_p))),
+                         comtypes.COMMETHOD([], comtypes.HRESULT, "GetDefaultAudioEndpoint", (["in"], c_int),
+                                            (["in"], c_int), (["out"], POINTER(POINTER(Device)), "device"))]
+        comtypes.CoInitialize()
+        e = comtypes.client.CreateObject(comtypes.GUID("{BCDE0395-E52F-467C-8E3D-C4579291692E}"), interface=Enumerator)
+        return e.GetDefaultAudioEndpoint(1, 0).GetId() or ""         # capture, console
+    except Exception:
+        return ""
+
+
 class _CaptureThread(threading.Thread):
     def __init__(self, pick: Callable[[object], dict], source: str, sink: queue.Queue, stop: threading.Event,
                  paused: threading.Event, on_start: Callable[[str], None] | None = None):
@@ -689,6 +803,8 @@ class _CaptureThread(threading.Thread):
         self.paused, self.on_start = paused, on_start
         self.ready = threading.Event()         # the first try to open is over, either way
         self.error: str | None = None
+        self.reopen = threading.Event()        # D86: another microphone was chosen
+        self.dropped = 0
 
     def run(self) -> None:
         """D82: listen, and when the device goes (a headset unplugged), open what Windows has now.
@@ -719,6 +835,9 @@ class _CaptureThread(threading.Thread):
         rate = int(device["defaultSampleRate"])
         ch = min(2, int(device["maxInputChannels"]))
         chunker = VadChunker(self.source)
+        convert = Resampler(rate, ch)
+        self.reopen.clear()
+        was, looked = default_mic_id() if self.source == "mic" else "", time.monotonic()
         block = int(rate * chunker.frame_ms / 1000) * 4
         chunker.on_start = self.on_start
         stream = pa.open(format=pa.get_format_from_width(2),  # int16
@@ -731,6 +850,13 @@ class _CaptureThread(threading.Thread):
         try:
             while not self.stop.is_set():
                 raw = stream.read(block, exception_on_overflow=False)
+                if self.reopen.is_set():
+                    return
+                if was and time.monotonic() - looked >= AUDIO_RETRY_S:
+                    looked = time.monotonic()
+                    if not config.MIC_DEVICE and default_mic_id() not in ("", was):
+                        print("[audio] mic: Windows' default changed; moving to it")
+                        return
                 if self.paused.is_set():
                     # Keep draining the device so it doesn't overflow, but the
                     # audio goes nowhere -- and neither does the utterance that
@@ -738,20 +864,34 @@ class _CaptureThread(threading.Thread):
                     chunker.reset()
                     continue
                 ts = int(time.time() * 1000) - (block * 1000 // rate)
-                pcm = to_mono16k(raw, rate, ch)
+                pcm = convert(raw)
                 note = self.watch.feed(float(np.abs(pcm).max()) if pcm.size else 0.0, time.monotonic())
                 if note:
                     print(f"[audio] {self.source}: {note}")
                 for seg in chunker.push(pcm, ts):
-                    self.sink.put(seg)
+                    self._send(seg)
         finally:
             for seg in chunker.flush():               # what was said before it stopped
-                self.sink.put(seg)
+                self._send(seg)
             try:
                 stream.stop_stream()
                 stream.close()
             except Exception:
                 pass
+
+    def _send(self, seg: Segment) -> None:
+        """D86: when Whisper falls far behind, the oldest goes. Waiting here stopped the microphone."""
+        while True:
+            try:
+                return self.sink.put_nowait(seg)
+            except queue.Full:
+                try:
+                    self.sink.get_nowait()
+                    self.dropped += 1
+                    if self.dropped in (1, 10, 100):
+                        print(f"[audio] {self.source}: transcription is behind; {self.dropped} segment(s) dropped")
+                except queue.Empty:
+                    pass
 
 
 AUDIO_RETRY_S = 2.0
@@ -833,9 +973,20 @@ class AudioPipeline:
                 else:
                     self._deliver(self.joiner.nothing(seg.source))
             except Exception as exc:
-                self.errors.append(f"transcribe: {type(exc).__name__}: {exc}")
+                self._problem(f"transcribe: {type(exc).__name__}: {exc}")
             self._deliver(self.joiner.due(int(time.time() * 1000), busy=not self._q.empty()))
         self._deliver(self.joiner.due(1 << 62))          # stopping: whatever is held goes now
+
+    def _problem(self, what: str) -> None:
+        """D86: these were kept in a list nobody read: Jimmy could be deaf and say nothing."""
+        if what not in self.errors:
+            print(f"[audio] {what}")
+        self.errors = [*self.errors[-19:], what]
+
+    def reopen(self) -> None:
+        """Another microphone was chosen: the capture threads open it now."""
+        for t in self._threads:
+            t.reopen.set()
 
     def _worth_decoding(self, seg: Segment) -> bool:
         """D50 (V2): paused, with a wake-word model: only a segment holding the name."""
@@ -853,7 +1004,7 @@ class AudioPipeline:
             try:
                 self.on_segment(ts_start, ts_end, source, text)
             except Exception as exc:
-                self.errors.append(f"segment: {type(exc).__name__}: {exc}")
+                self._problem(f"segment: {type(exc).__name__}: {exc}")
 
     def stop(self) -> None:
         self._stop.set()

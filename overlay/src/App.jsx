@@ -7,6 +7,7 @@ import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
 import { Dock, Signals, spot } from "./Dock.jsx";
 import Curtain from "./Curtain.jsx";
+import { watchPointer } from "./pointer.js";
 import { VirtualCursor } from "./Cursor.jsx";   // D78
 import { KINDS, TRY } from "./Help.jsx";   // 1.0.7: each card kind in words, with its own colour
 
@@ -16,11 +17,7 @@ const FLASH_MS = 2600;       // D31: how long the pill shows "Paused", "Copied",
 const MAX_CARDS = 2;          // D35: fewer things on screen at once
 const bridge = window.jimmy; // from preload.cjs: events in, actions out
 
-// Everything except the pill, cards and answer panels lets clicks through.
-const hover = {
-  onMouseEnter: () => bridge?.pointerOverUi(true),
-  onMouseLeave: () => bridge?.pointerOverUi(false),
-};
+// Everything except the pill, cards and answer panels lets clicks through (pointer.js).
 
 const surface = "glass";     // 1.0.7: index.css, near-black with a lit edge
 
@@ -230,7 +227,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
 
   const paused = state.paused;
   const startTyping = (prefill = "") => { setQ(prefill); setTyping(true); bridge?.focusAsk(); };
-  const done = () => { setTyping(false); setQ(""); bridge?.releaseFocus(); bridge?.pointerOverUi(false); };
+  const done = () => { setTyping(false); setQ(""); bridge?.releaseFocus(); };
   const send = (text) => { if (text.trim()) onAsk(text.trim()); done(); };
   const needle = q.toLowerCase().trim();
   const items = [...recent.map((r) => ({ label: r, icon: Clock, recent: true })), ...SUGGEST]
@@ -275,7 +272,6 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
       <div className="pointer-events-auto flex flex-col items-center"
         onMouseEnter={() => {
           setPointerInside(true);
-          hover.onMouseEnter();
           clearTimeout(closeTimer.current);
           clearTimeout(openTimer.current);
           openTimer.current = setTimeout(() => setOpen(true), 250);
@@ -285,7 +281,6 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           clearTimeout(openTimer.current);
           clearTimeout(closeTimer.current);
           closeTimer.current = setTimeout(() => {
-            if (!typing) hover.onMouseLeave();
             setOpen(false);
             setArmed(false);
           }, 320);
@@ -439,8 +434,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
       <AnimatePresence>
         {dock && !typing && (
           <motion.div key="dock-wrap" className="pt-2" exit={{ opacity: 0, y: -4, transition: { duration: 0.14 } }}>
-            <Dock surface={surface} hoverProps={hover} owner={!!state.owner} pointerInside={pointerInside}
-              onClose={() => { setDock(false); if (!pointerInside) bridge?.pointerOverUi(false); }} />
+            <Dock surface={surface} owner={!!state.owner} pointerInside={pointerInside}
+              onClose={() => setDock(false)} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -536,8 +531,8 @@ function Card({ card, onGone, onDismiss, away }) {
       animate={{ opacity: 1, x: 0, scale: 1 }}
       exit={{ opacity: 0, x: 28, transition: { duration: 0.18 } }}
       transition={{ type: "spring", stiffness: 420, damping: 34 }}
-      onMouseEnter={() => { bridge?.pointerOverUi(true); setHover(true); }}
-      onMouseLeave={() => { bridge?.pointerOverUi(false); setHover(false); }}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
       onMouseMove={spot}
       className={`spot group pointer-events-auto relative w-[320px] overflow-hidden rounded-2xl p-4 ${surface}`}
     >
@@ -594,7 +589,6 @@ function EnrolPanel({ e }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-14 z-[120] flex justify-center">
       <motion.div
-        {...hover}
         initial={{ opacity: 0, y: -10, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -10, scale: 0.97 }} transition={{ type: "spring", stiffness: 420, damping: 34 }}
         className={`pointer-events-auto w-[380px] rounded-2xl p-4 ${surface}`}
@@ -678,8 +672,9 @@ export default function App() {
   const curtainAudioRef = useRef({ active: false });      // no `at`: the meter hasn't spoken yet
   const [quiet, setQuiet] = useState("");      // 1.0.10: why Jimmy keeps out of the way (a game in front)
   const quietRef = useRef("");
-  // a game took the screen: never keep catching its mouse (the pill may have gone from under it)
-  useEffect(() => { if (quiet) bridge?.pointerOverUi(false); }, [quiet]);
+  useEffect(() => { return watchPointer(bridge); }, []);
+  // a game took the screen: never catch its mouse (it moves over the pill's place unseen)
+  useEffect(() => { document.body.dataset.quiet = quiet || ""; }, [quiet]);
   const [enrol, setEnrol] = useState(null);                                    // D37
   const [steps, setSteps] = useState(null);                                    // D57: a plan, live
   const stepsTimer = useRef(null);
@@ -742,7 +737,6 @@ export default function App() {
   const closeAnswer = () => {
     clearTimeout(hideTimer.current);
     setAnswer(null);
-    bridge?.pointerOverUi(false);
     bridge?.api("stop-voice");
   };
 
@@ -808,7 +802,7 @@ export default function App() {
       if (ev.type === "enrol") {
         clearTimeout(enrolTimer.current);
         setEnrol((cur) => ({ ...cur, kind: undefined, ...ev }));   // eye calibration events carry kind "eyes"
-        if (ev.done) enrolTimer.current = setTimeout(() => { setEnrol(null); bridge?.pointerOverUi(false); }, ev.failed ? 8000 : 3500);
+        if (ev.done) enrolTimer.current = setTimeout(() => setEnrol(null), ev.failed ? 8000 : 3500);
       }
       if (ev.type === "state" && "curtain" in ev) setPresence((p) => ({ ...p, curtain: ev.curtain, state: ev.presence }));
       if (ev.type === "answer_close") closeAnswer();
@@ -855,7 +849,7 @@ export default function App() {
         if (!ev.awaiting) setMood(null);   // a question back keeps the pill listening
         same((a) => ({ ...a, status: ev.type === "answer_end" ? "done" : "error", error: ev.error }));
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => { setAnswer(null); bridge?.pointerOverUi(false); }, ANSWER_MS);
+        hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS);
       }
     });
   }, []);
@@ -905,9 +899,9 @@ export default function App() {
       {!watched && !presence.curtain && <>
       <div
         onMouseEnter={() => clearTimeout(hideTimer.current)}
-        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => { setAnswer(null); bridge?.pointerOverUi(false); }, ANSWER_MS); }}
+        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS); }}
       >
-        <Guard resetKey={answer?.id} onError={() => bridge?.pointerOverUi(false)}>
+        <Guard resetKey={answer?.id}>
           <AnimatePresence>{answer && <Answer key={answer.id} answer={answer} onClose={closeAnswer}
             openIndex={openIndex} setOpenIndex={setOpenIndex}
             onFollowUp={() => { setTyping(true); bridge?.focusAsk(); }}
@@ -924,8 +918,8 @@ export default function App() {
                 key={c.id}
                 card={c}
                 away={away}
-                onGone={() => { bridge?.pointerOverUi(false); drop(c.id); }}
-                onDismiss={() => { bridge?.pointerOverUi(false); drop(c.id); bridge?.api("dismiss", { id: c.id }); }}
+                onGone={() => drop(c.id)}
+                onDismiss={() => { drop(c.id); bridge?.api("dismiss", { id: c.id }); }}
               />
             ))}
           </AnimatePresence>

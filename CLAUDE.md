@@ -33,7 +33,7 @@ window tools, the console kept in `data/logs/jimmy.log`). **D47–D52: the resea
 built** (`docs/RESEARCH-AGENT-2026-10.md`): a lighter footprint (efficiency mode, load awareness,
 a slower idle tick, cached UI Automation), fewer tools per step, every action checked, whole-task
 evals, a policy layer in code, a plan's actions run without a model call each; and, behind flags
-that stay off until measured on the laptop, Silero VAD, a wake word while paused, a still webcam,
+that stay off until measured on the laptop, a wake word while paused, a still webcam,
 a GPU budget, recipes, Windows OCR, a local fallback, OTel traces, MCP recall, a turn detector,
 Kokoro, int8 vectors and small thumbnails (D53 measured them: the GPU budget and bge-m3 on the CPU
 are on). **D54–D57 (`docs/PLAN-2026-10-31.md`): Gemini 3.8 Flash on the free tier with an NVIDIA
@@ -140,6 +140,8 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage26.py  # 8 checks: Spotify detection/cover art, CurtainMeter FFT/beat, audio-reactive curtain wiring
 .\.venv\Scripts\python.exe tests\test_stage27.py  # 8 checks: D82 encryption at rest, pauses, a lost microphone
 .\.venv\Scripts\python.exe tests\test_stage28.py  # 6 checks: D85 keys from Settings, ElevenLabs, the startup switch's real states
+.\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
+.\.venv\Scripts\python.exe -u tests\eval_speech.py --show  # D86: word errors on synthetic voices in four rooms (~2 min alone on the GPU)
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
 .\.venv\Scripts\python.exe -m ambient.report --open   # D67: a diagnostic report in data\reports (--claude: Claude Desktop's config)
@@ -272,6 +274,10 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `overlay/src/Settings.jsx` | D60, D85: Settings as pages behind a rail (start and updates, brain and keys, voice, camera, storage, performance, sharing). `--page=voice` renders one. |
 | `overlay/src/Page.jsx` | D85: `Hero`, the sentence a page of Settings or Memory opens with. |
 | `tests/test_stage28.py` | D85 check: keys, ElevenLabs on mocks, the startup switch as real Electron answers. |
+| `ambient/models.py`, `ambient/models.json` | D86: the tested speech models (repo + exact revision), updates from Settings, the trial load, the swap. A better model ships by editing `models.json` on `main`, after `eval_speech.py`. |
+| `overlay/src/pointer.js` | D86: the only place that decides whether the mouse is on Jimmy (`pointer-events-auto` = clickable). |
+| `overlay/src/WhatsNew.jsx`, `whatsnew.json` | D86: the What's new sheet. **Every release adds its entry**; stage 29 fails without one. `--demo --timeline --news` renders it. |
+| `tests/test_stage29.py`, `tests/eval_speech.py` | D86 check, and the speech measurement. |
 | `overlay/build/` | D61: `installer.nsh` (welcome text, what stays on C:, update-safe uninstall), the icon and NSIS images. |
 | `.github/workflows/installer.yml` | D61: builds the setup on a fresh Windows VM and tests it on another (install to D:, setup, self-test, update, C: footprint, uninstall). |
 | `tests/test_stage15.py` | D60–D61 check. |
@@ -686,6 +692,11 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   desktop (Progman/WorkerW) is not shell any more; the tray, Start and Search are.
 - **A suite that prints `FAIL` counts as failed in `run_all`** (D71), whatever its exit code:
   stage 13 failed unnoticed that way from 1.0.3 on.
+- **A full-screen window that takes clicks freezes Chromium apps under it** (D86): they think they're covered and stop
+  drawing. Opacity doesn't help; `win.setShape` minus one corner pixel does. Keep `notch()` in `main.cjs`.
+- **Never call `pointerOverUi` outside `pointer.js`** (D86): an element that unmounts under the mouse sends no "leave".
+- **Whisper reads its hint back as speech** (D86): only phrases people say to Jimmy and sayable app names go in it.
+- **`nvidia/nemotron-3-ultra-550b-a55b` answered 404 on 2026-12-24**; the client moves to `qwen/qwen4-35b-a3b`.
 - **`with sqlite3.connect(...)` doesn't close the connection** (D72): it only commits. Use
   `contextlib.closing`, or a temp folder can't be deleted and a daily task leaks a handle.
 - **settings.json is the truth for start-with-Windows** (D72): anything that changes the login

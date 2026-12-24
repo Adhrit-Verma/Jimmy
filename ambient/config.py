@@ -91,7 +91,10 @@ VAD_AGGRESSIVENESS = 2       # 0..3, higher = more aggressively calls things non
 VAD_FRAME_MS = 30            # WebRTC VAD accepts 10, 20 or 30 only
 VAD_SILENCE_MS = 700         # trailing silence that closes a segment
 SEG_MIN_MS = 400             # shorter than this is a cough, not a sentence
-SEG_MAX_MS = 20000           # force a cut so one monologue cannot grow unbounded
+SEG_MIN_VOICED_MS = 160      # D86: ...and this much of it must be speech ("Yes." is ~250 ms)
+SEG_SOFT_MS = 14000          # D86: past this, the next breath (SEG_BREATH_MS) ends the segment
+SEG_BREATH_MS = 250
+SEG_MAX_MS = 28000           # force a cut so one monologue cannot grow unbounded (Whisper's window is 30 s)
 # Multilingual (D19): the human speaks English and Hindi/Hinglish near the laptop,
 # and the English-only distil-small.en garbled it. Measured: ~1 GB VRAM, 4 s of
 # English in 0.6 s, English output identical. Hindi comes out in Devanagari.
@@ -104,6 +107,7 @@ WHISPER_LANGUAGE: str | None = None   # None = detect per segment; "en" to force
 WHISPER_LANGUAGES: tuple[str, ...] = ("en", "hi")
 WHISPER_DEVICE = "cuda"
 WHISPER_COMPUTE = "int8"
+WHISPER_BEAM = 5             # D86: was 1 (greedy)
 WHISPER_FALLBACK_MODEL = "small"   # multilingual too
 # D45: tell Whisper the names of the open apps (an initial prompt, refreshed each minute):
 # 2026-10-05 heard Chrome as "room"/"Roam"/"Rome" and Claude as "cloud code"/"Plot".
@@ -331,12 +335,10 @@ STEP_SHOW_S = 0.6            # D57: the cursor holds on a control this long befo
 
 # --- voice and webcam, lighter (D50) ------------------------------------------------
 # V1: which voice detector cuts the mic into segments. "webrtc" (D2's, 30 ms frames) or
-# "silero" (a small ONNX model, 32 ms frames, fewer false segments in noise, so fewer
-# Whisper decodes). Silero needs onnxruntime and the model at SILERO_VAD_MODEL (or the
-# silero-vad package); without them it says so once and falls back to webrtc.
-# NOT measured on this mic yet: replay a recorded hour both ways before switching.
-VAD_ENGINE = "webrtc"
-SILERO_VAD_MODEL = MODELS_DIR / "silero_vad.onnx"
+# "silero" (D86: the default; a small ONNX model on 32 ms frames, the v6 file inside
+# faster-whisper). If it won't load, Jimmy says so once and uses webrtc.
+VAD_ENGINE = "silero"
+SILERO_VAD_MODEL: Path | None = None  # None: the v6 file inside faster-whisper
 SILERO_THRESHOLD = 0.5       # speech probability that counts a 32 ms frame as voiced
 # V2: while paused (D46) only the name matters. With a wake-word model (openWakeWord,
 # a custom "Jimmy" ONNX at WAKEWORD_MODEL), a paused segment reaches Whisper only if the
@@ -413,6 +415,7 @@ if _install.SETTINGS.exists():
         CAMERA_MODE = _S["camera_mode"]                    # D71
     GPU_RELEASE_AWAY_S = float(_S["gpu_release_away_s"])
     VOICE_ENGINE = str(_S["voice"]) or VOICE_ENGINE
+    MIC_DEVICE = str(_S.get("mic_device") or "") or MIC_DEVICE      # D86
     if _S["whisper_model"]:
         WHISPER_MODEL = str(_S["whisper_model"])
     if _S["whisper_device"]:

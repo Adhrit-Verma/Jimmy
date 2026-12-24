@@ -7,7 +7,7 @@
 //
 // Flags: --demo (fake cards, no Python needed)  --snapshot <file.png> (render, save, quit)
 //        --timeline [--insights|--memory|--settings|--helpview]; with --demo the tabs get invented data
-const { app, BrowserWindow, clipboard, screen, shell, ipcMain, globalShortcut } = require("electron");
+const { app, BrowserWindow, Menu, clipboard, screen, shell, ipcMain, globalShortcut } = require("electron");
 const fs = require("fs");
 const path = require("path");
 
@@ -72,9 +72,12 @@ function openTimeline(view, params) {
   if (typeof p.q === "string" && p.q) deep.q = p.q.slice(0, 200);
   if (typeof p.filter === "string") deep.filter = p.filter.slice(0, 60);
   if (/^[a-z]+$/.test(p.page || "")) deep.page = p.page;                  // D85: a page of Settings
+  if (p.news === "auto" || p.news === "asked") deep.news = p.news;        // D86: what's new
   target = "timeline";
   if (timeline && !timeline.isDestroyed()) {
+    if (deep.news && timeline.isVisible()) deep.news = "asked";           // already open: closing the sheet leaves it open
     timeline.webContents.send("event", { type: "goto", view, ...deep });
+    if (p.quietly) return (timeline.showInactive(), timeline);
     timeline.show();
     timeline.focus();
     return timeline;
@@ -96,7 +99,13 @@ function openTimeline(view, params) {
   if (q && !deep.q) deep.q = q;
   const qs = new URLSearchParams(deep).toString();
   timeline.loadFile(path.join(__dirname, "dist", "index.html"), { hash: qs ? `${view}?${qs}` : view });
-  timeline.once("ready-to-show", () => timeline.show());
+  timeline.once("ready-to-show", () => (p.quietly ? timeline.showInactive() : timeline.show()));
+  // D86: right-click in a box: Paste. Electron has no such menu of its own.
+  timeline.webContents.on("context-menu", (_e, c) => {
+    if (c.isEditable) Menu.buildFromTemplate([{ role: "cut", enabled: c.editFlags.canCut }, { role: "copy", enabled: c.editFlags.canCopy },
+      { role: "paste", enabled: c.editFlags.canPaste }, { type: "separator" }, { role: "selectAll" }]).popup({ window: timeline });
+    else if (c.selectionText) Menu.buildFromTemplate([{ role: "copy" }]).popup({ window: timeline });
+  });
   // Its page errors reach the log too, like the overlay's (D26); a blank Settings tab said nothing (D60).
   timeline.webContents.on("console-message", (e, ...args) => {
     const level = e.level ?? args[0];
@@ -196,6 +205,7 @@ function fetchCurtainWeather() {
 
 function send(event) {
   if (event.type === "vitals") {                     // D66: plus the overlay's own processes
+    inGame = !!event.quiet;
     const ms = app.getAppMetrics();
     const cores = require("os").cpus().length || 1;
     event = { ...event, ui_cpu: Math.round((10 * ms.reduce((a, m) => a + (m.cpu?.percentCPUUsage || 0), 0)) / cores) / 10,
@@ -388,6 +398,11 @@ function demoGet(route) {
       compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
   }
   if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
+  if (route === "settings_hearing") return { deaf: "", device: "cuda", mic: "", default_mic: "Microphone Array (AMD Audio Device)",
+    mics: ["Microphone Array (AMD Audio Device)", "Headset Microphone (Realtek(R) Audio)"], heard: { text: "Jimmy, lift the curtain.", at: Date.now() - 9000 },
+    job: { id: "large-v3-turbo", done: 6.1e8, total: 1.62e9 }, models: [
+      { id: "large-v3-turbo", name: "Whisper large-v3 turbo", about: "The best at English and Hindi. Wants an NVIDIA GPU.", bytes: 1.62e9, installed: true, using: true, update: true },
+      { id: "small", name: "Whisper small", about: "Lighter, and fine on the processor. Misses more words, Hindi above all.", bytes: 4.86e8, installed: false }] };
   if (route === "settings_voices") return { voices: [{ id: "j", name: "Jimmy", mine: true, about: "a warm low baritone, composed" },
     { id: "g", name: "George", about: "male, british, warm" }, { id: "s", name: "Sarah", about: "female, american, confident" },
     { id: "d", name: "Daniel", about: "male, british, formal" }] };
@@ -522,6 +537,12 @@ app.whenReady().then(() => {
   });
   win.setAlwaysOnTop(true, "screen-saver");
   win.setIgnoreMouseEvents(true, { forward: true }); // click-through until the pointer is on UI
+  // D86: while the pointer is on Jimmy this window takes clicks, and Chromium apps (Chrome, Discord,
+  // VS Code, Spotify) then took it for a solid window covering them and stopped drawing: 62 → 0
+  // frames a second. A window with a piece cut out is never "covering", so one corner pixel goes.
+  const notch = () => { const [w, h] = win.getSize(); win.setShape([{ x: 0, y: 1, width: w, height: h - 1 }, { x: 1, y: 0, width: w - 1, height: 1 }]); };
+  notch();
+  win.on("resize", notch);
   win.loadFile(path.join(__dirname, "dist", "index.html"));
   // Page errors surface in the `ambient run` terminal instead of vanishing (D26:
   // a render error once blanked the whole overlay and nothing said why).
@@ -532,6 +553,7 @@ app.whenReady().then(() => {
   });
   // D68: a crashed page used to stay blank until Jimmy was restarted by hand.
   win.webContents.on("render-process-gone", (_e, d) => {
+    catchMouse(null);
     console.error(`[overlay page] crashed: ${d.reason}; reloading`);
     if (d.reason !== "clean-exit" && !win.isDestroyed()) setTimeout(() => !win.isDestroyed() && win.reload(), 1000);
   });
@@ -557,12 +579,24 @@ app.whenReady().then(() => {
 
   // D65: only on a change; every hover in and out of a child used to re-set the full-screen
   // window's hit-testing, which made the overlay sluggish.
-  let overUi = null;
-  ipcMain.on("pointer-over-ui", (_e, over) => {
-    if (over === overUi) return;
-    overUi = over;
-    win.setIgnoreMouseEvents(!over, { forward: true });
-  });
+  // D86: the page says which rectangle the pointer is on (pointer.js), again and again while it is.
+  // This side checks the real cursor too, so a busy or broken page can't keep the screen.
+  let overUi = false, area = null, outside = 0;
+  const catchMouse = (rect) => {
+    area = rect;
+    outside = 0;
+    if (!!rect === overUi || win.isDestroyed()) return;
+    overUi = !!rect;
+    win.setIgnoreMouseEvents(!overUi, { forward: true });
+  };
+  ipcMain.on("pointer-over-ui", (_e, rect) => catchMouse(Array.isArray(rect) && rect.length === 4 && rect.every(Number.isFinite) ? rect : null));
+  setInterval(() => {
+    if (!overUi || win.isDestroyed()) return;
+    const p = screen.getCursorScreenPoint(), b = win.getBounds(), x = p.x - b.x, y = p.y - b.y;
+    const on = x >= area[0] - 8 && y >= area[1] - 8 && x <= area[2] + 8 && y <= area[3] + 8;
+    outside = on ? 0 : outside + 1;
+    if (outside >= 2) catchMouse(null);
+  }, 150);
   ipcMain.handle("api", (_e, route, body) => call(route, body));
   // D60: Settings. Start with Windows (HKCU Run, the packaged exe only), the data folder,
   // and the onboarding again (change the profile, repair).
@@ -595,17 +629,13 @@ app.whenReady().then(() => {
   // Typing a question (D25) is the one time the overlay may take focus; it gives
   // it back as soon as the question is sent or dismissed.
   const focusAsk = () => {
-    overUi = true;
-    win.setFocusable(true);
-    win.setIgnoreMouseEvents(false);
+    win.setFocusable(true);          // only the keyboard: a click anywhere else still lands there (D86)
     win.focus();
     send({ type: "focus-ask" });
   };
   ipcMain.on("focus-ask", focusAsk);
   ipcMain.on("release-focus", () => {
-    overUi = false;
     win.setFocusable(false);
-    win.setIgnoreMouseEvents(true, { forward: true });
     win.blur();
   });
   globalShortcut.register("Control+Alt+Space", focusAsk);
@@ -618,7 +648,7 @@ app.whenReady().then(() => {
   if (OPEN_TIMELINE) {
     const t = openTimeline(process.argv.includes("--insights") ? "insights" : process.argv.includes("--memory") ? "memory"
       : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : "timeline",
-      { page: (process.argv.find((a) => a.startsWith("--page=")) || "").slice(7) });
+      { page: (process.argv.find((a) => a.startsWith("--page=")) || "").slice(7), news: process.argv.includes("--news") ? "asked" : "" });
     if (SNAPSHOT) {
       t.webContents.once("did-finish-load", () => setTimeout(async () => {
         if (process.argv.includes("--snap-end")) {     // 1.0.7: the bottom of a long tab
@@ -685,6 +715,21 @@ if (app.isPackaged && API) {
   });
 }
 ipcMain.handle("update-state", () => ({ type: "update", ...update }));
+// D86: after an update, "What's new" opens once: without taking the keyboard, and not over a game
+// or the curtain.
+let inGame = false;
+if (app.isPackaged && API) app.whenReady().then(() => {
+  const upd = require("./updater.cjs"), data = upd.dataDir(), v = app.getVersion();
+  const due = data ? upd.news(data, v) : "";
+  const show = () => {
+    if (quitting) return;
+    if (inGame || curtain) return setTimeout(show, 30_000);
+    upd.newsSeen(data, v);
+    openTimeline("timeline", { news: "auto", quietly: true });
+  };
+  if (due === "first") upd.newsSeen(data, v);
+  else if (due) setTimeout(show, 6000);
+});
 
 // D72: "Help improve Jimmy". If the user opted in (settings share_stats), the daily summaries the
 // Python side wrote (<data>\telemetry\*.json, numbers only, readable first) go to Jimmy's stats

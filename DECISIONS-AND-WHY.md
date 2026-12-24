@@ -3307,3 +3307,55 @@ screenshot counted 70: an ElevenLabs key is 51 characters, an NVIDIA key is 70. 
 checked first, and one provider's key is never sent to another; a `NAME=key` line is cut to the key; a key ID
 (64 hex) is named as one. ElevenLabs answers 400, not 401, for a malformed key. One that couldn't be checked
 because ElevenLabs was unreachable is now kept, with a note, like the others.
+
+---
+
+## D86 — Hearing, measured; models that update; What's new; an overlay that lets go (2026-12-24)
+
+The owner: speech to text isn't working properly, make it robust with open source tools; add updates for the
+models and a "What's new" sheet like Discord's, opened from the version number; and the screen freezes after
+hovering over Jimmy.
+
+**What was wrong with hearing**, from that day's log. Whisper's hint was a list of process names
+(`RvRvpnGui, RazerAppEngine…`), and they came back as speech. "Curtain" wasn't in it: "lift the curtain" was
+heard as "lift the button". Segments were cut dead at 20.0 s, mid-word. "Okay" was dropped even as an answer.
+48 kHz became 16 by averaging threes, which folds everything above 8 kHz back into the consonants. A headset
+plugged in later was never noticed, and transcription errors went to a list nobody read.
+
+**Now:** a windowed low-pass kept across blocks (`Resampler`); Silero v6, from the file faster-whisper already
+ships, instead of WebRTC; 0.3 s of pre-roll; long talk is cut at a breath after 14 s; beam 5; Whisper's "no speech"
+counts only when the words are shaky too; the hint is what people say to Jimmy, one Hindi line (without it Whisper
+translated Hindi) and only names a person would say; a line made only of the hint is decoded again without it;
+Windows' default microphone is followed; a slow model drops the oldest segment instead of stopping the microphone.
+"Jimmy opens Spotify" is what Whisper writes for "Jimmy, open Spotify", so it is read as the order.
+
+**Measured** with `tests/eval_speech.py`: 44 synthetic sentences (English, Indian English, Hindi) in four rooms,
+old and new code scored the same way. Synthetic voices: real ones will do worse, the comparison is what counts.
+
+| Word errors | clean | quiet | noisy | echo | all |
+|---|---|---|---|---|---|
+| before | 2.9 % | 2.9 % | 6.2 % | 8.3 % | **5.1 %** |
+| now | 2.1 % | 0.8 % | 4.2 % | 3.8 % | **2.7 %** |
+
+Exact sentences 137 → 154 of 176. Decoding took a median 0.64 s before and 0.68 s now, each run with Jimmy also on the
+GPU. Humming still becomes a word or two in 1 of 5 clips with nobody speaking, before and after.
+
+**Whisper large-v3-turbo stays.** By the write-ups found, Parakeet has no Hindi and Qwen3-ASR-1.7B wants about
+8 GB of VRAM. Neither was run here. Wispr Flow (the owner asked) is a paid cloud service: all-day room audio
+would leave the PC. The open-source whisper-flow wraps the same Whisper.
+
+**Models** (`ambient/models.py`, `models.json`): a list of tested revisions, asked for from this repository once a
+day. Never "whatever is newest" on the model's own page. A new version is downloaded, loaded and tried before
+`refs/main` moves, then swapped while Jimmy runs; any failure leaves the old one. It is offered, not downloaded
+unasked: it's over a gigabyte. **To ship a better model, measure it with `eval_speech.py`, then change `models.json`.**
+
+**What's new** (`whatsnew.json`, `WhatsNew.jsx`): once per version, without taking the keyboard, never over a
+game or the curtain, not on a fresh install; the version number in Status and Settings opens it again. A test refuses
+a version without an entry.
+
+**The freeze was two bugs.** (1) While the pointer is on Jimmy the full-screen overlay takes clicks, and Chromium apps
+under it (Chrome, Claude, Discord, VS Code) then count it as a solid window covering them and stop drawing. Measured: 62 → 0
+frames a second. Window opacity doesn't help; cutting one corner pixel out of the window (`setShape`) does: 60–64 throughout.
+(2) Whether the pointer is on Jimmy came from some fifteen enter/leave handlers, and a panel that closes under the
+pointer sends no "leave", so the overlay kept every click. `pointer.js` now asks what is under the pointer, again every
+120 ms while something is, and the main process checks the real cursor itself and lets go.

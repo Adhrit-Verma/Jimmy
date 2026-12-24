@@ -473,9 +473,9 @@ def test_p2_1_who_resumed_is_logged():
 def test_p2_2_whisper_hears_the_open_apps():
     from ambient import audio
     p = audio.app_prompt(["Chrome", "Claude", "VS Code"], ["Video - YouTube - Google Chrome", "notes.txt"])
-    assert p == "Jimmy, Chrome, Claude, VS Code, YouTube.", p
+    assert p == f"{audio.SAID} Open Chrome, Claude, VS Code, YouTube.", p
     assert audio.echoes_prompt("Jimmy, Chrome, Claude.", p) and not audio.echoes_prompt("Jimmy", p)
-    assert not audio.echoes_prompt("close Chrome", p)
+    assert not audio.echoes_prompt("minimize Chrome", p)
     seen = {}
 
     class Model:
@@ -484,14 +484,14 @@ def test_p2_2_whisper_hears_the_open_apps():
 
         def transcribe(self, audio_, language=None, **opts):
             seen.update(opts)
-            seg = types.SimpleNamespace(text=self.text, no_speech_prob=0.1, avg_logprob=-0.2)
+            seg = types.SimpleNamespace(text=self.text if opts.get("initial_prompt") else "", no_speech_prob=0.1, avg_logprob=-0.2)
             return [seg], types.SimpleNamespace(language="en", all_language_probs=[("en", 0.9)])
     import numpy as np
     tr = audio.Transcriber.__new__(audio.Transcriber)
     tr.prompt, tr.model = p, Model("Can you close Claude?")
     loud = (np.sin(np.linspace(0, 400, 16000)) * 8000).astype(np.int16)
     assert tr.transcribe(loud) == "Can you close Claude?" and seen["initial_prompt"] == p
-    tr.model = Model(" Jimmy, Chrome, Claude, VS Code, YouTube.")
+    tr.model = Model(" Open Chrome, Claude, VS Code, YouTube.")          # D86: gone when decoded without the hint
     assert tr.transcribe(loud) == "", "the prompt echoed back from noise is dropped"
     assert "\"room\", \"Roam\"" in agent_mod.SYSTEM and "<open>" in agent_mod.SYSTEM
     ctx = Agent(Script(), env([], open_apps=lambda: ["Chrome", "Claude"])).context("close room", [])

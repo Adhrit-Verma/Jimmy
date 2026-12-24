@@ -63,34 +63,15 @@ def verify() -> int:
 
 
 def models(whisper: str) -> int:
-    from faster_whisper.utils import _MODELS
-    from huggingface_hub import HfApi, snapshot_download
-    repo = _MODELS.get(whisper, whisper)
+    """D86: the tested version of the speech model, the same one Settings offers."""
+    from . import models as m
     try:
-        info = HfApi().model_info(repo, files_metadata=True)
-        total = sum((s.size or 0) for s in info.siblings)
-    except Exception:
-        total = 0
-    import os
-    cache = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub" / ("models--" + repo.replace("/", "--"))
-    result: dict = {}
-
-    def go():
-        try:
-            result["path"] = snapshot_download(repo, allow_patterns=["config.json", "preprocessor_config.json",
-                                                                    "model.bin", "tokenizer.json", "vocabulary.*"])
-        except Exception as exc:
-            result["error"] = f"{type(exc).__name__}: {exc}"[:300]
-    th = threading.Thread(target=go, daemon=True)
-    th.start()
-    from .storage import _size
-    while th.is_alive():
-        say(step="model", name=whisper, done=_size(cache), total=total)
-        th.join(0.7)
-    if "error" in result:
-        say(step="model", name=whisper, ok=False, error=result["error"])
+        path = m.fetch(whisper, lambda done, total: say(step="model", name=whisper, done=done, total=total),
+                       trial=lambda p: None)          # a first install: there's no old one to protect
+    except RuntimeError as exc:
+        say(step="model", name=whisper, ok=False, error=str(exc)[:300])
         return 1
-    say(step="model", name=whisper, ok=True, done=_size(cache), total=total, path=result["path"])
+    say(step="model", name=whisper, ok=True, path=path)
     return 0
 
 

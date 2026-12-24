@@ -16,10 +16,6 @@ import Template from "./Templates.jsx";
 //   stats  — where the time went, drawn, beside a one-line answer.
 const bridge = window.jimmy;
 const surface = "glass";   // 1.0.7: index.css
-const hover = {
-  onMouseEnter: () => bridge?.pointerOverUi(true),
-  onMouseLeave: () => bridge?.pointerOverUi(false),
-};
 const spring = { type: "spring", stiffness: 380, damping: 34 };
 const MODES = {
   recall: [History, "From your history"], screen: [MonitorSmartphone, "Your screen"],
@@ -70,7 +66,6 @@ function Evidence({ answer, onOpen }) {
   }, [items]);
   return (
     <motion.aside
-      {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
       className={`pointer-events-auto absolute left-4 top-14 flex max-h-[calc(100%-5rem)] w-[360px] flex-col overflow-hidden rounded-2xl ${surface}`}
@@ -142,7 +137,6 @@ function ScreenNow({ answer, onOpen }) {
   const e = answer.evidence?.[0];
   return (
     <motion.aside
-      {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
       className={`pointer-events-auto absolute left-4 top-14 max-h-[calc(100%-5rem)] w-[min(640px,48vw)] overflow-hidden rounded-2xl p-3 ${surface}`}
@@ -176,7 +170,6 @@ function StatsPanel({ answer }) {
   const runs = m?.ms && !dim ? m.spans.map(([start, end]) => ({ app: m.name, start, end })) : s?.runs || [];
   return (
     <motion.aside
-      {...hover}
       initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
       transition={spring}
       className={`pointer-events-auto absolute left-4 top-14 w-[360px] overflow-hidden rounded-2xl p-4 ${surface}`}
@@ -283,7 +276,6 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
   };
   return (
     <motion.section
-      {...hover}
       initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
       transition={spring}
       className={`pointer-events-auto absolute right-4 top-14 flex max-h-[72vh] w-[390px] flex-col overflow-hidden rounded-2xl ${surface}`}
@@ -380,14 +372,13 @@ function Lightbox({ items, index, setIndex, onClose }) {
   const preview = useThumb(item?.thumb, 640);
   const src = full || preview;
   useEffect(() => {
-    bridge?.pointerOverUi(true);
     const onKey = (ev) => {
       if (ev.key === "Escape") onClose();
       if (ev.key === "ArrowRight") setIndex((i) => Math.min(i + 1, items.length - 1));
       if (ev.key === "ArrowLeft") setIndex((i) => Math.max(i - 1, 0));
     };
     window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); bridge?.pointerOverUi(false); };
+    return () => { window.removeEventListener("keydown", onKey); };
   }, [onClose, items.length, setIndex]);
   if (!item) return null;
   const nav = "pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full bg-neutral-900/80 p-2.5 text-neutral-200 ring-1 ring-white/10 transition hover:bg-neutral-800 disabled:opacity-0";

@@ -316,7 +316,7 @@ background threads, load awareness, the idle tick, the unchanged-desktop skip, c
 Automation, stable-first prompt order with token counts, tool retrieval + `more_tools`,
 ✓/✗ action checks, the trajectory eval, the policy layer, speculative plan actions,
 Windows OCR (when `winocr` is installed), OCR text for control-less windows, and
-`jimmy mcp`. Built but **off until measured**: Silero VAD, the paused wake word, the still
+`jimmy mcp`. Built but **off until measured**: (Silero VAD is on since D86) the paused wake word, the still
 webcam, the GPU release, embeddings on the CPU, recipes, the local step fallback, the OTel
 file, the turn detector, Kokoro, int8 vectors, small thumbnails.
 
@@ -383,6 +383,7 @@ human call before it moves into a stage. When one is adopted, log it in
 - **Retention policy** sized from a real day. Probably: keep text forever, age
   out thumbnails.
 - **An export or backup that opens elsewhere**, now that captures are encrypted for one account (D82).
+- **Hearing measured on real voices and this microphone** (D86 used synthetic ones), and Parakeet or Qwen-ASR if one ever fits: Hindi, 6 GB.
 - **ElevenLabs' delay, measured** with a real key (D85), and how much of a free plan an evening uses.
 - **Code-signing the setup** (D83, the owner's call): not free yet, and it doesn't clear the warning by itself.
 - **A smaller download**: Electron is 84 % of it; the face models (38 MB) could come during setup.

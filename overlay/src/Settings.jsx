@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, Camera, Check, Download, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Play, Power,
+import { AudioLines, Camera, Check, Download, Ear, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Play, Power,
   RefreshCw, RotateCcw, ScanFace, Send, Share2, Sparkles, Trash2, Zap } from "lucide-react";
 import Logo from "./Logo.jsx";
 import { Hero, ease } from "./Page.jsx";
@@ -108,6 +108,66 @@ function KeyRow({ id, name, hint, url, where, role, onSave, action }) {
   );
 }
 
+// D86: the microphone, what I last heard, and the speech model with its updates.
+function Hearing({ tint, say }) {
+  const [h, setH] = useState(null);
+  const [busy, setBusy] = useState("");
+  const load = useCallback(() => bridge?.get("settings_hearing").then((r) => r && setH(r)).catch(() => {}), []);
+  useEffect(() => { load(); const t = setInterval(load, 2000); return () => clearInterval(t); }, [load]);
+  if (!h) return <div className="flex items-center gap-2 py-6 text-[12.5px] text-neutral-500"><Loader2 size={13} className="animate-spin" /> One moment</div>;
+  const job = h.job && !h.job.error ? h.job : null;
+  const using = h.models.find((m) => m.using);
+  const pickMic = async (mic) => {
+    const r = await bridge?.api("settings", { changes: { mic_device: mic } }).catch(() => null);
+    say(r?.settings ? "Listening there now" : "Not saved: Jimmy didn't answer.", !r?.settings);
+    load();
+  };
+  const model = async (op, id) => {
+    setBusy(op);
+    const r = await bridge?.api("settings_model", { op, id }).catch(() => null);
+    setBusy("");
+    if (!r || r.error) return say(r?.error || "Jimmy didn't answer.", true);
+    if (op === "check") say(r.models.some((m) => m.update) ? "There's a newer one" : "You have the newest");
+    load();
+  };
+  return (<>
+    <Hero tint={tint} sub="Speech becomes text on this PC. The sound itself is never kept or sent.">
+      {h.deaf ? <>I can&rsquo;t hear you: <b>{h.deaf}</b>.</> : <>I hear you with <b>{using?.name || "Whisper"}</b>.</>}</Hero>
+    <Row label="Microphone" hint="Windows' own choice follows your headset when you plug it in.">
+      <select aria-label="Microphone" className="field max-w-[290px]" value={h.mic} onChange={(e) => pickMic(e.target.value)}>
+        <option value="">Windows&rsquo; choice{h.default_mic ? `: ${h.default_mic}` : ""}</option>
+        {h.mic && !h.mics.includes(h.mic) && <option value={h.mic}>{h.mic} (not connected)</option>}
+        {h.mics.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+    </Row>
+    <Row label="Last heard" hint={h.heard ? <span className="text-[13px] text-neutral-300">&ldquo;{h.heard.text}&rdquo;</span> : "Say something, and it appears here."}>
+      {h.heard && <span className="text-[12px] tabular-nums text-neutral-500">{ago(h.heard.at)}</span>}
+    </Row>
+    {h.problem && <div role="alert" className="py-2 text-[12.5px] text-amber-200">Something went wrong: {h.problem}</div>}
+    <div className="mb-1 mt-8 flex items-center justify-between">
+      <h2 className="label">Speech model</h2>
+      <button type="button" disabled={!!busy} onClick={() => model("check")} className="btn btn-ghost px-2.5 py-1 text-[12.5px]"><RefreshCw size={12} className={busy === "check" ? "animate-spin" : ""} /> Check for updates</button>
+    </div>
+    {h.models.map((m) => {
+      const mine = job?.id === m.id;
+      const share = mine && job.total ? Math.min(1, job.done / job.total) : 0;
+      return (
+        <div key={m.id} className="row-line">
+          <Row label={<span className="flex items-center gap-2">{m.name}{m.using && <span className="rounded-full bg-white/[0.07] px-2 py-px text-[11px] text-neutral-300">In use{h.device === "cuda" ? ", on the GPU" : ""}</span>}</span>}
+            hint={mine ? (share < 1 ? `Downloading, ${size(job.done)} of ${size(job.total)}` : "Trying it out") : h.job?.id === m.id && h.job.error ? <span className="text-amber-200">{h.job.error}.</span> : m.about}>
+            {mine ? <Loader2 size={14} className="animate-spin text-neutral-400" />
+              : m.update ? <button type="button" disabled={!!job} onClick={() => model("use", m.id)} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium"><Download size={13} /> Update</button>
+                : m.using ? <span className="text-[12px] text-neutral-500">Up to date</span>
+                  : <button type="button" disabled={!!job} onClick={() => model("use", m.id)} className="btn px-3 py-1.5 text-[12.5px]">{m.installed ? "Use it" : `Download, ${size(m.bytes)}`}</button>}
+          </Row>
+          {mine && <div className="mb-3 h-[3px] overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full w-full origin-left rounded-full bg-sky-400 transition-transform duration-500" style={{ transform: `scaleX(${share})` }} /></div>}
+        </div>
+      );
+    })}
+    <p className="mt-4 text-[12px] text-neutral-500">Only versions tested with Jimmy are offered. The old one stays until the new one works.</p>
+  </>);
+}
+
 function Voices({ st, onPick, reload }) {
   const [list, setList] = useState(null);
   useEffect(() => {
@@ -136,13 +196,13 @@ function Voices({ st, onPick, reload }) {
   );
 }
 
-const RAIL = [["start", "Start and updates", Power, "#38bdf8"], ["brain", "Brain", KeyRound, "#a5b4fc"], ["voice", "Voice", AudioLines, "#2dd4bf"],
-  ["camera", "Camera", Camera, "#34d399"], ["storage", "Storage", HardDrive, "#c4b5fd"], ["power", "Performance", Gauge, "#fbbf24"],
+const RAIL = [["start", "Start and updates", Power, "#38bdf8"], ["brain", "Brain", KeyRound, "#a5b4fc"], ["hearing", "Hearing", Ear, "#38bdf8"],
+  ["voice", "Voice", AudioLines, "#2dd4bf"],  ["camera", "Camera", Camera, "#34d399"], ["storage", "Storage", HardDrive, "#c4b5fd"], ["power", "Performance", Gauge, "#fbbf24"],
   ["share", "Sharing", Share2, "#f9a8d4"]];
 
-export default function Settings() {
+export default function Settings({ open = "", onNews }) {
   const [s, setS] = useState(null);
-  const [page, setPage] = useState(() => new URLSearchParams(location.hash.split("?")[1] || "").get("page") || "start");
+  const [page, setPage] = useState(() => open || new URLSearchParams(location.hash.split("?")[1] || "").get("page") || "start");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState(null);      // { text, bad }
   const [restart, setRestart] = useState("");  // "" | "needed" | "going"
@@ -246,7 +306,7 @@ export default function Settings() {
   const now = {
     start: login === null ? `v${upd?.version || "?"}` : login ? "With Windows" : "By hand",
     brain: thinking ? brainName(keys[first] ? first : backup) : "No key", voice: cloudVoice ? voiceName : "Windows",
-    camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
+    hearing: st.mic_device ? st.mic_device.replace(/\s*\(.*/, "") : "Windows' microphone", camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
     power: (PROFILES.find(([k]) => k === st.profile) || PROFILES[1])[1], share: st.share_stats ? "Numbers" : "Nothing",
   };
   const tint = RAIL.find(([k]) => k === page)?.[3] || "#38bdf8";
@@ -266,7 +326,7 @@ export default function Settings() {
       )}
       <Toggle label="Update automatically" hint="New versions come from GitHub, are verified, and install the next time I start." checked={st.auto_update !== false} onChange={(on) => change({ auto_update: on })} />
       <Row label={<span className={ph === "ready" ? "text-sky-200" : ph === "error" ? "text-amber-200" : ""}>{updLabel}</span>}
-        hint={`Version ${upd?.version || "?"}${upd?.checked ? `. Last checked ${ago(upd.checked)}` : ""}`}>
+        hint={<><button type="button" onClick={onNews} title="What's new" className="rounded text-neutral-300 underline decoration-white/20 underline-offset-[3px] hover:text-neutral-50 hover:decoration-white/60">Version {upd?.version || "?"}</button>{upd?.checked ? `. Last checked ${ago(upd.checked)}` : ""}</>}>
         {ph === "ready" && <button type="button" onClick={() => bridge?.updateNow?.()} className="btn btn-primary px-3.5 py-1.5 text-[12.5px] font-medium"><Download size={13} /> Update now</button>}
         {["checking", "installing", "downloading"].includes(ph) && <RefreshCw size={14} className="animate-spin text-neutral-400" />}
         {canCheck && ph !== "ready" && <button type="button" onClick={() => bridge?.updateCheck?.()} className="btn px-3 py-1.5 text-[12.5px]">Check now</button>}
@@ -305,6 +365,7 @@ export default function Settings() {
         <Voices st={st} reload={keys.elevenlabs} onPick={(v) => change({ eleven_voice: v.id, eleven_voice_name: v.name }).then(hear)} />
       </>)}
     </>),
+    hearing: () => <Hearing tint={tint} say={say} />,
     camera: () => (<>
       <Hero tint={tint} sub="For the privacy curtain: I notice when you leave, or when someone else sits down. No picture is ever kept.">
         {!st.webcam ? <>My eyes are <b>closed</b>.</> : st.camera_mode === "always" ? <>I <b>keep watch</b> while I run.</> : <>I look only <b>when you&rsquo;re away</b>.</>}</Hero>

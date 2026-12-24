@@ -217,7 +217,7 @@ const CAMERA = {
 const inS = (s) => (s < 60 ? `${s}s` : `${Math.ceil(s / 60)}m`);
 const shortModel = (m) => String(m || "").split("/").pop();
 
-export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true }) {
+export function Dock({ onClose, surface, owner, pointerInside = true }) {
   const { v, u, hist } = useVitals();
   const [pinned, setPinned] = useState(false);
   const [reported, setReported] = useState(false);
@@ -302,9 +302,6 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
   return (
     <motion.div
       onMouseMove={spot}
-      onMouseEnter={(e) => {
-        hoverProps?.onMouseEnter?.(e);
-      }}
       initial={{ opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -329,9 +326,10 @@ export function Dock({ onClose, hoverProps, surface, owner, pointerInside = true
           <span className="whitespace-nowrap font-medium text-neutral-100">
             {bad.length ? `${bad.length} ${bad.length === 1 ? "issue" : "issues"}` : "All good"}
           </span>
-          <span className="whitespace-nowrap text-[11.5px] tabular-nums text-neutral-500">
+          <button type="button" onClick={() => bridge?.openTimeline("timeline", { news: "auto" })} title="What's new"
+            className="whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11.5px] tabular-nums text-neutral-500 transition-colors duration-150 hover:bg-white/[0.08] hover:text-neutral-100">
             v{u?.version || "?"}
-          </span>
+          </button>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {!activeUpd && ph === "checking" && (

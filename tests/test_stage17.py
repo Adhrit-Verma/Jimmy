@@ -156,7 +156,7 @@ def test_hidden_consoles_under_pythonw():
 def test_what_changed_in_the_overlay_and_launcher():
     ov = ROOT / "overlay"
     main = (ov / "main.cjs").read_text(encoding="utf-8")
-    assert "if (over === overUi) return;" in main, "the click-through toggle only on a change"
+    assert "if (!!rect === overUi || win.isDestroyed()) return;" in main, "the click-through toggle only on a change"
     app = (ov / "src" / "App.jsx").read_text(encoding="utf-8")
     assert "setTimeout(flushDelta, 60)" in app and 'ev.type !== "answer_delta" && pend.current.text' in app
     css = (ov / "src" / "index.css").read_text(encoding="utf-8")

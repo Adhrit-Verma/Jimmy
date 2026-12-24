@@ -49,6 +49,7 @@ from .redact import is_own_window
 _WAKE = re.compile(r"^\W*((?:\S+\s+){0,3}?)"
                    r"((?:jimmy'?s|jimmy|jimmie|jimi|jimmi|jimy|gimmy|jemmy|chime|timmy|jim|jamie|gym)\b|जिमी|जिम्मी|जीमी|جمی|جیمی|جمّی)"
                    r"\W*(.*)$", re.I | re.S)
+_HEARD_VERB = re.compile(r"^(open|close|show|search|pause|start|play|remind|remember|scroll|resume|cancel)(?:e?s|e?d)\b", re.I)
 _FILLER = {"hey", "hi", "hello", "ok", "okay", "yo", "so", "um", "uh", "oh", "and", "wait", "listen",
            "one", "second", "sec", "हे", "ہے"}
 # "जिमी को टेस्ट कर रहा था" is about Jimmy, not to him: a postposition right after the name.
@@ -553,6 +554,8 @@ def parse_wake(text: str) -> str | None:
     if not m:
         return None
     before, rest = m[1].split(), m[3].strip(" .,!?")
+    # D86: "Jimmy, open Spotify" is written "Jimmy opens Spotify": it's to Jimmy, so it's the order.
+    rest = _HEARD_VERB.sub(lambda v: v[1], rest)
     if rest.split()[:1] and rest.split()[0].strip(",.") in _ABOUT:
         return None
     if m[2].lower() in _REAL_NAMES and rest and not (_ASKS.match(rest) or _ACTIONISH.match(rest) or command(rest)

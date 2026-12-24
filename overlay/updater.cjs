@@ -86,6 +86,18 @@ function sha256File(f) {
   return h.digest("hex");
 }
 
+// D86: is "What's new" due? "show" once per version, "first" on a fresh install (nothing is new to
+// someone who just met Jimmy), "" when it has been seen. <data>/whatsnew.json remembers.
+const NEWS = (data) => path.join(data, "whatsnew.json");
+function news(data, version, now = Date.now()) {
+  const read = (f, key) => { try { return readJson(f)[key]; } catch { return undefined; } };
+  const seen = read(NEWS(data), "seen");
+  if (seen === version) return "";
+  const installed = Date.parse(read(path.join(data, "runtime", "ready.json"), "at")) || 0;
+  return !seen && now - installed < 3600_000 ? "first" : "show";
+}
+function newsSeen(data, version) { try { fs.writeFileSync(NEWS(data), JSON.stringify({ seen: version })); } catch { /* asks again next time */ } }
+
 // A downloaded, verified update newer than `version`, or null. Clears what an installed
 // update left behind, and one that was tried and didn't take: a setup that fails must not
 // stop Jimmy from starting, every time (the overlay downloads it again later).
@@ -193,7 +205,7 @@ function loginItem(app, on) {
   return !!loginEntry(app)?.enabled;
 }
 
-module.exports = { newer, enabled, pending, check, apply, download, dataDir, loginItem, loginEntry, REPO };
+module.exports = { news, newsSeen, newer, enabled, pending, check, apply, download, dataDir, loginItem, loginEntry, REPO };
 
 if (require.main === module) {          // node overlay/updater.cjs: self-check of the comparison
   const assert = require("assert");

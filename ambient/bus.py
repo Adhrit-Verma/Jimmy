@@ -420,6 +420,8 @@ class ContextBus:
         threading.Thread(target=go, daemon=True, name="wiki-build").start()
 
     def _on_audio(self, ts_start: int, ts_end: int, source: str, text: str) -> None:
+        if source == "mic" and now_ms() >= self.paused_until and not self.dormant():
+            self._heard = {"text": text[:160], "at": ts_end}
         # "Jimmy, …" is a question for Jimmy: stored as a command, never evidence
         # (D27: "can you listen to me" once answered with itself), and not for the gate.
         if now_ms() < self.paused_until:
@@ -1023,6 +1025,101 @@ class ContextBus:
                 "keys": self._keys(), "can_restart": bool(os.environ.get("JIMMY_OVERLAY_EXE")),
                 "voice_error": getattr(self._cloud_voice(), "error", ""), "brain": self._brain()}
 
+    # --- hearing: the microphone and the speech model (D86) -----------------
+    _model_job: dict | None = None         # {"id", "done", "total", "error"}: the download now, or how it ended
+    _heard: dict | None = None             # the last line, for Settings' "Last heard" (RAM only)
+
+    def _hearing(self) -> dict:
+        from . import models
+        a = self._audio
+        t = a.transcriber if a else None
+        if now_ms() - self._mics[0] > 10_000:                      # the page asks every 2 s
+            self._mics = (now_ms(), *self._list_mics())
+        _, mics, default = self._mics
+        why = ("I'm paused" if now_ms() < self.paused_until else "" if a and not a.paused.is_set()
+               else "I'm still loading" if getattr(self, "_voice_loading", False)
+               else "I don't listen while a private page is in front" if a else "Listening is off")
+        return {**models.view(t.name if t else config.WHISPER_MODEL), "job": self._model_job, "mics": mics,
+                "default_mic": default, "mic": config.MIC_DEVICE or "", "device": t.device if t else "",
+                "deaf": why, "heard": self._heard, "problem": (a.errors[-1:] or [""])[0] if a else ""}
+
+    _mics: tuple = (0, [], "")
+
+    @staticmethod
+    def _list_mics() -> tuple[list[str], str]:
+        try:
+            import pyaudiowpatch
+            from .audio import _PA, input_devices, pick_mic
+            with _PA:
+                p = pyaudiowpatch.PyAudio()
+            try:
+                return (list(dict.fromkeys(d["name"] for d in input_devices(p))),
+                        pick_mic(p, want="\0")["name"])            # no device is called that: Windows' own choice
+            finally:
+                with _PA:
+                    p.terminate()
+        except Exception as exc:
+            print(f"[audio] listing microphones: {type(exc).__name__}: {exc}")
+            return [], ""
+
+    def _model(self, body: dict) -> dict:
+        """Settings → Hearing: look for newer models, or download and use one."""
+        from . import models
+        op, mid = body.get("op"), str(body.get("id") or "")
+        if op == "check":
+            why = models.check()
+            return {"error": why} if why else self._hearing()
+        if op != "use" or mid not in [m["id"] for m in models.known()]:
+            return {"error": "unknown"}
+        if self._model_job and "error" not in self._model_job:
+            return {"error": "a model is already being set up"}
+        self._model_job = {"id": mid, "done": 0, "total": 0}
+        threading.Thread(target=self._use_model, args=(mid,), daemon=True, name="model").start()
+        return {"job": self._model_job}
+
+    def _use_model(self, mid: str) -> None:
+        """Download if needed, load it beside the one in use, then swap. Any failure leaves
+        everything as it was."""
+        from jimmy import install
+        from . import models
+        from .audio import Transcriber
+
+        def progress(done: int, total: int) -> None:
+            self._model_job = {"id": mid, "done": done, "total": total}
+        try:
+            models.fetch(mid, progress)
+            self._model_job = {"id": mid, "done": 1, "total": 1}
+            install.save_settings({"whisper_model": mid})
+            config.WHISPER_MODEL = mid
+            a = self._audio
+            if a and a.transcriber:
+                try:
+                    new = Transcriber(mid, fallback=False)
+                except RuntimeError:                 # both on a small GPU at once: it's saved, so next time
+                    raise RuntimeError("There was no room to switch now; I'll use it from the next start") from None
+                new.prompt, new.asked = a.transcriber.prompt, a.transcriber.asked
+                a.transcriber = new                  # the next line is heard by the new one
+            self._model_job = None
+            print(f"[audio] speech model: {mid}")
+            try:
+                models.tidy()
+            except Exception as exc:                 # only disk space: the new one is already in use
+                print(f"[audio] old speech model not deleted: {type(exc).__name__}: {exc}")
+        except Exception as exc:
+            print(f"[audio] speech model {mid}: {type(exc).__name__}: {exc}")
+            self._model_job = {"id": mid, "error": str(exc)[:200] or type(exc).__name__}
+
+    def _models_daily(self) -> None:
+        """Once a day, if updates are automatic: is there a newer version of the model in use? Only
+        said, never downloaded by itself: it's over a gigabyte."""
+        from jimmy import install
+        from . import models
+        if not install.INSTALLED or not install.settings()["auto_update"] or models.check():
+            return
+        new = [m for m in models.view(config.WHISPER_MODEL)["models"] if m["using"] and m["update"]]
+        if new and self._api:
+            self._api.publish({"type": "toast", "text": "A better speech model is ready: Settings, Hearing", "icon": "check"})
+
     # --- keys and the voice (D85) ------------------------------------------
     KEYS = {"gemini": "GEMINI_API_KEY", "nvidia": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY",
             "elevenlabs": "ELEVENLABS_API_KEY"}
@@ -1127,6 +1224,10 @@ class ContextBus:
             self.set_camera_mode(saved["camera_mode"])
         if "webcam" in changes:
             self.set_camera_use(bool(saved["webcam"]))
+        if "mic_device" in changes:                          # D86: now, not at the next start
+            config.MIC_DEVICE = str(saved["mic_device"] or "") or None
+            if self._audio:
+                self._audio.reopen()
         if {"voice", "eleven_voice"} & set(changes):         # D85: from the next sentence
             self._set_voice()
         restart = bool({"profile", "local_ai", "whisper_model", "whisper_device",
@@ -1302,6 +1403,8 @@ class ContextBus:
                 if n % 1800 == 30:                  # D72: opt-in daily numbers (a minute in, then hourly)
                     from . import telemetry
                     telemetry.tick(report.plain_version())
+                if n % 43200 == 600:   # D86: 20 minutes in, then daily
+                    threading.Thread(target=self._models_daily, daemon=True, name="models").start()
                 n += 1
             except Exception as exc:
                 print(f"[vitals] {type(exc).__name__}: {exc}")
@@ -1419,6 +1522,8 @@ class ContextBus:
                                 "get_settings_voices": lambda p: self._voices(),
                                 "post_settings_try_voice": lambda b: self._try_voice(),
                                 "post_settings_restart": lambda b: self._restart(),
+                                "get_settings_hearing": lambda p: self._hearing(),        # D86
+                                "post_settings_model": self._model,
                                 "post_memory": lambda b: self._edit_memory(mem, b),
                                 # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)
                                 "post_settings_send": lambda b: self._send_prep(bool(b.get("report"))),
@@ -1704,6 +1809,7 @@ class ContextBus:
                     if not self._running:               # quit while it loaded
                         audio.stop()
                         return
+                    audio.transcriber.asked = lambda: bool(self._asker and (self._asker.awaiting() or self._asker.offer))   # D86
                     self._audio = audio
                     if verbose:
                         t = audio.transcriber

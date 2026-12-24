@@ -479,7 +479,7 @@ def test_d50_silero_frames_and_fallback():
         assert type(v).__name__ == "WebRtcVad" and v.frame_ms == 30, "no model: WebRTC, said once"
     finally:
         config.SILERO_VAD_MODEL = old
-    assert type(audio.VadChunker("mic").vad).__name__ == "WebRtcVad", "default unchanged"
+    assert type(audio.VadChunker("mic").vad).__name__ == "SileroVad", "D86: the default, from faster-whisper's own file"
     print("ok  D50: Silero VAD on 32 ms frames with its state; WebRTC when it can't load")
 
 

@@ -17,7 +17,7 @@
   <img alt="English and Hindi" src="https://img.shields.io/badge/speaks-English%20%2B%20Hindi-f97316">
   <br>
   <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Adhrit-Verma/Jimmy?color=8b5cf6"></a>
-  <img alt="Checks" src="https://img.shields.io/badge/checks-284%20%2B%20177--utterance%20matrix-0ea5e9">
+  <img alt="Checks" src="https://img.shields.io/badge/checks-293%20%2B%20177--utterance%20matrix-0ea5e9">
   <img alt="Decisions" src="https://img.shields.io/badge/design%20decisions-85%2C%20written%20down-64748b">
   <img alt="GPU" src="https://img.shields.io/badge/fits-6%20GB%20laptop%20GPU-76B900?logo=nvidia&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-read--only%20recall-111827">
@@ -465,7 +465,6 @@ says what to measure before you leave it on.
 
 | Extra | Install | Turn on | What you get |
 |---|---|---|---|
-| Silero VAD | `pip install onnxruntime silero-vad` | `VAD_ENGINE = "silero"` | Fewer false speech segments in a noisy room, so fewer Whisper runs |
 | Wake word while paused | `pip install openwakeword` + a "Jimmy" model at `models\jimmy.onnx` | `PAUSE_WAKEWORD = True` | The GPU idles through a pause; Whisper wakes only for the name |
 | Natural voice | `pip install kokoro-onnx` + its model files in `models\` | `VOICE_ENGINE = "kokoro"` | A Kokoro voice instead of Windows', with Hindi voices |
 | Turn detector | `pip install onnxruntime tokenizers` + a model folder | `TURN_DETECTOR = Path(...)` | A request cut at "and…" waits for the rest only when it sounds unfinished |
@@ -770,12 +769,12 @@ template is yours, created only on request, and *"forget my face"* deletes it.
 - **Storage.** Thumbnails are 1280 px so they're readable when opened big, at about 80–88 KB each.
   That's roughly 30–85 MB per active hour. An installed Jimmy keeps 30 days and at most 20 GB until you
   change that in Settings; run from source, it keeps everything.
-- **Which microphone.** Capture uses the Windows default input. To pick another, set `MIC_DEVICE`
-  in `ambient/config.py` to part of its name, for example `"Microphone Array"`. A quiet room can
-  read as near-silent because of noise suppression, so test by speaking during `ambient doctor`.
+- **Which microphone.** Windows' default, followed when it changes. Settings → **Hearing** picks another, shows the
+  last line heard, and updates or switches the speech model. A quiet room can read as near-silent because of
+  noise suppression, so test by speaking.
 - **OCR** uses Windows' own engine, offline, for canvas-rendered apps and video that expose no text.
   Tesseract works too.
-- **Upgrades behind flags.** Silero VAD, a wake word while paused, a still webcam, recipes, an OpenTelemetry trace file, a turn detector,
+- **Upgrades behind flags.** A wake word while paused, a still webcam, recipes, an OpenTelemetry trace file, a turn detector,
   the Kokoro voice, int8 vectors and small thumbnails are built but off. Each flag in
   `ambient/config.py` says what to install and what to measure before turning it on.
 - **Every tunable** lives in [`ambient/config.py`](ambient/config.py), with its reasoning next to it.
@@ -807,6 +806,7 @@ Every non-obvious call is written down with its evidence in
 | **A model call per click is slow.** A two-step search took four calls. | A plan carries its first concrete actions; after the yes they run back to back until a surprise. ([D49](DECISIONS-AND-WHY.md#d49--a-policy-layer-in-code-a-plans-actions-run-without-a-model-call-each)) |
 | **An eval on invented screens hid real failures.** It said 8 of 8; the same agent on a real window did 3 of 10. | A real test app now writes its own state to a file, and that judges the task, never what Jimmy says. It's at 10 of 11. ([D76](DECISIONS-AND-WHY.md#d76--hands-that-see-state-and-an-agent-judged-by-a-real-window-for-20)) |
 | **Most of a slow task wasn't the model.** The automation library sleeps 0.5 s after every press unless told not to. | No fixed sleeps, and plain instructions skip the model altogether. ([D77](DECISIONS-AND-WHY.md#d77--plain-instructions-without-a-model-real-apps-nothing-claimed-that-wasnt-checked-for-20)) |
+| **A full-screen overlay froze the apps under it.** Chromium apps stop drawing when a window covers them, and the overlay counted as one while the mouse was on Jimmy. | One corner pixel is cut out of the window, so it never covers anything: 0 → 62 frames a second. ([D86](DECISIONS-AND-WHY.md#d86--hearing-measured-models-that-update-whats-new-an-overlay-that-lets-go-2026-12-24)) |
 | **An unplugged headset could take the PC down.** Reading a dead microphone in a loop leaked 155 MB a second, up to 38 GB. | One failed read ends the session, and a new one opens whichever microphone Windows has. ([D82](DECISIONS-AND-WHY.md#d82--captures-encrypted-at-rest-a-pause-for-as-long-as-you-say-the-38-gb-microphone-2026-12-22)) |
 
 The performance pass (D38) was checked for **equivalence on a frozen copy of the real database**:
@@ -838,6 +838,7 @@ The performance pass (D38) was checked for **equivalence on a frozen copy of the
 | 2.1–2.2 · Curtain | Dots that move with your music, Spotify's cover art, a clock and the weather; everything at full frame rate | ✅ |
 | 2.3 · Encrypted | Captures encrypted on disk; pause for as long as you say, even through a restart | ✅ |
 | 2.4 · Settings | Your own keys, an optional ElevenLabs voice, and Settings that say how Jimmy is set | ✅ |
+| 2.5 · Hearing | Half the word errors in the speech test, model updates, What's new, no more frozen screen | ✅ |
 
 Each release is written up in the [changelog](https://jimmy-r80u.onrender.com/changelog/). Still open:
 the setup isn't code-signed, the curtain's weather has no off switch, Jimmy can't yet carry text it read
@@ -845,7 +846,7 @@ from one app into another, and it describes a picture (canvases, video) less exa
 More in [`TIMELINE.md`](TIMELINE.md) and [`SCOPE.md`](SCOPE.md) → *Possible future changes*.
 
 <details>
-<summary><b>Checks</b>: 284 assert-based checks, a 177-utterance command matrix and live evals</summary>
+<summary><b>Checks</b>: 293 assert-based checks, a 177-utterance command matrix and live evals</summary>
 
 ```powershell
 .\.venv\Scripts\python.exe tests\run_all.py          # every offline suite, in parallel; releases wait for it

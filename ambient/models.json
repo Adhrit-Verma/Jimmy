@@ -1,0 +1,8 @@
+{
+  "speech": [
+    {"id": "large-v3-turbo", "name": "Whisper large-v3 turbo", "about": "The best at English and Hindi. Wants an NVIDIA GPU.",
+     "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo", "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf", "bytes": 1620000000},
+    {"id": "small", "name": "Whisper small", "about": "Lighter, and fine on the processor. Misses more words, Hindi above all.",
+     "repo": "Systran/faster-whisper-small", "revision": "536b0662742c02347bc0e980a01041f333bce120", "bytes": 486000000}
+  ]
+}

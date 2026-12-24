@@ -106,7 +106,7 @@ def test_a_game_in_front_keeps_the_overlay_out_of_the_way():
     assert "if (quiet && compact) return null;" in app, "no pill in a game until something happens"
     assert '["REMIND", "DEADLINE"].includes(ev.kind)' in app, "only what you asked for interrupts"
     assert "setTimeout(() => setOpen(true), 250)" in app, "a passing pointer doesn't open the pill"
-    assert "if (quiet) bridge?.pointerOverUi(false)" in app, "never keep catching a game's mouse"
+    assert "document.body.dataset.quiet = quiet" in app, "never keep catching a game's mouse"
     from ambient import power
     assert isinstance(power.fullscreen(), str)
 

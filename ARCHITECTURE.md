@@ -103,7 +103,8 @@ every screen reader charges.
 | `db.py` | SQLite + FTS5 | one connection behind one lock; external-content FTS so the index stores no second copy |
 | `redact.py` | exclusions + face stage | the two jobs that answer "what must never reach disk", kept together |
 | `screen.py` | frames, change gate, text, thumbnails | pull-based DXGI; Win32 for window identity, UIA only for content |
-| `audio.py` | capture, VAD, transcription | loopback off by default; decoder output filtered for hallucinations |
+| `audio.py` | capture, VAD, transcription | loopback off by default; decoder output filtered for hallucinations; follows Windows' default microphone (D86) |
+| `models.py` + `models.json` | the speech models: tested revisions, updates, the swap (D86) | the list comes from this repository on GitHub; a new version must load before it replaces the old |
 | `bus.py` | the one loop, capture-window lifecycle | screen on the calling thread, audio on its own |
 | `insights.py` | where the day went (D31) | estimated from frame times, gap-capped; no model, no new capture |
 | `proactive.py` | cards Jimmy writes itself (D32) | resume, focus offer, reminders, deadlines, recap; acts only on Jimmy |

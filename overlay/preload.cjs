@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld("jimmy", {
   },
   api: (route, body) => ipcRenderer.invoke("api", route, body),
   get: (route, params) => ipcRenderer.invoke("get", route, params),
-  pointerOverUi: (over) => ipcRenderer.send("pointer-over-ui", over),
+  pointerOverUi: (rect) => ipcRenderer.send("pointer-over-ui", rect),
   openTimeline: (view, params) => ipcRenderer.send("open-timeline", view, params),
   closeWindow: () => ipcRenderer.send("close-window"),
   focusAsk: () => ipcRenderer.send("focus-ask"),

@@ -9,10 +9,6 @@ import { Check, CircleDashed, Hand, Loader2, MinusCircle, Play, Square, Triangle
 // Buttons send their words through "ask", exactly as if they'd been spoken.
 const bridge = window.jimmy;
 const say = (q) => bridge?.api("ask", { q });
-const hover = {
-  onMouseEnter: () => bridge?.pointerOverUi(true),
-  onMouseLeave: () => bridge?.pointerOverUi(false),
-};
 const box = "mt-3 rounded-xl bg-white/[0.05] p-3";
 const primary = "btn btn-primary px-3 py-1.5 text-[13px]";
 const quiet = "btn btn-ghost px-3 py-1.5 text-[13px]";
@@ -200,7 +196,7 @@ export function StepsFloat({ ui }) {
   return (
     <AnimatePresence>
       {ui && (
-        <motion.section key="steps" {...hover}
+        <motion.section key="steps"
           initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
           className="glass pointer-events-auto w-[320px] rounded-2xl px-3.5 pb-3.5">
           <Steps data={ui.data} flat />

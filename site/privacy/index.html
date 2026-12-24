@@ -22,7 +22,7 @@
 <main id="main">
 <div class="page-head media"><div class="wrap">
   <div>
-  <p class="eyebrow">Privacy · last updated 2026-12-19</p>
+  <p class="eyebrow">Privacy · last updated 2026-12-24</p>
   <h1>Your data stays <i>yours</i></h1>
   <p class="lede">Jimmy runs on your own PC and has no account. Its author receives nothing unless you turn sharing on or send a report, and never your captures or your keys.</p>
   </div>
@@ -55,7 +55,7 @@
   <ul>
     <li><strong>The model provider you choose</strong> (NVIDIA, Google or OpenAI), only if you add a key, receives your question and the evidence for its answer, a screenshot of the window for a question about your screen, the buttons, boxes and text of the window when you ask it to do something there, and the other items listed under <a href="/security/#leaves">what leaves your PC</a>. Each handles that data under its own privacy policy. On Google's free tier, Google may let reviewers read it.</li>
     <li><strong>ElevenLabs</strong>, from version 2.4.0, only if you add your own ElevenLabs key and choose that voice: it receives the sentences Jimmy says aloud, under its own privacy policy. The voice built into Windows, the default, sends nothing.</li>
-    <li><strong>GitHub</strong>, from version 1.0.1: every six hours the installed app asks for the latest release and, if it's newer, downloads the setup. That is a normal web request with nothing about you in it. Settings turns this off.</li>
+    <li><strong>GitHub</strong>, from version 1.0.1: every six hours the installed app asks for the latest release and, if it's newer, downloads the setup. That is a normal web request with nothing about you in it. From 2.5.0 it also asks this project's repository once a day whether a newer speech model has been tested; the model itself downloads from Hugging Face, and only when you press Update. Settings turns the checks off.</li>
     <li><strong>Weather on the curtain</strong>, from version 2.2.0: when the privacy curtain comes down (at most every 30 minutes), the app looks up your rough location from your IP address (ipwho.is, or get.geojs.io) and asks open-meteo.com for the weather there. Those services see your IP address; nothing Jimmy captured is sent.</li>
     <li><strong>Jimmy's author</strong> (a small server on Cloudflare), only if you turn on "Help improve Jimmy" (daily numbers only) or press "Send now" or "Send a diagnostic report". The report includes your last 80 requests and Jimmy's answers, with your user name hidden. The server stores no IP address and deletes raw uploads after 60 days. See <a href="/security/#leaves">what leaves your PC</a>.</li>
     <li><strong>Another assistant</strong> you connect through the MCP server receives what its recall tool returns.</li>

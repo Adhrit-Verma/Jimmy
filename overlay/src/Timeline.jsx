@@ -5,6 +5,7 @@ import Insights, { Axis, Ribbon, colorOf, dayRange, hm } from "./Insights.jsx";
 import Memory from "./Memory.jsx";
 import Settings from "./Settings.jsx";
 import Help from "./Help.jsx";
+import WhatsNew from "./WhatsNew.jsx";
 
 // Stage 5: "what was that thing I saw on Tuesday". A day of blurred thumbnails
 // on a scrub strip, the text each capture stored, speech nearby, and a search
@@ -237,6 +238,8 @@ function appIn(frames, words) {
 
 export default function Timeline() {
   const [view, setView] = useState(startView);
+  const [news, setNews] = useState(null);
+  const [page, setPage] = useState("");                             // a page of Settings to open on
   const [data, setData] = useState({ day: null, days: [], frames: [] });
   const [ins, setIns] = useState(null);
   const [insLoading, setInsLoading] = useState(false);
@@ -290,6 +293,7 @@ export default function Timeline() {
   // Deep links: #timeline?ts=…&q=…&filter=… on open, or a "goto" event when
   // already open ("Jimmy, show me yesterday at 3", "only Chrome", D33).
   const goto = useCallback((p, first = false) => {
+    if (p.news) setNews(p.news);                                    // D86: "auto" after an update, else asked for
     if (p.view) setView(p.view);
     if (p.q) { setQuery(p.q); search(p.q); }
     const loads = p.ts || p.day || first;
@@ -320,6 +324,7 @@ export default function Timeline() {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (news) return;                                              // the sheet has its own Esc
       if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) {
         if (e.key === "Escape") e.target.blur();
         return;
@@ -342,7 +347,7 @@ export default function Timeline() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [shown.length, view, older, newer, load]);
+  }, [shown.length, view, older, newer, load, news]);
 
   latest.current = { frames: data.frames };
   // D33: "next", "scroll down", "previous day", "close" by voice.
@@ -377,8 +382,13 @@ export default function Timeline() {
   };
   const frame = shown[selected] || shown[shown.length - 1];
 
+  const closeNews = () => { setNews(null); if (news === "auto") bridge?.closeWindow(); };    // it opened only for this
+
   return (
     <div className="flex h-screen flex-col bg-[#0b0b0d] text-neutral-200">
+      <AnimatePresence>
+        {news && <WhatsNew key="news" onClose={closeNews} onGo={([v, page]) => { setNews(null); setPage(page); setView(v); }} />}
+      </AnimatePresence>
       <header className="flex h-13 shrink-0 items-center gap-3 bg-white/[0.025] px-4 [-webkit-app-region:drag]">
         <span className="flex items-center gap-2 text-[13px]">
           <span className="size-2 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
@@ -424,7 +434,7 @@ export default function Timeline() {
         <AnimatePresence>
           {results && (view === "timeline" || view === "insights") && <Results data={results} onPick={pick} onClose={() => setResults(null)} />}
         </AnimatePresence>
-        {view === "help" ? <Help /> : view === "settings" ? <Settings /> : view === "memory" ? <Memory /> : view === "insights" ? (
+        {view === "help" ? <Help /> : view === "settings" ? <Settings key={page} open={page} onNews={() => setNews("asked")} /> : view === "memory" ? <Memory /> : view === "insights" ? (
           <Insights data={ins} loading={insLoading} onJump={jump} onDay={(d) => load(d)} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col pt-4">
