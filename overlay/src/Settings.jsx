@@ -20,8 +20,10 @@ const ago = (ms) => {
 const PROFILES = [["lite", "Lite", Gauge, "Lighter speech on the processor, no webcam"],
   ["balanced", "Balanced", Sparkles, "Best speech, on the GPU if there is one"], ["full", "Full", Zap, "Adds local AI: search by meaning"]];
 const BRAINS = [["gemini", "Gemini", "Google's free tier. Google may review free-tier questions.", "https://aistudio.google.com/apikey"],
-  ["nvidia", "NVIDIA", "Free. Answers when Gemini can't, or on its own.", "https://build.nvidia.com/settings/api-keys"],
-  ["openai", "OpenAI", "Paid, billed to your OpenAI account.", "https://platform.openai.com/api-keys"]];
+  ["groq", "Groq", "Free and the quickest, about 50 steps a day with each model. It may keep logs for up to 30 days.", "https://console.groq.com/keys"],
+  ["nvidia", "NVIDIA", "Free. Its models come and go, and are slow at busy times.", "https://build.nvidia.com/settings/api-keys"],
+  ["openrouter", "OpenRouter", "Free models only, 50 requests a day. Their hosts may keep what you send.", "https://openrouter.ai/settings/keys"],
+  ["openai", "OpenAI", "Paid, billed to your OpenAI account, so I use it only if you say so.", "https://platform.openai.com/api-keys"]];
 const brainName = (id) => (BRAINS.find((b) => b[0] === id) || [0, "NVIDIA"])[1];
 const DAYS = [[7, "7 days"], [14, "14"], [30, "30"], [90, "90"], [365, "1 year"], [0, "Always"]];
 const CAPS = [[5, "5 GB"], [10, "10"], [20, "20"], [50, "50"], [100, "100"], [200, "200"], [0, "No limit"]];
@@ -59,6 +61,25 @@ function Picks({ label, options, value, onPick }) {
 }
 
 const Title = ({ children }) => <h2 className="label mb-1 mt-8">{children}</h2>;
+
+// D88: who I'd ask right now, best first, from what each one did lately. The local model is last.
+function Order({ brain, reload }) {
+  const list = brain.order || [];
+  return (<>
+    <div className="mb-1 mt-8 flex items-center justify-between"><h2 className="label">Who I ask, in this order</h2>
+      <button type="button" disabled={brain.checking} onClick={reload} className="btn btn-ghost px-2.5 py-1 text-[12.5px]">
+        <RefreshCw size={12} className={brain.checking ? "animate-spin" : ""} /> {brain.checking ? "Checking" : "Check again"}</button></div>
+    {list.map((m, i) => (
+      <div key={m.provider + m.model} className="row-line flex items-baseline gap-3 py-2 text-[13px]">
+        <span className="w-4 text-right tabular-nums text-neutral-500">{i + 1}</span>
+        <span className={`min-w-0 truncate ${i ? "text-neutral-300" : "font-medium text-neutral-50"}`}>{m.model.replace(/^.*\//, "")}</span>
+        <span className="text-[12px] text-neutral-500">{m.provider === "local" ? "on this PC" : brainName(m.provider)}</span>
+        <span className="ml-auto text-[12px] tabular-nums text-neutral-400">{m.secs ? `${m.secs.toFixed(1)} s` : m.provider === "local" ? "if nobody else answers" : "not timed yet"}</span>
+      </div>))}
+    {!list.length && <p className="py-2 text-[13px] text-amber-200">Nobody can answer right now.</p>}
+    <p className="mt-3 text-[12px] leading-relaxed text-neutral-500">I look for new models once a day, time each one, and rest any that fails. If one is slow, I ask the next as well and take whichever answers first.</p>
+  </>);
+}
 
 // One provider's key. The page never gets a key back: only whether there is one, and where it lives.
 function KeyRow({ id, name, hint, url, where, role, onSave, action }) {
@@ -248,6 +269,13 @@ export default function Settings({ open = "", onNews }) {
       : withReport ? `Report sent; numbers for ${r.days} day(s) sent.` : `Sent the numbers for ${r.days} day(s).`, !!failed);
     if (failed && r.report_file) bridge?.openData(r.report_file.replace(/[\\/][^\\/]+$/, ""));
   };
+  const loadBrain = useCallback(() => bridge?.get("settings_brain").then((b) => b?.order && setS((x) => (x && !x.error ? { ...x, brain: b } : x))).catch(() => {}), []);
+  useEffect(() => {                                  // D88: a check takes a while; its results come in as they do
+    if (page !== "brain") return;
+    loadBrain();
+    const t = setInterval(loadBrain, 3000);
+    return () => clearInterval(t);
+  }, [page, loadBrain]);
   const change = async (changes) => {
     let r;
     try { r = await bridge?.api("settings", { changes }); } catch { r = null; }
@@ -297,9 +325,11 @@ export default function Settings({ open = "", onNews }) {
   if (!s) return <div className="flex flex-1 items-center justify-center text-neutral-500"><Loader2 className="animate-spin" size={18} /></div>;
   if (s.error) return <div className="p-8 text-[13px] text-neutral-500">Settings need Jimmy running.</div>;
   const st = s.settings || {}, keys = s.keys || {}, brain = s.brain || {};
-  const first = st.provider || brain.provider || "nvidia";
-  const backup = first === "gemini" && keys.nvidia ? "nvidia" : "";
-  const thinking = !!keys[first] || !!backup;
+  const best = (brain.order || [])[0];
+  const thinking = !!best;
+  const unused = st.brains_off || [];
+  const uses = (id) => !!keys[id] && (id === "openai" ? st.provider === "openai" : !unused.includes(id));
+  const setUse = (id, on) => change(id === "openai" ? { provider: on ? "openai" : "" } : { brains_off: on ? unused.filter((x) => x !== id) : [...unused, id] }).then(loadBrain);
   const cloudVoice = st.voice === "elevenlabs";
   const voiceName = cloudVoice ? st.eleven_voice_name || "George" : "Windows' voice";
   const parts = PARTS.filter(([k]) => s.bytes[k] > 0);
@@ -315,7 +345,7 @@ export default function Settings({ open = "", onNews }) {
   }[ph] || ph;
   const now = {
     start: login === null ? `v${upd?.version || "?"}` : login ? "With Windows" : "By hand",
-    brain: thinking ? brainName(keys[first] ? first : backup) : "No key", voice: cloudVoice ? voiceName : "Windows",
+    brain: thinking ? (best.provider === "local" ? "On this PC" : brainName(best.provider)) : "No key", voice: cloudVoice ? voiceName : "Windows",
     hearing: st.mic_device ? st.mic_device.replace(/\s*\(.*/, "") : "Windows' microphone", camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
     power: (PROFILES.find(([k]) => k === st.profile) || PROFILES[1])[1], share: st.share_stats ? "Numbers" : "Nothing",
   };
@@ -349,14 +379,14 @@ export default function Settings({ open = "", onNews }) {
     </>),
     brain: () => (<>
       <Hero tint={tint} sub={thinking ? "Only your question and the few lines it needs leave this PC. Keys are encrypted for your Windows account and never shown again."
-        : "I still capture and search without a key, but I can't explain what I find. Add one below; Gemini and NVIDIA are free."}>
-        {thinking ? <>I think with <b>{brainName(keys[first] ? first : backup)}</b>{backup && keys[first] ? <>, and <b>NVIDIA</b> when it can&rsquo;t.</> : "."}</> : <>I have <b>no key</b> to think with.</>}</Hero>
+        : "I still capture and search without a key, but I can't explain what I find. Add one below; all but OpenAI are free."}>
+        {thinking ? <>I pick <b>whoever answers best</b>.</> : <>I have <b>no key</b> to think with.</>}</Hero>
       {BRAINS.map(([id, name, hint, url]) => (
         <KeyRow key={id} id={id} name={name} hint={hint} url={url} where={keys[id]} onSave={saveKey}
-          role={id === first ? "First" : id === backup ? "Backup" : ""}
-          action={keys[id] && id !== first && <button type="button" className="btn btn-ghost px-2.5 py-1.5 text-[12.5px]" onClick={() => change({ provider: id })}>Use first</button>} />
+          role={brain.refused?.[id] ? "Key refused" : keys[id] && !uses(id) ? "Not used" : ""}
+          action={keys[id] && <button type="button" className="btn btn-ghost px-2.5 py-1.5 text-[12.5px]" onClick={() => setUse(id, !uses(id))}>{uses(id) ? "Don't use" : "Use it"}</button>} />
       ))}
-      {brain.model && <p className="mt-4 text-[12px] text-neutral-500">Running now: {brain.model}</p>}
+      <Order brain={brain} reload={() => bridge?.api("settings_brain", {}).then(loadBrain)} />
     </>),
     voice: () => (<>
       <Hero tint={tint} figure={<Logo size={92} mood={busy === "voice" ? "working" : "idle"} glow={false} />}

@@ -44,6 +44,7 @@ the product and deserves to be built against real captured data.
 
 | Module | Responsibility | Notable choice |
 |---|---|---|
+| `jimmy/pool.py` | which model answers (D88) | asks each provider what it has, times each model, rests failures, local last; no HTTP of its own; `data/models.json` holds names and numbers |
 | `jimmy/llm.py` | the only LLM client | one reused httpx client (warm connection); streams; strips `<think>`; 3 attempts, never retries mid-stream. D54: three providers (NVIDIA, OpenAI, Gemini), a model goes to its own provider by id (`for_model`); on Gemini's free tier the default client carries an NVIDIA `backup` that answers in the same call when Gemini can't, until its quota is back |
 | `jimmy/tts.py` | ElevenLabs, the optional voice (D85) | the user's key; returns PCM that SAPI plays, so there is one audio path; any failure falls back to Windows' voice |
 | `jimmy/memory.py` | remembered facts + chat turns | its own SQLite file so capture retention can never prune memory; `fts_query` quotes every term |

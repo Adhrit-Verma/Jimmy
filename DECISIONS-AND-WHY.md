@@ -3393,3 +3393,46 @@ the sound stays in memory, and it is not training a model. Considered and droppe
 as extra names (they are real words), and a trained wake-word model (needs hours of recordings).
 
 Not measured: a real voice on real microphones. The levels are from synthetic ones.
+
+---
+
+## D88 — The model is picked from what's true now, not from a list in the code (2026-12-24)
+
+The owner: "maximize Spotify and play the song" only got "thinking and thinking". Then: "it should be able to go through
+every option available and then resort back to local".
+
+**From the decision log.** That request waited 45 s and failed. `qwen/qwen4-35b-a3b` (NVIDIA) hung; its fallback,
+nemotron-3-ultra, answered 404 and by D43's rule was replaced by the next model: the same qwen. A Gemini request that
+evening had failed the same way across both providers. A list of model names in the code goes stale in weeks (D43, D58,
+D73, D76, D86 are all repairs of it).
+
+**Measured that evening**, the real agent step (3,700 tokens in), 4 calls each: 3.5 Flash-Lite 2.4-4.7 s, 3.1 Flash-Lite 1.9-5.4 s,
+Gemini 4 Hydrogen and 4 Helium 3.8-8.6 s with a 503 each, Gemini Helium 4-5 s then 503 and 429, 3.6 Flash (our fallback) 13-22 s, 3.8 Flash
+0 of 4. With the development copy's NVIDIA key every call said 403 while the public model list still loaded; whether the
+installed copy's key does too isn't known (its log shows timeouts, not 403).
+
+**`jimmy/pool.py`.** Each provider with a key is asked daily which models it has. New ones get one invented request with one right answer
+(is it there, does it call tools, how fast). Every real call updates its usual time and failures (`models.json`, names
+and numbers). The order is by expected seconds, neighbours from different providers. A failing model rests by the kind
+of failure: 429 as long as the provider says, 503 or a timeout 20 s doubling, 404 three days, two 401/403s the whole
+provider. An agent step asks the next model after 1.8 times the first one's usual time (1.5-4 s), three cloud models at most at
+once, and the local Qwen after 9 s. A chat answer goes down the same order.
+
+**Money.** OpenAI only when chosen; OpenRouter only `:free`; Google only the families its price page calls free of charge
+(flash, helium, hydrogen), since a key may have billing on. A new free Google family must be added by hand: the one name list left.
+
+**Privacy.** Every saved key is used now, not only the first: the same few lines may go to any of them. "Don't use"
+switches one off. Screenshots still go only to NVIDIA's vision models (D54).
+
+**Free providers, from their own pages.** Groq: 10 requests a minute, 100 a day, 8K tokens a minute, 200K a day, per model: about
+two steps a minute and 50 a day each, so it's a quick first choice, not the only one (blogs still say 1,000 a day). Cerebras: no
+free tier now, $5 of credit with a payment method; left out. Groq and OpenRouter are built from their documentation and
+**not measured**: there was no key.
+
+**No model at all** (`direct.py`): maximize / minimize / restore an app, and play / pause / next / previous. The player's button is the lowest one with
+that exact name; `policy.sure` lets only that button pass without asking.
+
+**Result.** The 8 whole tasks on Gemini alone, overloaded that evening: 8 of 8, 78 s.
+
+`backup`, `_chain` and `_trip` in `llm.py` now run only with a model named by hand (`JIMMY_MODEL`) or `JIMMY_POOL=0`, which is how the older suites
+prove them. They can go once those suites are moved over.

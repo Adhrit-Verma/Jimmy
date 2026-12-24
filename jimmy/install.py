@@ -73,7 +73,8 @@ SECRETS = DATA / "secrets.bin"
 DEFAULTS = {"profile": "balanced", "retention_days": 30, "storage_cap_gb": 20, "webcam": True,
             "local_ai": False, "voice": "sapi",        # D85: or "elevenlabs", with the user's key
             "eleven_voice": "", "eleven_voice_name": "", "start_with_windows": True, "gpu_release_away_s": 600,
-            "provider": "", "whisper_model": "", "whisper_device": "",   # "" = the code's default
+            "provider": "", "brains_off": [],      # D88: providers not to use though there's a key
+            "whisper_model": "", "whisper_device": "",   # "" = the code's default
             "auto_update": True, "camera_index": 0,                    # D64: the overlay's updater reads it
             "camera_mode": "idle", "mic_device": "",                  # D86: "" = Windows' default microphone
             "encrypt_captures": True,                                 # D82: jimmy/vault.py

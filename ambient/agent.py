@@ -38,6 +38,7 @@ SCREEN_MAX = 70               # numbered controls shown to the model; the rest v
 # user hears that the model is slow, and the step gives up at SLOW_GIVE_UP_S.
 STEP_TIMEOUT_S = 5.0           # D76: was 8; healthy steps take 1-2.5 s
 SLOW_GIVE_UP_S = 45.0
+LOCAL_AFTER_S = 9.0            # D88: no cloud model has answered by then: the local one is asked too
 REJECT_S = 120                # D45: a control you said no to isn't proposed again for this long
 
 SYSTEM = """You are Jimmy, an assistant that lives on the user's Windows laptop. You see
@@ -520,6 +521,7 @@ class Task:
     acts: int = 0                  # D45: screen actions done under the approved plan
     pending_at: float = 0.0        # D45: when the pending question or approval was asked
     last_index: int = 0            # D45: the control last pointed at (find_controls looks near it)
+    player: object = None          # D88: the player's own Play/Pause/Next button, found in code for "play the song"
     last_said: str = ""            # D45: what the last action reported
     extra_tools: set = field(default_factory=set)      # D48: added by more_tools
     tool_text: str = ""            # D48: the words tools are picked from (request + recent turns)
@@ -619,8 +621,10 @@ class Agent:
         from . import direct
         pieces = [x.strip(" .") for x in direct._SPLIT.split(question) if x.strip(" .")]
         self.task.order = pieces if len(pieces) >= 3 else []
-        if config.DIRECT_ACTIONS and targets:
-            self.task.direct = direct.parts(question)
+        if config.DIRECT_ACTIONS:
+            plain = direct.parts(question)
+            if targets or (plain and plain[0]["do"] in ("window", "media", "app")):       # these need no control here
+                self.task.direct = plain
         self.task.where = " ".join(str(x) for x in self.env["window"]()[:2])
         # D48: tools follow the request and the last turns ("and delete it" after a list)
         self.task.tool_text = f"{question}\n{self.env['conversation']()}"
@@ -846,6 +850,21 @@ class Agent:
         elif ok and todo[i]:
             p = todo[i]
             step = direct.next_call(p, t.targets)
+            if p["do"] in ("window", "media"):                # D88: "maximize Spotify and play the song"
+                name = "Spotify" if p["do"] == "media" else p["name"]
+                there = next((a for a in self.env.get("open_apps", lambda: [])()
+                              if direct._words(a) and set(direct._words(name)) <= set(direct._words(a))), None)
+                if p["do"] == "window":
+                    step = ("window_state", {"name": there, "state": p["value"]}) if there else None
+                elif there and not self.env["window"]()[0].lower().startswith("spotify") and t.placed != i:
+                    step, t.placed, t.going_on = ("focus_window", {"name": there}), i, True      # then look for its button
+                    i -= 1
+                elif there:
+                    t.targets = reading_order(self.env["controls"]())
+                    step = direct.player_call(p["name"], t.targets)
+                    if step and step[0] == "done" and i + 1 < len(todo):
+                        step = None
+                    t.player = t.targets[step[1]["id"] - 1] if step and step[0] == "click" else None
             if step is None and p["do"] == "app":
                 low = lambda s: re.sub(r"[^a-z0-9]", "", s.lower()).removeprefix("google")  # noqa: E731
                 there = next((a for a in self.env.get("open_apps", lambda: [])() if low(a) == low(p["name"])), None)
@@ -959,14 +978,30 @@ class Agent:
                 results.put((model, False, exc))
 
         many = getattr(self.llm, "tool_fallbacks", None)     # D51: the cloud's second, then local
-        if many is not None:
+        pooled = getattr(self.llm, "tool_order", lambda: None)()      # D88: best first, from what's measured
+        if pooled is not None:
+            if not pooled:
+                raise RuntimeError("no model can answer right now")
+            order = pooled
+        elif many is not None:
             order = [None] + list(many())
         else:
             fallback = getattr(self.llm, "tool_fallback", lambda: None)()
             order = [None] + ([fallback] if fallback else [])
         launched, running, err = 0, 0, None
         t0 = time.monotonic()
-        next_at, slow, said_slow = t0 + STEP_TIMEOUT_S, False, False
+        slow, said_slow = False, False
+        # D88: how long this model usually takes decides when the next is asked as well; and with every
+        # cloud model slow, the local one is asked after LOCAL_AFTER_S instead of never.
+        wait = lambda: self.llm.patience(order[launched - 1]) if pooled else STEP_TIMEOUT_S  # noqa: E731
+        def held() -> bool:
+            """The next in line has to wait: the local one for the cloud, and a fourth cloud one for a place."""
+            if pooled and running and time.monotonic() - t0 > LOCAL_AFTER_S:
+                if str(order[-1]).startswith("local:"):
+                    order.insert(launched, order.pop())           # its turn, whoever else is left
+                    return False
+                return running >= 3
+            return bool(running and (str(order[launched]).startswith("local:") or (pooled and running >= 3)))
 
         def launch() -> None:
             nonlocal launched, running
@@ -974,6 +1009,7 @@ class Agent:
             launched, running = launched + 1, running + 1
 
         launch()
+        next_at = t0 + wait()
         while True:
             if self.cancelled:
                 return None, None, slow
@@ -984,10 +1020,12 @@ class Agent:
                 if now < next_at:
                     continue
                 slow = True
-                if launched < len(order) and not (running and str(order[launched]).startswith("local:")):
+                if launched < len(order) and not held():
                     print(f"[agent] step slow ({now - t0:.0f} s): also asking {order[launched]}")
                     launch()
-                    next_at = now + STEP_TIMEOUT_S
+                    next_at = now + wait()
+                elif pooled and launched < len(order):
+                    next_at = now + 0.5                  # the local one's turn comes soon
                 elif not said_slow:
                     said_slow = True
                     self.env.get("slow", lambda: None)()
@@ -1000,9 +1038,9 @@ class Agent:
             if ok:
                 return val, model, slow
             err = err or val               # the first failure is the one worth telling
-            if launched < len(order) and not (running and str(order[launched]).startswith("local:")):
+            if launched < len(order) and not held():
                 launch()                       # the first failed outright: the fallback, now
-                next_at = time.monotonic() + STEP_TIMEOUT_S
+                next_at = time.monotonic() + wait()
             elif running == 0:
                 raise err
 

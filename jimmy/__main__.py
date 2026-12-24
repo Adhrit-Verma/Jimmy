@@ -90,6 +90,10 @@ def _doctor() -> int:
             "no NVIDIA_API_KEY: when the free quota runs out, Jimmy can't answer until midnight Pacific")
         print("  note  free tier     Google may have reviewers read free-tier input (screen text you ask about)."
               + ("" if config.GEMINI_SCREENSHOTS else " Screenshots stay with NVIDIA (JIMMY_GEMINI_SCREENSHOTS=1 sends them)."))
+    if config.POOL:                            # D88: what really answers
+        from .llm import pool
+        for x in pool().view()["order"]:
+            print(f"  brain {x['provider']}: {x['model']}" + (f", usually {x['secs']} s" if x["secs"] else ", not timed yet"))
     if key:
         llm = LLM(key)
         try:

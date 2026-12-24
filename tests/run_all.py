@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +15,8 @@ SUITES = sorted(HERE.glob("test_*.py"))
 
 
 def run(path: Path) -> tuple[str, int, str]:
-    p = subprocess.run([sys.executable, str(path)], capture_output=True, text=True, encoding="utf-8",
+    p = subprocess.run([sys.executable, str(path)], env={**os.environ, "JIMMY_POOL": "0"},      # D88: never the real providers
+                       capture_output=True, text=True, encoding="utf-8",
                        errors="replace", cwd=HERE.parent, timeout=900)
     out = p.stdout + p.stderr
     # D71: some suites catch each failure, print "FAIL  name" and still exit 0; stage 13 failed

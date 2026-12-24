@@ -213,10 +213,13 @@ def test_the_voice_setting_applies_at_once():
     assert isinstance(b._voice.cloud, tts.ElevenLabs) and b._voice.cloud.voice == "abc"
     r = b._change_settings({"changes": {"voice": "sapi"}})
     assert b._voice.cloud is None and r["restart"] is False
-    assert b._change_settings({"changes": {"provider": "nvidia"}})["restart"] is True
+    asked = []
+    b._check_brain = asked.append                    # D88: which providers to use applies from the next request
+    assert b._change_settings({"changes": {"brains_off": ["nvidia"]}})["restart"] is False and len(asked) == 1
+    assert b._change_settings({"changes": {"profile": "lite"}})["restart"] is True
     os.environ.pop("JIMMY_OVERLAY_EXE", None)
     assert "error" in b._restart(), "a copy started by hand isn't stopped with nothing to start it again"
-    print("ok  the voice changes from the next sentence; the brain's order needs a restart")
+    print("ok  the voice changes from the next sentence; so do the providers; the profile needs a restart")
 
 
 if __name__ == "__main__":

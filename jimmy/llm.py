@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+import threading
 import time
 import weakref
 from typing import Iterator
@@ -19,6 +21,9 @@ from . import config
 
 
 class LLMError(RuntimeError):
+    retry_after: float | None = None       # D88: seconds, when the provider said
+    daily = False                          # a daily quota is used up
+
     def __init__(self, msg: str = "", status: int | None = None):
         super().__init__(msg)
         self.status = status               # D54: the HTTP status, when there was one
@@ -76,7 +81,7 @@ def check_key(provider: str, key: str, transport: httpx.BaseTransport | None = N
         with httpx.Client(transport=transport, timeout=12, headers={"Authorization": f"Bearer {key}"}) as c:
             r = c.post(f"{url}/chat/completions", json={"model": config.NVIDIA_TOOLS_MODEL, "max_tokens": 1,
                                                         "messages": [{"role": "user", "content": "hi"}]}) \
-                if provider == "nvidia" else c.get(f"{url}/models")
+                if provider == "nvidia" else c.get(f"{url}/{'key' if provider == 'openrouter' else 'models'}")   # its list is public
     except httpx.HTTPError as exc:
         return None, f"couldn't reach it ({type(exc).__name__})"
     if r.status_code in (401, 403) or (r.status_code == 400 and "api key" in r.text.lower()):
@@ -91,6 +96,61 @@ def rekey() -> None:
     """D85: a key changed in Settings: every running client takes it now, without a restart."""
     for c in list(_CLIENTS):
         c._take_key()
+    if _POOL:
+        _POOL.reset()
+
+
+_POOL = None
+_POOL_LOCK = threading.Lock()
+
+
+def pool():
+    """D88: the one pool of models, shared by every default client."""
+    global _POOL
+    with _POOL_LOCK:
+        if _POOL is None:
+            from .pool import Pool
+            _POOL = Pool(_pool_client, _pool_listing, pool_providers, _pool_local)
+        return _POOL
+
+
+def pool_providers() -> list[str]:
+    """Every provider with a key, but the ones switched off. OpenAI costs money, so only when it was chosen."""
+    from . import install
+    s = install.settings()
+    chosen = os.environ.get("JIMMY_PROVIDER") or s["provider"]
+    return [p for p, (_, env) in config.ENDPOINTS.items()
+            if p not in (s["brains_off"] or []) and (p != "openai" or chosen == "openai") and api_key(env)]
+
+
+def _pool_client(provider: str, model: str) -> "LLM":
+    if provider == "local":
+        return LLM(key="ollama", model=model, base_url=config.LOCAL_BASE_URL, attempts=1, read_timeout_s=config.POOL_LOCAL_S)
+    url, env = config.ENDPOINTS[provider]
+    c = LLM(key=api_key(env) or "", model=model, base_url=url, attempts=1, read_timeout_s=config.POOL_ANSWER_S)
+    c.first_word_s = config.POOL_FIRST_WORD_S
+    c.fallbacks, c.tools_model, c.backup = [], None, None      # one model, one try: the pool decides who's next
+    return c
+
+
+def _pool_listing(provider: str) -> list[str]:
+    url, env = config.ENDPOINTS[provider]
+    r = httpx.get(f"{url}/models", headers={"Authorization": f"Bearer {api_key(env)}"}, timeout=15)
+    r.raise_for_status()
+    if provider == "openai":
+        return [m for m in (config.MODEL, "gpt-6-luna", "gpt-5.4-nano") if m.startswith("gpt-")]     # paid: only the tested ones
+    return [m["id"].removeprefix("models/") for m in r.json()["data"]
+            if provider != "openrouter" or "tools" in (m.get("supported_parameters") or [])]
+
+
+def _pool_local() -> str | None:
+    """The local model for when no cloud one answers: the tested one if it's pulled, else the cards'."""
+    try:
+        r = httpx.get(config.LOCAL_BASE_URL.removesuffix("/v1") + "/api/tags", timeout=3)
+        have = {m["name"].removesuffix(":latest") for m in r.json()["models"]}
+    except (httpx.HTTPError, ValueError, KeyError):
+        return None
+    return next((m for m in (config.LOCAL_TOOLS_MODEL, config.LOCAL_MODEL) if m and m in have), None)
 
 
 def endpoint_for(model: str) -> str:
@@ -185,7 +245,11 @@ class LLM:
         self.base_url = base_url.rstrip("/")
         self.openai = "api.openai.com" in self.base_url
         self.gemini = "generativelanguage.googleapis.com" in self.base_url
+        self.plain = any(h in self.base_url for h in ("api.groq.com", "openrouter.ai"))      # D88
+        self.first_word_s: float | None = None
         self._transport = transport
+        # D88: the default client asks the pool; one made for a model, a key or a test asks its own.
+        self.pool = pool() if default and config.POOL and transport is None and key is None else None
         self._client: httpx.Client | None = None
         # D54: the default client on a free tier gets the other provider as its backup.
         self.backup: LLM | None = None
@@ -215,6 +279,8 @@ class LLM:
 
     @property
     def configured(self) -> bool:
+        if self.pool:
+            return bool(pool_providers() or self.pool.local)
         return bool(self.key) or bool(self.backup and self.backup.key)
 
     def _route(self) -> "LLM | None":
@@ -253,6 +319,9 @@ class LLM:
         ignored: the real call reports them."""
         if not self.configured:
             return
+        if self.pool:                          # D88: whoever would be asked first; also starts the daily round
+            best = next((m for m in self.pool.order() if not m.startswith("local:")), None)
+            return self.pool.client(best).warm() if best else None
         try:
             self._http().get("/models", timeout=httpx.Timeout(10, connect=5))
         except Exception:
@@ -274,6 +343,9 @@ class LLM:
             return {"model": self.model, "messages": messages, "stream": stream,
                     "max_completion_tokens": max_tokens + (2000 if think else 0),
                     "reasoning_effort": config.REASONING_EFFORT if think else "none"}
+        if self.plain:                         # D88: strict about unknown fields; gpt-oss always thinks a little
+            return {"model": self.model, "messages": messages, "stream": stream, "temperature": temperature,
+                    "max_tokens": max_tokens + 500, **({"reasoning_effort": "low"} if "gpt-oss" in self.model else {})}
         return {"model": self.model, "messages": messages, "stream": stream,
                 "max_tokens": max_tokens, "temperature": temperature,
                 "chat_template_kwargs": {"enable_thinking": think, "thinking": think}}
@@ -304,12 +376,23 @@ class LLM:
     @staticmethod
     def _fail(resp: httpx.Response) -> LLMError:
         try:
-            detail = resp.read().decode("utf-8", "replace")[:300]
+            whole = resp.read().decode("utf-8", "replace")
+            detail = whole[:300]
         except Exception:
-            detail = ""
+            whole = detail = ""
         hint = {401: f" (is {config.API_KEY_ENV} correct?)", 403: " (key lacks access to this model?)",
                 404: " (model id wrong? JIMMY_MODEL)", 410: " (model retired: set JIMMY_MODEL)", 429: " (rate limited)"}.get(resp.status_code, "")
-        return LLMError(f"LLM HTTP {resp.status_code}{hint}: {detail}", resp.status_code)
+        exc = LLMError(f"LLM HTTP {resp.status_code}{hint}: {detail}", resp.status_code)
+        if resp.status_code == 429:            # D88: how long, in the header (Groq) or the body (Google)
+            m = re.search(r'retryDelay"?\s*:\s*"?([\d.]+)', whole)
+            try:
+                exc.retry_after = float(resp.headers.get("retry-after") or (m[1] if m else 0)) or None
+            except ValueError:
+                pass
+            exc.daily = bool(re.search(r"per ?day|daily", whole, re.I))
+            if exc.daily:
+                exc.retry_after = max(exc.retry_after or 0, 3600.0)
+        return exc
 
     def _gone(self, resp: httpx.Response, body: dict) -> bool:
         """D43: a retired model (404/410) gives way to the next one, for the rest of
@@ -390,6 +473,8 @@ class LLM:
         free tier's gemini-3.8-flash took 25-107 s or timed out; Jimmy must not go silent
         that long. The first word within GEMINI_FIRST_WORD_S; a whole answer within
         GEMINI_ANSWER_S. Without a backup, the client's own timeout."""
+        if self.first_word_s and stream:       # D88
+            return {"timeout": httpx.Timeout(self.first_word_s, connect=config.CONNECT_TIMEOUT_S)}
         if self.backup is None:
             return {}
         return {"timeout": httpx.Timeout(config.GEMINI_FIRST_WORD_S if stream else config.GEMINI_ANSWER_S,
@@ -423,6 +508,8 @@ class LLM:
     def chat(self, messages: list[dict], *, max_tokens: int = config.MAX_TOKENS,
              temperature: float = config.TEMPERATURE, thinking: bool | None = None) -> str:
         """The whole answer at once. `thinking` overrides config.THINKING for this call."""
+        if self.pool:
+            return self.pool.first(lambda c: c.chat(messages, max_tokens=max_tokens, temperature=temperature, thinking=thinking))
         if (b := self._route()) is not None:
             return b.chat(messages, max_tokens=max_tokens, temperature=temperature, thinking=thinking)
         self._require_key()
@@ -437,6 +524,13 @@ class LLM:
         if not self._trip(last):
             raise last
         return self.backup.chat(messages, max_tokens=max_tokens, temperature=temperature, thinking=thinking)
+
+    def tool_order(self) -> list[str] | None:
+        """D88: the models an agent step may ask, best first, the local one last. None: no pool."""
+        return self.pool.order() if self.pool else None
+
+    def patience(self, model: str) -> float:
+        return self.pool.patience(model)
 
     def tool_fallback(self) -> str | None:
         """D45: the second model an agent step asks when the first is too slow: the
@@ -460,6 +554,9 @@ class LLM:
         format) or `content`. Thinking off: measured on nemotron-3-super with it on,
         tool calls came back empty; off, 0.5-1.8 s and a sensible first step.
         `model` (D45): this step on another model (tool_fallback), when the first is slow."""
+        if self.pool:                          # D88
+            go = lambda c: c.chat_tools(messages, tools, max_tokens=max_tokens, temperature=temperature)  # noqa: E731
+            return self.pool.one(model, go) if model else self.pool.first(go)
         if model and model.startswith("local:"):
             name = model.removeprefix("local:")       # D51: the step on local Ollama
             local = _LOCAL_TOOLS.get(name) or _LOCAL_TOOLS.setdefault(name, local_llm(name))
@@ -521,6 +618,10 @@ class LLM:
                     temperature: float = config.TEMPERATURE) -> Iterator[str]:
         """The answer token by token. A plain function, not a generator, so a
         missing key raises here rather than on first iteration."""
+        if self.pool:
+            if not self.configured:
+                raise LLMError("no API key: add one in Settings, Brain")
+            return self.pool.stream(lambda c: c.chat_stream(messages, max_tokens=max_tokens, temperature=temperature))
         if (b := self._route()) is not None:
             return b.chat_stream(messages, max_tokens=max_tokens, temperature=temperature)
         self._require_key()

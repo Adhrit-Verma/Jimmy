@@ -23,6 +23,10 @@ _NOT_PLAIN = re.compile(r"\b(?:not|don'?t|never|unless|if|except|without|instead
 _VAGUE = {"it", "this", "that", "them", "one", "all", "everything", "first", "second", "third", "last", "next", "there"}
 _PLACE = r"(?:(?:in|on|under|inside)\s+(?:the\s+)?(?P<{0}>[\w ]{{2,30}}?)(?:\s+(?:tab|section|page|settings))?)"
 _VERBS = (
+    ("window", re.compile(r"^(?P<w>maximi[sz]e|minimi[sz]e|restore)\s+(?:the\s+)?(?P<x>[\w .+-]{2,30}?)(?:\s+(?:app|window))?$", re.I)),   # D88
+    ("media", re.compile(r"^(?:(?P<play>play|resume|unpause|start)|(?P<pause>pause|stop)|(?P<next>next|skip)|(?P<prev>previous))"
+                         r"(?:\s+(?:the|my|this|current|next|previous))*\s*(?P<x>songs?|music|tracks?|playback|spotify|playing)"
+                         r"(?:\s+(?:on|in)\s+spotify)?$", re.I)),
     ("on", re.compile(r"^(?:turn|switch)\s+on\s+(?P<x>.+)$|^(?:enable|tick|check)\s+(?P<y>.+)$|^(?:turn|switch)\s+(?P<z>.+?)\s+on$", re.I)),
     ("off", re.compile(r"^(?:turn|switch)\s+off\s+(?P<x>.+)$|^(?:disable|untick|uncheck)\s+(?P<y>.+)$|^(?:turn|switch)\s+(?P<z>.+?)\s+off$", re.I)),
     ("pick", re.compile(r"^(?:select|choose|pick)\s+(?P<x>.+)$", re.I)),
@@ -52,6 +56,14 @@ def parse(part: str) -> dict | None:
         if not m:
             continue
         d = m.groupdict()
+        if do == "window":
+            state = {"max": "maximize", "min": "minimize", "res": "restore"}[d["w"][:3].lower()]
+            return None if set(_words(d["x"])) <= _VAGUE else {"do": do, "name": d["x"], "value": state, "place": "", "text": part.strip()}
+        if do == "media":
+            want = next(k for k in ("play", "pause", "next", "prev") if d.get(k))
+            if want == "play" and re.search(r"\b(?:next|previous)\b", text, re.I):
+                want = "next" if "next" in text.lower() else "prev"
+            return {"do": do, "name": want, "value": "", "place": "", "text": part.strip()}
         name = next((d[k] for k in ("x", "y", "z") if d.get(k)), "")
         if not place and do != "to":
             at = re.search(r"\s+" + _PLACE.format("q") + "$", name, re.I)
@@ -131,6 +143,22 @@ def next_call(part: dict, targets: list) -> tuple[str, dict] | None:
         t = _named(name, live, lambda t: t.can & {"invoke", "select"} and "toggle" not in t.can)
         return call("click", t) if t else None
     return None
+
+
+_PLAYER = {"play": ("play", "resume"), "pause": ("pause",), "next": ("next", "skip forward", "next track"),
+           "prev": ("previous", "skip back", "previous track")}
+
+
+def player_call(want: str, targets: list) -> tuple[str, dict] | None:
+    """The player's own button: the lowest one with exactly that name (a playlist has a "Play" too,
+    higher up). "done" when it's playing already."""
+    def lowest(names):
+        hits = [t for t in targets if t.enabled and "invoke" in t.can and t.name.strip().lower() in names]
+        return max(hits, key=lambda t: t.rect[1], default=None)
+    t, other = lowest(_PLAYER[want]), lowest(_PLAYER[{"play": "pause", "pause": "play"}.get(want, want)])
+    if want in ("play", "pause") and other and (t is None or other.rect[1] > t.rect[1]):
+        return "done", {"summary": "It's already playing." if want == "play" else "It's already paused."}
+    return ("click", {"id": targets.index(t) + 1, "name": t.name}) if t else None
 
 
 def tab_call(place: str, targets: list) -> tuple[str, dict] | None:

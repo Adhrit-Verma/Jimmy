@@ -81,7 +81,7 @@
   <h2>Storage and limits</h2>
   <p>Open the timeline (<strong>Ctrl + Alt + T</strong>) and choose the <strong>Settings</strong> tab. It shows what Jimmy uses, and lets you set how many days to keep (30 by default) and a size cap (20 GB by default). The oldest whole days go first, never today. You can also change the profile, clear caches and choose whether Jimmy starts with Windows.</p>
   <p><strong>Uninstalling</strong> (Windows Settings → Apps) removes Jimmy and its Python, and asks before deleting your data.</p>
-  <p><strong>Settings → Brain</strong> adds, replaces or removes your Gemini, NVIDIA or OpenAI key. <strong>Settings → Voice</strong> can give Jimmy an ElevenLabs voice: make a key in your ElevenLabs account with Text to Speech, and Voices set to Read, then pick a voice. The sentences Jimmy says then go to ElevenLabs.</p>
+  <p><strong>Settings → Brain</strong> adds, replaces or removes your keys for Gemini, Groq, NVIDIA, OpenRouter (all with free models) and OpenAI (paid). Jimmy uses every key that's there, asks the quickest model that works, and shows the order; <strong>Don't use</strong> switches a provider off. <strong>Settings → Voice</strong> can give Jimmy an ElevenLabs voice: make a key in your ElevenLabs account with Text to Speech, and Voices set to Read, then pick a voice. The sentences Jimmy says then go to ElevenLabs.</p>
   <p>Settings also has the camera switch, <strong>Start with Windows</strong>, and <strong>Help improve Jimmy</strong> (off by default: daily numbers only, described on the <a href="/security/#leaves">security page</a>).</p>
 </section>
 
@@ -283,7 +283,7 @@ ollama create qwen3-4b-instruct-8k -f Modelfile</pre></div>
     <li><strong>A source install keeps everything</strong>: the retention and size limits apply to the installed app. From source, captures grow by roughly 30–85 MB per active hour until you forget a span.</li>
     <li><strong>Hindi accuracy is not measured</strong> on real speech yet.</li>
     <li><strong>Canvas apps and video</strong> give no text unless you install Windows OCR, and the vision models a free key can reach describe pictures less exactly than a window's text.</li>
-    <li><strong>Gemini 3.8 Flash on the free tier</strong> was often unavailable when measured; Jimmy falls back to 3.5 Flash-Lite and then NVIDIA.</li>
+    <li><strong>Gemini 3.8 Flash on the free tier</strong> was often unavailable when measured; Jimmy times every model it can use and asks the quickest that works.</li>
   </ul>
 </section>
 </div>

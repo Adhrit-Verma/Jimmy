@@ -142,6 +142,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage28.py  # 6 checks: D85 keys from Settings, ElevenLabs, the startup switch's real states
 .\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
 .\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
+.\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
 .\.venv\Scripts\python.exe -u tests\eval_speech.py --show  # D86: word errors on synthetic voices in four rooms (~2 min alone on the GPU)
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
@@ -212,6 +213,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/plugin.py` | the ambient layer as a Jimmy plugin: time phrases → bounded search + activity; D39 `date_range` (months, day ranges) for forgetting. |
 | `jimmy/config.py` | core tunables: endpoint, model, context budget. |
 | `jimmy/llm.py` | **the only LLM client in the repo.** Streaming, one warm connection, `<think>` stripping. |
+| `jimmy/pool.py`, `tests/test_stage31.py` | D88: which model answers: found, timed and rested by itself, local last (`data/models.json`). Off with `JIMMY_MODEL` or `JIMMY_POOL=0`. |
 | `jimmy/vault.py` | D82: encryption at rest: `connect()` (the only way to open a database), `read`/`write` for screenshots, one-time conversion, the DPAPI-wrapped key. |
 | `jimmy/tts.py` | D85: ElevenLabs, the optional voice: one sentence → PCM, the account's voices, errors in plain words. `ambient/ask.py`'s `Voice.cloud` plays it, or Windows' voice does. |
 | `jimmy/memory.py` | Jimmy's memory (`data/jimmy.db`): remembered facts, chat turns, and the safe `fts_query`. |
@@ -697,6 +699,10 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **A full-screen window that takes clicks freezes Chromium apps under it** (D86): they think they're covered and stop
   drawing. Opacity doesn't help; `win.setShape` minus one corner pixel does. Keep `notch()` in `main.cjs`.
 - **Never call `pointerOverUi` outside `pointer.js`** (D86): an element that unmounts under the mouse sends no "leave".
+- **Don't add model names to fix a slow or retired model** (D88): the pool finds them. `[brain]` lines in `jimmy.log` and
+  Settings → Brain say who is asked and why one rests. `config.MODEL` and `MODEL_FALLBACKS` are only for a model named by hand.
+- **NVIDIA's model list loads with a refused key** (D88): only a chat call proves a key.
+- **`run_all` sets `JIMMY_POOL=0`** (D88): a default `LLM()` in a test would otherwise ask the real providers.
 - **"Excluded" isn't "private"** (D87): Jimmy's own window is excluded from capture but must not pause the microphone.
 - **Whisper's spelling of one short word is a coin toss** (D87): "Jimmy" came back as "लोई". Use `Transcriber.name_score`.
 - **"Jimmy can't hear me": read `not used:` and `mic:` lines in `jimmy.log` first**, in the data folder of the *running*

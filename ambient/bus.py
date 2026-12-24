@@ -1173,7 +1173,7 @@ class ContextBus:
 
     # --- keys and the voice (D85) ------------------------------------------
     KEYS = {"gemini": "GEMINI_API_KEY", "nvidia": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY",
-            "elevenlabs": "ELEVENLABS_API_KEY"}
+            "elevenlabs": "ELEVENLABS_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 
     def _keys(self) -> dict:
         """Which keys there are and where each lives. Never a value, nor part of one."""
@@ -1185,7 +1185,18 @@ class ContextBus:
     @staticmethod
     def _brain() -> dict:
         from jimmy import config as jcfg
-        return {"provider": jcfg.PROVIDER, "model": jcfg.MODEL, "backup": jcfg.BACKUP_PROVIDER}
+        if not jcfg.POOL:                        # a model named by hand
+            return {"provider": jcfg.PROVIDER, "model": jcfg.MODEL, "order": [{"provider": jcfg.PROVIDER, "model": jcfg.MODEL}]}
+        from jimmy.core import pool
+        return pool().view()
+
+    def _check_brain(self, body: dict) -> dict:
+        """Settings → Brain → Check again (D88): ask every provider now, forgetting old failures."""
+        from jimmy import config as jcfg
+        if jcfg.POOL:
+            from jimmy.core import pool
+            pool().reset()
+        return self._brain()
 
     def _cloud_voice(self):
         return getattr(getattr(self, "_voice", None), "cloud", None)
@@ -1198,7 +1209,7 @@ class ContextBus:
             self._voice.cloud = tts.ElevenLabs(s["eleven_voice"]) if s["voice"] == "elevenlabs" else None
 
     # What each provider's keys start with: enough to catch the wrong key before it's sent anywhere.
-    KEY_STARTS = (("nvapi-", "nvidia", "an NVIDIA"), ("sk_", "elevenlabs", "an ElevenLabs"),
+    KEY_STARTS = (("nvapi-", "nvidia", "an NVIDIA"), ("gsk_", "groq", "a Groq"), ("sk-or-", "openrouter", "an OpenRouter"), ("sk_", "elevenlabs", "an ElevenLabs"),
                   ("AIza", "gemini", "a Gemini"), ("sk-", "openai", "an OpenAI"))
 
     def _save_key(self, body: dict) -> dict:
@@ -1281,8 +1292,9 @@ class ContextBus:
                 self._audio.reopen()
         if {"voice", "eleven_voice"} & set(changes):         # D85: from the next sentence
             self._set_voice()
-        restart = bool({"profile", "local_ai", "whisper_model", "whisper_device",
-                        "provider"} & set(changes))
+        if {"provider", "brains_off"} & set(changes):        # D88: from the next request
+            self._check_brain({})
+        restart = bool({"profile", "local_ai", "whisper_model", "whisper_device"} & set(changes))
         print(f"[settings] changed {sorted(changes)}" + ("; applies after a restart" if restart else ""))
         if self._api:
             self._api.publish({"type": "settings_changed", "restart": restart})
@@ -1350,7 +1362,8 @@ class ContextBus:
                                                "mode": config.CAMERA_MODE}),
              "capture": {"paused": paused, "curtain": bool(getattr(self, "_curtain", False)),
                          "frames": self.counters.frames},
-             "brain": {"model": getattr(llm, "model", "") or "", "online": bool(getattr(llm, "key", None)),
+             "brain": {"model": health.get("model") or getattr(llm, "model", "") or "",
+                       "online": bool(getattr(llm, "configured", getattr(llm, "key", None))),
                        "answered": health.get("model"), "answered_at": health.get("at"),       # D71
                        "error": health.get("error"), "error_at": health.get("error_at"),
                        "fallbacks": health.get("fallbacks", 0)}}
@@ -1575,6 +1588,7 @@ class ContextBus:
                                 "post_settings_restart": lambda b: self._restart(),
                                 "get_settings_hearing": lambda p: self._hearing(),        # D86
                                 "post_settings_model": self._model,
+                                "get_settings_brain": lambda q: self._brain(), "post_settings_brain": self._check_brain,     # D88
                                 "post_settings_voice_setup": self._voice_setup,           # D87
                                 "post_memory": lambda b: self._edit_memory(mem, b),
                                 # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)

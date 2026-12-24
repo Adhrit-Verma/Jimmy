@@ -409,8 +409,11 @@ function demoGet(route) {
   if (route === "settings_voices") return { voices: [{ id: "j", name: "Jimmy", mine: true, about: "a warm low baritone, composed" },
     { id: "g", name: "George", about: "male, british, warm" }, { id: "s", name: "Sarah", about: "female, american, confident" },
     { id: "d", name: "Daniel", about: "male, british, formal" }] };
+  const DEMO_BRAIN = { checking: false, refused: { nvidia: "it doesn't accept the key" }, order: [{ provider: "groq", model: "openai/gpt-oss-120b", secs: 0.7 },
+    { provider: "gemini", model: "gemini-3.1-flash-lite", secs: 1.3 }, { provider: "groq", model: "qwen/qwen3.8-27b", secs: 0.9 }, { provider: "gemini", model: "gemini-3.5-flash-lite", secs: 2.4 }, { provider: "local", model: "qwen3-4b-instruct-8k", secs: null }] };
+  if (route === "settings_brain") return DEMO_BRAIN;
   if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, can_restart: true, voice_error: "",
-    keys: { gemini: "jimmy", nvidia: "windows", openai: "", elevenlabs: "jimmy" }, brain: { provider: "gemini", model: "gemini-3.5-flash-lite" }, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
+    keys: { gemini: "jimmy", nvidia: "windows", groq: "jimmy", openrouter: "", openai: "", elevenlabs: "jimmy" }, brain: DEMO_BRAIN, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
     models: 1.6e9, runtime: 0.4e9, memory: 0.02e9, logs: 0.01e9 }, settings: { retention_days: 90, storage_cap_gb: 50, profile: "balanced",
     webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600,
       provider: "gemini", voice: "elevenlabs", eleven_voice: "j", eleven_voice_name: "Jimmy" } };

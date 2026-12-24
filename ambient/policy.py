@@ -163,6 +163,8 @@ def sure(name: str, args: dict, target, task) -> tuple[bool, list]:
         if not SEARCHY.search(target.name):
             return False, []                             # Enter in a chat box sends; typing there asks
         return len(boxes) == 1 or fit(said, target) >= config.AUTO_MIN_FIT, boxes[:3]
+    if name == "click" and target is getattr(task, "player", None):
+        return True, []                                  # D88: "play the song" is that button; pressing it again undoes it
     if ANY_ONE.search(said):
         return True, []                                  # D77: "any one you like": the choice is Jimmy's
     _MIN, AUTO_MARGIN = config.AUTO_MIN_FIT, config.AUTO_MARGIN

@@ -42,7 +42,9 @@ GEMINI = PROVIDER == "gemini"
 # endpoint its id names (llm.endpoint_for): "gemini-…" Google, "gpt-…" OpenAI, "org/…" NVIDIA.
 ENDPOINTS = {"nvidia": ("https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY"),
              "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
-             "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY")}
+             "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+             "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),                 # D88
+             "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY")}
 API_KEY_ENV = ENDPOINTS.get(PROVIDER, ENDPOINTS["nvidia"])[1]
 BASE_URL = os.environ.get("JIMMY_LLM_BASE_URL") or ENDPOINTS.get(PROVIDER, ENDPOINTS["nvidia"])[0]
 # OpenAI's reasoning, when a call asks for thinking (cards). Tool calls on Chat
@@ -103,13 +105,23 @@ VISION_MODELS = tuple(filter(None, (os.environ.get("JIMMY_VISION_MODEL"),
                                         # 2026-12-19: llama-3.2-11b-vision is retired (410). These two exist but
                                         # couldn't be measured: every picture call said 503 that day (D78).
                                         "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b")))))
-VISION_READ_TIMEOUT_S = 20.0
+VISION_READ_TIMEOUT_S = 10.0   # D88: was 20: three of them down cost 45 s before the text answered
 TEMPERATURE = 0.3
 MAX_TOKENS = 600
 CONNECT_TIMEOUT_S = 5.0
 READ_TIMEOUT_S = 60.0
 RETRY_STATUSES = {429, 502, 503, 504}
 RETRY_WAIT_S = 1.5
+
+# --- which model (D88) --------------------------------------------------------
+# The pool (jimmy/pool.py) picks among everything the saved keys can use. Off when a model or
+# endpoint is named by hand (JIMMY_MODEL), or with JIMMY_POOL=0: then MODEL and its fallbacks.
+POOL = not (os.environ.get("JIMMY_MODEL") or os.environ.get("JIMMY_LLM_BASE_URL")) and os.environ.get("JIMMY_POOL") != "0"
+# Only a first guess, for the seconds before the providers have been asked what they have.
+POOL_SEEDS = {"gemini": ("gemini-3.5-flash-lite",), "nvidia": (NVIDIA_TOOLS_MODEL,), "groq": ("openai/gpt-oss-120b",)}
+POOL_ANSWER_S = 20.0           # a whole step from one model
+POOL_FIRST_WORD_S = 5.0        # the first word of a spoken answer, then the next model
+POOL_LOCAL_S = 90.0            # the local one may be loading from disk (46 s measured)
 
 # --- retrieval ----------------------------------------------------------------
 MAX_CONTEXT_CHARS = 6000     # hard cap on captured text sent to the cloud per question

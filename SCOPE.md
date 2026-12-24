@@ -332,6 +332,9 @@ file, the turn detector, Kokoro, int8 vectors, small thumbnails.
 
 ## Possible future changes
 
+- **D88's open ends**: measure Groq and OpenRouter with a key; remove the old backup path from `llm.py`; a second
+  provider for pictures (only NVIDIA's vision models today).
+
 Ideas I'd want to make but that are **not decided**. Each needs evidence or a
 human call before it moves into a stage. When one is adopted, log it in
 `DECISIONS-AND-WHY.md` and delete it here.
