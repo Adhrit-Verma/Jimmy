@@ -189,21 +189,23 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // is painted; through React state it came a render late, so it set off towards the old width
   // and then changed its mind. offsetWidth ignores animation scale.
   const shape = useRef({});
-  const over = useRef(false), held = useRef(0), first = useRef(0);
+  const held = useRef(0), first = useRef(0);
   const pillEl = useRef(null);
   const innerEl = useRef(null);
   const fit = useCallback(() => {
     const p = pillEl.current, el = innerEl.current;
     if (!p || !el) return;
-    const { typing: t, compact: c } = shape.current;
+    const { typing: t, compact: c, menu } = shape.current;
     el.style.minWidth = "";
     const inner = el.offsetWidth;
-    // D89: under the pointer the pill only grows, and only to the left (the margin), with its buttons
+    // D89: while its menu is open the pill only grows, and only to the left (the margin), with its buttons
     // at the right edge. It is centred, so every change of text or menu slid the buttons away from the
     // mouse, or another one under it: "Don't pause" landed where Pause had been.
-    held.current = !t && !c && over.current ? Math.max(held.current, Math.min(window.innerWidth - 24, inner + 24)) : 0;
+    held.current = !t && !c && menu ? Math.max(held.current, Math.min(window.innerWidth - 24, inner + 24)) : 0;
     first.current = held.current && (first.current || held.current);
-    p.style.justifyContent = held.current ? "flex-end" : "";       // while it widens, too
+    // Pinned right while an open pill widens. Not while it opens (2.8.1): the contents then began
+    // far outside it and slid in.
+    p.style.justifyContent = held.current > first.current ? "flex-end" : "";
     p.style.marginRight = `${held.current - first.current}px`;
     if (held.current > inner + 24) {
       el.style.minWidth = `${held.current - 24}px`;
@@ -223,7 +225,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
     observer.current?.disconnect();
     innerEl.current = el;
     if (!el) return;
-    observer.current = new ResizeObserver(fit);
+    // Next frame: fit() changes what is observed, and doing that in here is a "ResizeObserver loop".
+    observer.current = new ResizeObserver(() => requestAnimationFrame(fit));
     observer.current.observe(el);
   }, [fit]);
   useLayoutEffect(fit);
@@ -284,7 +287,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const compact = !open && !dock && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
   // 1.0.10: a game or a full-screen video in front: no pill until something happens (you say
   // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
-  shape.current = { typing, compact };
+  shape.current = { typing, compact, menu: open || dock };
   if (quiet && compact) return null;
   // D89: one press pauses, for the hotkey's two hours, and the same button in the same place is now
   // Resume; other lengths appear beside it. The second press of a double click is ignored.
@@ -311,18 +314,17 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[6px] flex flex-col items-center">
-      {/* Unified hover wrapper covers both the pill and Dock so moving between them never flickers. */}
-      <div className="pointer-events-auto flex flex-col items-center"
+      {/* One hover area for the pill and the Dock, so moving between them never flickers. 2.8.1: only
+          they take the mouse; the wrapper's own box (beside the pill, around a label) swallowed clicks. */}
+      <div className="flex flex-col items-center"
         onMouseEnter={() => {
           setPointerInside(true);
-          over.current = true;
           clearTimeout(closeTimer.current);
           clearTimeout(openTimer.current);
           openTimer.current = setTimeout(() => setOpen(true), 250);
         }}
         onMouseLeave={() => {
           setPointerInside(false);
-          over.current = false;
           clearTimeout(openTimer.current);
           clearTimeout(closeTimer.current);
           closeTimer.current = setTimeout(() => {
@@ -334,7 +336,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         ref={pillEl}
         onClick={() => { if (compact) { clearTimeout(openTimer.current); setOpen(true); } }}
         style={{ height: compact ? 20 : 34 }}
-        className={`pill relative flex items-center justify-start overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "cursor-pointer opacity-85 hover:opacity-100" : "opacity-100"}`}
+        className={`pill pointer-events-auto relative flex items-center justify-start overflow-hidden rounded-full text-[12px] ${surface} ${compact ? "cursor-pointer opacity-85 hover:opacity-100" : "opacity-100"}`}
       >
         {mood === "listening" && (
           // Listening: a soft sky edge, faded in (opacity only).
@@ -468,7 +470,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
       </AnimatePresence>
       <AnimatePresence>
         {dock && !typing && (
-          <motion.div key="dock-wrap" className="pt-2" exit={{ opacity: 0, y: -4, transition: { duration: 0.14 } }}>
+          <motion.div key="dock-wrap" className="pointer-events-auto pt-2" exit={{ opacity: 0, y: -4, transition: { duration: 0.14 } }}>
             <Dock surface={surface} owner={!!state.owner} pointerInside={pointerInside}
               onClose={() => setDock(false)} />
           </motion.div>

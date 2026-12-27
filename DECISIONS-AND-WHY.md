@@ -3456,3 +3456,20 @@ saw unless that was someone else. So the wait protected little and was the whole
   "always" waits the same time instead of 1.5 s out of the picture.
 - Input lifts it at once; the look runs behind, and a stranger brings the curtain back. **The cost**: someone else can see the
   screen for the seconds that look takes. `curtain_check_first` restores the old order for whoever wants it.
+
+---
+
+## D90 — Hovering is tested frame by frame, and what a version number means (2026-12-27)
+
+The owner, on 2.8.0: "select version numbers correctly", "hovering issues", "test thoroughly".
+
+**Hovering.** D89 was checked by where things ended up. `tests/hover.cjs` records every frame (the pill's edges, the dot,
+what is under the pointer) while a pointer hovers, sweeps, presses, leaves and comes back. On 2.8.0 it found:
+- While the pill opened, its contents were pinned to the right edge too, so they began up to 507 px outside it and slid
+  in. D89's own fault: pinned now only when an open pill widens.
+- The wrapper around pill and panel took the mouse with its whole box: with a label showing, about 15,000 px² of nothing
+  swallowed clicks meant for the app below. Only the pill and the panel take it now.
+- "ResizeObserver loop" in the owner's log: `fit()` changed what it observed from inside the observer. It runs a frame later.
+
+**Version numbers.** x.y.0 brings something new; x.y.z only fixes; x.0.0 is the owner's call. A test compares the number with
+the kinds in `whatsnew.json`. The number itself comes from one place (`overlay/package.json`).

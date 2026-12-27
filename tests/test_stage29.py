@@ -216,6 +216,10 @@ console.log(JSON.stringify(out));
     news = json.loads((ROOT / "overlay/src/whatsnew.json").read_text(encoding="utf-8"))
     version = json.loads((ROOT / "overlay/package.json").read_text(encoding="utf-8"))["version"]
     assert news[0]["version"] == version, f"{version} has no entry in whatsnew.json"
+    order = [tuple(map(int, v["version"].split("."))) for v in news]
+    assert order == sorted(set(order), reverse=True), "newest first, none twice"
+    fresh = any(i["kind"] == "new" for i in news[0]["items"])        # D90: x.y.0 brings something new, x.y.z only fixes
+    assert fresh == (order[0][2] == 0), f"{version}: a release with something new is x.y.0, one that only fixes is x.y.z"
     assert all(i["kind"] in ("new", "better", "fixed") and i["text"] for v in news for i in v["items"])
     print("ok  D86: What's new once per version, not on a fresh install; this version has its entry")
 

@@ -143,6 +143,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
 .\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
 .\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
+node tests\hover.cjs   # D90: hovering and pressing the pill, every frame (after `npx vite build` in overlay)
 .\.venv\Scripts\python.exe -u tests\eval_speech.py --show  # D86: word errors on synthetic voices in four rooms (~2 min alone on the GPU)
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
 .\.venv\Scripts\python.exe server\pull.py --days 14  # D72: download the stats rollup, print what to fix; D73: + data\stats\diag\*.md
@@ -664,6 +665,7 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **A release is a version bump** (D64): `overlay/package.json`'s `version` is the only one
   (`installer/build.py` reads it). Pushing a new one to `main` publishes `v<version>` after the
   clean-machine test; installed copies then update themselves. Never reuse a version.
+  D90: only fixes = x.y.Z+1; something new = x.Y+1.0; X is the owner's call (stage 29 checks it against `whatsnew.json`).
 - **The camera/mic registry lies** (D63): `LastUsedTimeStop == 0` stays for an app that crashed
   holding the device. `audio._holders` checks the process is running; keep it that way.
 - **Node on Windows: `detached` PowerShell does nothing** (no console), and a non-detached child
@@ -704,7 +706,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **NVIDIA's model list loads with a refused key** (D88): only a chat call proves a key.
 - **`run_all` sets `JIMMY_POOL=0`** (D88): a default `LLM()` in a test would otherwise ask the real providers.
 - **The pill is centred: a change of width moves its buttons** (D89). Under the pointer it's anchored right (`held` / `first`
-  in `fit()`). Test a new pill control by pressing it twice in one place, in a headless browser: in the real overlay your own mouse interferes.
+  in `fit()`). After any change to the pill or the dock run `node tests/hover.cjs` (every frame, headless Edge, 25 s) on a fresh build. Only `pointer-events-auto` on
+  what is visible: never on a wrapper.
 - **"Excluded" isn't "private"** (D87): Jimmy's own window is excluded from capture but must not pause the microphone.
 - **Whisper's spelling of one short word is a coin toss** (D87): "Jimmy" came back as "लोई". Use `Transcriber.name_score`.
 - **"Jimmy can't hear me": read `not used:` and `mic:` lines in `jimmy.log` first**, in the data folder of the *running*
