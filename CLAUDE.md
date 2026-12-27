@@ -55,7 +55,7 @@ layer is its first plugin (D14, D16). See `TIMELINE.md`.
 ## Keep these docs current
 
 The human asked for this explicitly. When you change code, update the docs the
-change actually touches — **applicable ones only**, do not touch all seven by reflex.
+change actually touches — **applicable ones only**, do not touch them all by reflex.
 
 | File | Update it when |
 |---|---|
@@ -65,7 +65,9 @@ change actually touches — **applicable ones only**, do not touch all seven by 
 | `DECISIONS-AND-WHY.md` | you make a non-obvious call, or overturn one — append, don't rewrite history |
 | `SCOPE.md` | something moves in or out of scope for a stage |
 | `TIMELINE.md` | a stage or acceptance gate changes status |
-| `README.md` | install steps or user-facing commands change |
+| `README.md` | the front page (D91): what Jimmy is, in about 130 lines. Keep it short; no badges, no emoji headings |
+| `docs/GUIDE.md` | install steps, commands, shortcuts or settings change |
+| `docs/UNDER-THE-HOOD.md` | how it works, measurements, privacy, running from source, or the status table change |
 
 Two filenames differ from how they were first asked for: `ARCHITECTURE.md`
 (spelling) and `DECISIONS-AND-WHY.md` (`&` is hostile to Windows shells).
@@ -314,6 +316,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage2.py` | stage 2 check. The real client runs against `httpx.MockTransport`. |
 | `models/` | YuNet + SFace ONNX. Committed deliberately; small and pinned. |
 | `docs/RESEARCH-AGENT-2026-10.md` | research and a measured roadmap for the agent, voice and footprint (2026-10-07). Built as D47–D52; the flagged items still need the measurements it names. |
+| `docs/readme_art.py` | D91: draws the README's moving SVGs (`docs/img/readme-*.svg`): `python docs/readme_art.py` (system Python, needs fontTools). An element's plain state is its last frame, for reduced motion. |
 | `docs/img/` | README screenshots: the real overlay and model on **invented** pages, never real captures (they hold personal data). |
 | `data/` | the capture DB and blurred thumbnails. Never commit. |
 | `site/` | the public website (static, in the overlay's own dark design: the pill as navigation, re-created panels, cursor and curtain; dark only), hosted on Render via `render.yaml`. `python site/check_site.py` must print `ok`: one github.com link only (the hero button). Every number on it comes from a D-record; update it when those change. Render must create it as a **Blueprint** (or a Static Site): a hand-made Python web service ignores `render.yaml` and runs `pip install -r requirements.txt` (since D59 that no longer fails, but it installs ~1 GB of desktop-app packages for nothing: still make it static). An existing Python web service that must be kept serves it with `site/serve.py` instead (Build Command `echo "no build"`, Start Command `python site/serve.py`; stdlib only, same headers as `render.yaml`, which it must stay in step with). `site/video/` comes from the 2.3 film (`C:\Code\Video-Studio-projects\jimmy-update\out\jimmy-2.3.0-v3.mp4`): `film.mp4` (whole, with sound), `teaser.mp4` (first 5 s, muted) and short muted clips cut with ffmpeg (dock, camera, game, speed, repair, sharing), each with a poster `.jpg`. Design (D84, `docs/SITE-REDESIGN-2026-12-23.md`): the page remembers its reader. A canvas week of Jimmy's bars on the first screen, a `#thread` along the bottom edge and `#visit` that answers from it (seconds per `section[data-name]`, in memory only: never store or send them), the nav pill's dot and status following each section (`data-tone` / `data-status`), the pinned "Is it on?" scroll into the app's five-row dock, light instead of boxes. `site.js` is one scope: a `var` name used by two demos breaks both. Only transform, opacity and SVG strokes animate; reduced motion shows every final state; loops and clips run only on screen. Test animations with headless Chrome over CDP (desktop, 390 px, reduced motion, 4x CPU): no console errors, no sideways overflow. The CSP has `script-src 'self' 'unsafe-inline'` and `media-src 'self'`; `*.png` is git-ignored, so new site images need a `!site/...` line in `.gitignore` or they never reach the deploy. |

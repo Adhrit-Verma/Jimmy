@@ -3473,3 +3473,20 @@ what is under the pointer) while a pointer hovers, sweeps, presses, leaves and c
 
 **Version numbers.** x.y.0 brings something new; x.y.z only fixes; x.0.0 is the owner's call. A test compares the number with
 the kinds in `whatsnew.json`. The number itself comes from one place (`overlay/package.json`).
+
+---
+
+## D91 — The README is a front page, and it moves (2026-12-27)
+
+**The owner's words:** "so boring, just a text dump, no uniqueness, no icon of Jimmy."
+It was 932 lines and 8,900 words, opened with ten badges, and showed the mark once, at line 306.
+
+- **One page, one idea per section, about 130 lines.** Everything else moved word for word (checked by a
+  script, nothing missing) to `docs/GUIDE.md` (using it) and `docs/UNDER-THE-HOOD.md` (how it works).
+- **The pictures are Jimmy doing things**: the mark breathing above a week of bars that finds Tuesday; its
+  cursor turning on dark mode, and the page going dark; an evening with six cards. The website's idea
+  (D84), drawn as SVG by `docs/readme_art.py`: GitHub plays CSS animation in an SVG, 40-80 KB each, sharp
+  on a phone. A GIF of the same would be megabytes and blurred.
+- **Text is drawn as shapes** in Segoe UI Variable, the overlay's own face: an image can't load a font.
+- **Reduced motion shows the last frame**, complete. The page says which pictures are drawn and which are the app.
+- Corrected on the way: the curtain's wait (5 minutes since D89, not a minute and a half), and the counts.
