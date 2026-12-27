@@ -360,7 +360,7 @@ setting that defaults to off.
    owner's face only: looking-at-screen and lips-moving as yes/no values, two
    minutes, RAM (D39's spec amendment); the eye calibration stores only a few
    numbers in settings (D40). No frame is kept; nothing pickles. D71: by default the camera
-   opens only after 90 s without input, for at most 6 s a look (`CAMERA_MODE = "idle"`). A test
+   opens only after `curtain_after_s` (D89: 5 min, the user's pick) without input, for at most 6 s a look (`CAMERA_MODE = "idle"`). A test
    checks there is one write path (`self.owner.save(e.samples)`) and no image write.
 11. **Jimmy proposes; you approve** (D32). Focus, page, draft, calendar event:
    each waits for your yes, and drafts/events go no further than your
@@ -703,6 +703,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   Settings → Brain say who is asked and why one rests. `config.MODEL` and `MODEL_FALLBACKS` are only for a model named by hand.
 - **NVIDIA's model list loads with a refused key** (D88): only a chat call proves a key.
 - **`run_all` sets `JIMMY_POOL=0`** (D88): a default `LLM()` in a test would otherwise ask the real providers.
+- **The pill is centred: a change of width moves its buttons** (D89). Under the pointer it's anchored right (`held` / `first`
+  in `fit()`). Test a new pill control by pressing it twice in one place, in a headless browser: in the real overlay your own mouse interferes.
 - **"Excluded" isn't "private"** (D87): Jimmy's own window is excluded from capture but must not pause the microphone.
 - **Whisper's spelling of one short word is a coin toss** (D87): "Jimmy" came back as "लोई". Use `Transcriber.name_score`.
 - **"Jimmy can't hear me": read `not used:` and `mic:` lines in `jimmy.log` first**, in the data folder of the *running*

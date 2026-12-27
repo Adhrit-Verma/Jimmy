@@ -3436,3 +3436,23 @@ that exact name; `policy.sure` lets only that button pass without asking.
 
 `backup`, `_chain` and `_trip` in `llm.py` now run only with a model named by hand (`JIMMY_MODEL`) or `JIMMY_POOL=0`, which is how the older suites
 prove them. They can go once those suites are moved over.
+
+---
+
+## D89 — The curtain comes when you say and lifts when you're back; Pause stays under the mouse (2026-12-27)
+
+The owner: "pause is not working properly", and the curtain "comes back and had to look at my face to keep curtain away".
+
+**Pause, measured with real pointer events.** The pill is centred and as wide as its content. Pressing Pause swapped the
+menu for "Pause for: 15 min, ..." and put "Don't pause" exactly under the pointer, so a second press undid the first; after
+Resume, the wider "Capturing again" slid the *curtain* button under it. Now one press pauses (two hours, as the hotkey and the dock do) and
+the same button is Resume; other lengths appear beside it (D82's choice, after instead of before). While the pointer is
+on the pill it only grows, only to the left. The second press of a double click is ignored.
+
+**The curtain, from the owner's log.** 76 looks ended "nobody", some seconds before the owner's next input; none found a
+stranger. With a face remembered, the curtain then waited for a look of up to 6 s before lifting, and lifted whatever it
+saw unless that was someone else. So the wait protected little and was the whole annoyance.
+- `curtain_after_s`: 90, 300 (the default, was 90), 600, 1800, or 0 = never (then no idle look either). A camera set to
+  "always" waits the same time instead of 1.5 s out of the picture.
+- Input lifts it at once; the look runs behind, and a stranger brings the curtain back. **The cost**: someone else can see the
+  screen for the seconds that look takes. `curtain_check_first` restores the old order for whoever wants it.

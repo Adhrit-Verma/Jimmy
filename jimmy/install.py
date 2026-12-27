@@ -76,6 +76,7 @@ DEFAULTS = {"profile": "balanced", "retention_days": 30, "storage_cap_gb": 20, "
             "provider": "", "brains_off": [],      # D88: providers not to use though there's a key
             "whisper_model": "", "whisper_device": "",   # "" = the code's default
             "auto_update": True, "camera_index": 0,                    # D64: the overlay's updater reads it
+            "curtain_after_s": 300, "curtain_check_first": False,     # D89: 0 = never by itself
             "camera_mode": "idle", "mic_device": "",                  # D86: "" = Windows' default microphone
             "encrypt_captures": True,                                 # D82: jimmy/vault.py
             "share_stats": False, "install_id": ""}                    # D72: opt-in daily numbers                                     # D71: "idle" or "always"

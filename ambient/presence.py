@@ -589,7 +589,7 @@ class Presence:
 
     def next_check_s(self) -> int | None:
         """D71: seconds to the next idle look (None: always looking, looking now, or curtained)."""
-        if self.mode != "idle" or self._check_until or self.info.get("state") in ("away", "stranger"):
+        if self.mode != "idle" or not config.CURTAIN_WHEN_AWAY or self._check_until or self.info.get("state") in ("away", "stranger"):
             return None
         return max(0, int(max(self.next_check - time.monotonic(),
                               config.PRESENCE_IDLE_AFTER_S - power.user_idle_s())))
@@ -616,9 +616,12 @@ class Presence:
                 self._check_end, self.next_check = t0, t0 + config.PRESENCE_RECHECK_S
                 self._set(state="present", why="you're back")
                 return "rest"
-            start = True
-        elif not gone and idle >= config.PRESENCE_IDLE_AFTER_S and t0 >= self.next_check:
-            start = True
+            if st == "away" and not config.CURTAIN_CHECK_FIRST:
+                # D89: the curtain goes now and the look runs behind it: it kept the owner waiting, up to
+                # 6 s, to be seen. Someone else in that look still brings it back.
+                self._set(state="present", why="you're back")
+        elif config.CURTAIN_WHEN_AWAY and not gone and idle >= config.PRESENCE_IDLE_AFTER_S and t0 >= self.next_check:
+            pass
         else:
             if not gone and idle < config.PRESENCE_IDLE_AFTER_S:
                 self.next_check = 0.0                # active again: look as soon as you're idle
@@ -632,7 +635,7 @@ class Presence:
                 self._set(state="present", why=f"not looking: {why}")
             return "rest"
         self._check_until, self._check_input, self._look = t0 + config.PRESENCE_CHECK_S, gone, None
-        if gone:                                     # 1.0.10: the curtain says it's looking, not stuck
+        if gone and self.info.get("state") != "present":    # 1.0.10: the curtain says it's looking, not stuck
             self._set(why="checking it's you")
         return "start"
 
@@ -648,7 +651,7 @@ class Presence:
             self._check_until, self._check_end, self.next_check = 0.0, t0, t0 + config.PRESENCE_RECHECK_S
             return
         final = "stranger" if st == "stranger" else "away" if st == "away" and not self._check_input else "present"
-        if self._check_input and final == "present" and st != "present":
+        if self._check_input and final == "present" and st != "present" and config.CURTAIN_CHECK_FIRST:
             print(f"[presence] curtain lifted on your input ({st} at the look; you're never locked out)")
         self._check_until, self._check_end = 0.0, t0
         self.next_check = t0 + config.PRESENCE_RECHECK_S

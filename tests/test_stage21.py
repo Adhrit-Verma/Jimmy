@@ -104,20 +104,78 @@ class _Known(_Nobody):
 
 
 def test_nobody_curtains_your_input_lifts_it():
+    """D89: it lifts at once and the look runs behind it; with "See my face before it lifts", after it."""
+    for first in (False, True):
+        _input_lifts(first)
+    print("ok  D71, D89: nobody at a look -> curtain; your input lifts it at once, or after a look if you chose that")
+
+
+def _input_lifts(first: bool):
     idle, opens = [1000.0], []
     p, restore = _thread(False, idle, opens, owner=_Known())
+    was, config.CURTAIN_CHECK_FIRST = config.CURTAIN_CHECK_FIRST, first
     try:
         assert _until(lambda: p.info["state"] == "away", 5), p.info
         assert not p.holding and len(opens) == 1, "away: the camera is released"
         time.sleep(3.5)
         assert len(opens) == 1, "curtained: no more looks without your input"
         idle[0] = 0.0
-        assert _until(lambda: p.info["why"] == "checking it's you", 3), "1.0.10: the curtain says it's looking"
+        if first:
+            assert _until(lambda: p.info["why"] == "checking it's you", 3), "1.0.10: the curtain says it's looking"
+        else:
+            t = time.monotonic()
+            assert _until(lambda: p.info["state"] == "present", 3) and time.monotonic() - t < 1.6, "no waiting to be seen"
+            assert _until(lambda: len(opens) == 2, 2), "the look still runs"
         assert _until(lambda: p.info["state"] == "present", 5), "no face after your input: lifted"
-        assert len(opens) == 2 and _until(lambda: not p.holding, 2)
+        assert len(opens) == 2 and _until(lambda: not p.holding, 4)
+    finally:
+        config.CURTAIN_CHECK_FIRST = was
+        restore()
+
+
+def test_a_stranger_in_the_look_behind_brings_it_back():
+    idle, opens = [1000.0], []
+    p, restore = _thread(False, idle, opens, owner=_Known())
+    try:
+        assert _until(lambda: p.info["state"] == "away", 5), p.info
+        p.observe = lambda *a: "stranger"
+        idle[0] = 0.0
+        assert _until(lambda: p.info["state"] == "present", 3), p.info
+        assert _until(lambda: p.info["state"] == "stranger", 5), p.info
     finally:
         restore()
-    print("ok  D71: nobody at a look -> curtain; your input -> one look (shown), never locked out")
+    print("ok  D89: someone else touches the mouse: lifted, then the look brings the curtain back")
+
+
+def test_when_the_curtain_comes_is_yours_to_pick():
+    from jimmy import install
+
+    class B:
+        _change_settings, curtain_now, _refresh_curtain = Bus._change_settings, Bus.curtain_now, lambda self: None
+    b = B()
+    b._api, b._presence, b._sensitive = None, {"state": "away"}, False
+    keep = config.CURTAIN_WHEN_AWAY, config.PRESENCE_IDLE_AFTER_S, config.CAMERA_MODE, config.CURTAIN_CHECK_FIRST
+    real, idle = (install.save_settings, pres.power.user_idle_s), [200.0]
+    install.save_settings, pres.power.user_idle_s = lambda c: {**install.DEFAULTS, **c}, lambda: idle[0]
+    try:
+        config.CAMERA_MODE = "always"
+        b._change_settings({"changes": {"curtain_after_s": 600}})
+        assert not b.curtain_now(), "out of the picture, but not for the time you picked"
+        idle[0] = 601.0
+        assert b.curtain_now()
+        b._curtain, idle[0] = True, 0.0
+        assert not b.curtain_now(), "your input lifts it, seen or not"
+        b._change_settings({"changes": {"curtain_check_first": True}})
+        assert b.curtain_now(), "unless you want to be seen first"
+        config.CAMERA_MODE, idle[0] = "idle", 9999.0
+        assert b._change_settings({"changes": {"curtain_after_s": 0}})["restart"] is False and not b.curtain_now()
+        p = pres.Presence(lambda i: None, owner=_Nobody())
+        p.mode = "idle"
+        assert p._idle_gate(time.monotonic()) == "rest" and p.next_check_s() is None, "never: the camera isn't opened either"
+    finally:
+        (config.CURTAIN_WHEN_AWAY, config.PRESENCE_IDLE_AFTER_S, config.CAMERA_MODE, config.CURTAIN_CHECK_FIRST) = keep
+        install.save_settings, pres.power.user_idle_s = real
+    print("ok  D89: the curtain waits as long as you picked, in both camera modes; never means never")
 
 
 def test_no_face_remembered_input_lifts_at_once():

@@ -17,7 +17,7 @@
   <img alt="English and Hindi" src="https://img.shields.io/badge/speaks-English%20%2B%20Hindi-f97316">
   <br>
   <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Adhrit-Verma/Jimmy?color=8b5cf6"></a>
-  <img alt="Checks" src="https://img.shields.io/badge/checks-304%20%2B%20177--utterance%20matrix-0ea5e9">
+  <img alt="Checks" src="https://img.shields.io/badge/checks-306%20%2B%20177--utterance%20matrix-0ea5e9">
   <img alt="Decisions" src="https://img.shields.io/badge/design%20decisions-85%2C%20written%20down-64748b">
   <img alt="GPU" src="https://img.shields.io/badge/fits-6%20GB%20laptop%20GPU-76B900?logo=nvidia&logoColor=white">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-read--only%20recall-111827">
@@ -733,7 +733,7 @@ These are **absent code paths**, not settings that happen to be off.
   isn't lost.
 - **Recording others is off.** System audio (the far end of a call) is not captured. That's a
   consent problem, not a feature flag.
-- **The webcam is off while you use the PC.** After 90 seconds without input it takes one look of at most
+- **The webcam is off while you use the PC.** After 5 minutes without input (1½ to 30, or never: your pick) it takes one look of at most
   6 seconds, and lets go. It steps aside for calls, OBS and the Camera app.
 - **It recognises only you, and only if you ask.** Otherwise it just finds a face for the curtain. After *"remember my face"*, it compares a new face with your
   encrypted template once, not every frame. Every other face's vector exists for one comparison and
@@ -838,6 +838,7 @@ The performance pass (D38) was checked for **equivalence on a frozen copy of the
 | 2.1–2.2 · Curtain | Dots that move with your music, Spotify's cover art, a clock and the weather; everything at full frame rate | ✅ |
 | 2.3 · Encrypted | Captures encrypted on disk; pause for as long as you say, even through a restart | ✅ |
 | 2.4 · Settings | Your own keys, an optional ElevenLabs voice, and Settings that say how Jimmy is set | ✅ |
+| 2.8 · A calmer curtain | You pick when it comes; your input lifts it at once; Pause and Resume in one place | ✅ |
 | 2.7 · Its own choice of model | Finds, times and rests models by itself; local last; Spotify and windows without a model | ✅ |
 | 2.6 · Your voice | Voice setup and a profile per microphone; the name by its sound | ✅ |
 | 2.5 · Hearing | Half the word errors in the speech test, model updates, What's new, no more frozen screen | ✅ |
@@ -848,7 +849,7 @@ from one app into another, and it describes a picture (canvases, video) less exa
 More in [`TIMELINE.md`](TIMELINE.md) and [`SCOPE.md`](SCOPE.md) → *Possible future changes*.
 
 <details>
-<summary><b>Checks</b>: 304 assert-based checks, a 177-utterance command matrix and live evals</summary>
+<summary><b>Checks</b>: 306 assert-based checks, a 177-utterance command matrix and live evals</summary>
 
 ```powershell
 .\.venv\Scripts\python.exe tests\run_all.py          # every offline suite, in parallel; releases wait for it

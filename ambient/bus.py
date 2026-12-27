@@ -185,6 +185,8 @@ class ContextBus:
         if getattr(getattr(self, "_presence_obj", None), "enrolling", False):
             # D37: the guided capture shows your face on screen; never capture that.
             return "enrolling"
+        if (getattr(self, "_presence", None) or {}).get("state") == "away":
+            self._refresh_curtain()          # D89: its time has come, or your input lifts it
         if getattr(self, "_curtain", False):
             # D34: the curtain covers the screen, so a capture would store the curtain.
             # D39: and if it's down because you left, Jimmy rests: the mic pauses too
@@ -534,7 +536,11 @@ class ContextBus:
         if getattr(self, "_manual_curtain", False):
             return True
         if st == "away" and config.CURTAIN_WHEN_AWAY:
-            return True
+            # D89: a camera that always looks says "away" in 1.5 s: the curtain waits for the time you
+            # picked, and your input lifts it. In idle mode the look itself already waited that long.
+            if (config.CAMERA_MODE != "always" or power.user_idle_s() >= config.PRESENCE_IDLE_AFTER_S
+                    or (getattr(self, "_curtain", False) and config.CURTAIN_CHECK_FIRST)):
+                return True
         if st == "stranger" and config.CURTAIN_WHEN_STRANGER:
             return True                         # D37: someone who isn't you, at your screen
         if st == "watched":
@@ -1282,6 +1288,12 @@ class ContextBus:
             threading.Thread(target=self._enforce_storage, daemon=True, name="storage").start()
         if "gpu_release_away_s" in changes:       # 1.0.10: the switch said "Saved." and did nothing
             config.GPU_RELEASE_AWAY_S = float(saved["gpu_release_away_s"])
+        if "curtain_after_s" in changes:                     # D89
+            config.CURTAIN_WHEN_AWAY = float(saved["curtain_after_s"]) > 0
+            config.PRESENCE_IDLE_AFTER_S = float(saved["curtain_after_s"]) or config.PRESENCE_IDLE_AFTER_S
+            self._refresh_curtain()
+        if "curtain_check_first" in changes:
+            config.CURTAIN_CHECK_FIRST = bool(saved["curtain_check_first"])
         if "camera_mode" in changes:
             self.set_camera_mode(saved["camera_mode"])
         if "webcam" in changes:

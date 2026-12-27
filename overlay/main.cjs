@@ -280,6 +280,10 @@ function restartJimmy() {
 async function call(route, body) {
   if (DEMO && route === "settings_voice_setup" && body?.op === "start") setTimeout(() => send({ type: "voice_setup", mic: "Headset Microphone (Realtek(R) Audio)", ...(process.argv.includes("--done")
     ? { done: true, words: [20, 21], gain: 2 } : { step: 1, steps: 5, kind: "name", text: "Jimmy", need: 4, got: 2, level: 0.8, hint: "" }) }), 300);
+  if (DEMO && (route === "pause" || route === "resume")) {
+    const ms = body?.minutes > 0 ? body.minutes * 60_000 : 3650 * 86_400_000;
+    send({ type: "state", paused: route === "pause", paused_until: route === "pause" ? Date.now() + ms : 0, cards: true, timers: [] });
+  }
   if (DEMO || !API) return DEMO ? { ok: true } : null;
   const res = await fetch(`${API}/${route}`, {
     method: "POST",
@@ -415,7 +419,7 @@ function demoGet(route) {
   if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, can_restart: true, voice_error: "",
     keys: { gemini: "jimmy", nvidia: "windows", groq: "jimmy", openrouter: "", openai: "", elevenlabs: "jimmy" }, brain: DEMO_BRAIN, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
     models: 1.6e9, runtime: 0.4e9, memory: 0.02e9, logs: 0.01e9 }, settings: { retention_days: 90, storage_cap_gb: 50, profile: "balanced",
-    webcam: true, camera_mode: "idle", local_ai: false, auto_update: true, gpu_release_away_s: 600,
+    webcam: true, camera_mode: "idle", curtain_after_s: 300, local_ai: false, auto_update: true, gpu_release_away_s: 600,
       provider: "gemini", voice: "elevenlabs", eleven_voice: "j", eleven_voice_name: "Jimmy" } };
   if (route === "memory") return { reminders: [{ id: 1, text: "Call the bank", due_ts: at(17, 0) }], goals: [{ id: 1, text: "Ship 1.0.7", state: "open" }],
     memories: [{ id: 1, text: "Standup is at 10:30" }], wiki: [] };

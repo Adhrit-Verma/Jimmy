@@ -164,7 +164,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(-1);
   const [armed, setArmed] = useState(false);     // Quit asks twice
-  const [pausing, setPausing] = useState(false); // D82: Pause asks for how long
+  const [pausing, setPausing] = useState(false); // D89: just paused: the other lengths are on offer
+  const [chosen, setChosen] = useState(0);
   const [tip, setTip] = useState("");            // instant label for icon-only pill buttons
   const [dock, setDock] = useState(false);       // D66: the status dock (D67: it and the signals
                                                  // read the vitals themselves; the pill doesn't re-render)
@@ -188,13 +189,28 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // is painted; through React state it came a render late, so it set off towards the old width
   // and then changed its mind. offsetWidth ignores animation scale.
   const shape = useRef({});
+  const over = useRef(false), held = useRef(0), first = useRef(0);
   const pillEl = useRef(null);
   const innerEl = useRef(null);
   const fit = useCallback(() => {
     const p = pillEl.current, el = innerEl.current;
     if (!p || !el) return;
     const { typing: t, compact: c } = shape.current;
+    el.style.minWidth = "";
     const inner = el.offsetWidth;
+    // D89: under the pointer the pill only grows, and only to the left (the margin), with its buttons
+    // at the right edge. It is centred, so every change of text or menu slid the buttons away from the
+    // mouse, or another one under it: "Don't pause" landed where Pause had been.
+    held.current = !t && !c && over.current ? Math.max(held.current, Math.min(window.innerWidth - 24, inner + 24)) : 0;
+    first.current = held.current && (first.current || held.current);
+    p.style.justifyContent = held.current ? "flex-end" : "";       // while it widens, too
+    p.style.marginRight = `${held.current - first.current}px`;
+    if (held.current > inner + 24) {
+      el.style.minWidth = `${held.current - 24}px`;
+      p.style.width = `${held.current}px`;
+      p.style.paddingInline = "12px";
+      return;
+    }
     const w = t ? Math.min(460, Math.max(300, window.innerWidth - 24))
       : c ? Math.max(44, inner + 16) : Math.min(window.innerWidth - 24, inner + 24);
     p.style.width = `${w}px`;
@@ -270,6 +286,27 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
   shape.current = { typing, compact };
   if (quiet && compact) return null;
+  // D89: one press pauses, for the hotkey's two hours, and the same button in the same place is now
+  // Resume; other lengths appear beside it. The second press of a double click is ignored.
+  const pauseButton = (
+    <PillIconButton label={paused ? "Resume · Ctrl+Alt+J" : "Pause for 2 hours · Ctrl+Alt+J"} active={paused} onTip={setTip}
+      onClick={(e) => {
+        if (e.detail > 1) return;
+        setTip(""); setPausing(!paused); setChosen(120);
+        bridge?.api(paused ? "resume" : "pause", { minutes: 120 });
+      }}>
+      {paused ? <Play size={12} /> : <Pause size={12} />}
+    </PillIconButton>
+  );
+  const quitButton = armed ? (
+    <PillButton label="Click again to quit" danger onClick={() => bridge?.api("quit")}>
+      <Power size={12} /> Sure?
+    </PillButton>
+  ) : (
+    <PillIconButton label="Quit Jimmy" onTip={setTip} onClick={() => setArmed(true)}>
+      <Power size={12} />
+    </PillIconButton>
+  );
   const FlashIcon = flash ? FLASH_ICON[flash.icon] || Check : null;
 
   return (
@@ -278,12 +315,14 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
       <div className="pointer-events-auto flex flex-col items-center"
         onMouseEnter={() => {
           setPointerInside(true);
+          over.current = true;
           clearTimeout(closeTimer.current);
           clearTimeout(openTimer.current);
           openTimer.current = setTimeout(() => setOpen(true), 250);
         }}
         onMouseLeave={() => {
           setPointerInside(false);
+          over.current = false;
           clearTimeout(openTimer.current);
           clearTimeout(closeTimer.current);
           closeTimer.current = setTimeout(() => {
@@ -365,14 +404,14 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           {(open || dock) && !typing && pausing && (
             <motion.div key="pause"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
-              className="ml-0.5 flex shrink-0 items-center gap-1"
+              className="ml-auto flex shrink-0 items-center gap-1 pl-0.5"
             >
-              <span className="mr-1 text-neutral-400">Pause for</span>
               {PAUSES.map(([minutes, label]) => (
-                <PillButton key={minutes} label={minutes > 0 ? `Pause for ${label}` : "Pause until you resume it"}
-                  onClick={() => { setPausing(false); bridge?.api("pause", { minutes }); }}>{label}</PillButton>
+                <PillButton key={minutes} label={minutes > 0 ? `Pause for ${label}` : "Pause until you resume it"} active={minutes === chosen}
+                  onClick={() => { setChosen(minutes); bridge?.api("pause", { minutes }); }}>{label}</PillButton>
               ))}
-              <PillIconButton label="Don't pause" onTip={setTip} onClick={() => { setTip(""); setPausing(false); }}><X size={12} /></PillIconButton>
+              {pauseButton}
+              {quitButton}
             </motion.div>
           )}
           {(open || dock) && !typing && !pausing && (
@@ -380,7 +419,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               key="menu"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className="ml-0.5 flex shrink-0 items-center gap-1"
+              className="ml-auto flex shrink-0 items-center gap-1 pl-0.5"
             >
               <PillButton label="Ask by typing (Ctrl+Alt+Space)" onClick={() => startTyping()}>
                 <MessageCircle size={12} /> Ask
@@ -408,19 +447,8 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
                 onClick={() => bridge?.api("curtain", { on: !curtain })}>
                 {curtain ? <Eye size={12} /> : <EyeOff size={12} />}
               </PillIconButton>
-              <PillIconButton label={paused ? "Resume · Ctrl+Alt+J" : "Pause… · Ctrl+Alt+J for 2 hours"} active={paused} onTip={setTip}
-                onClick={() => { setTip(""); if (paused) bridge?.api("resume"); else setPausing(true); }}>
-                {paused ? <Play size={12} /> : <Pause size={12} />}
-              </PillIconButton>
-              {armed ? (
-                <PillButton label="Click again to quit" danger onClick={() => bridge?.api("quit")}>
-                  <Power size={12} /> Sure?
-                </PillButton>
-              ) : (
-                <PillIconButton label="Quit Jimmy" onTip={setTip} onClick={() => setArmed(true)}>
-                  <Power size={12} />
-                </PillIconButton>
-              )}
+              {pauseButton}
+              {quitButton}
             </motion.div>
           )}
         </AnimatePresence>
@@ -761,7 +789,7 @@ export default function App() {
       if (ev.type !== "answer_delta" && pend.current.text) flushDelta();   // keep the order
       if (ev.type === "state") {
         const p = prev.current;
-        if (p && p.paused !== ev.paused) say(ev.paused ? `Paused ${pausedFor(ev.paused_until, (t) => `for ${t}`)}` : "Capturing again", ev.paused ? "pause" : "resume");
+        if (p && (p.paused !== ev.paused || (ev.paused && Math.abs(p.paused_until - ev.paused_until) > 30_000))) say(ev.paused ? `Paused ${pausedFor(ev.paused_until, (t) => `for ${t}`)}` : "Capturing again", ev.paused ? "pause" : "resume");
         else if (p && (p.focus?.text || null) !== (ev.focus?.text || null)) say(ev.focus ? `Focus: ${ev.focus.text}` : "Focus cleared", "focus");
         prev.current = ev;
         setState(ev);

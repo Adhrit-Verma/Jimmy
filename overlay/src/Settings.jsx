@@ -26,6 +26,7 @@ const BRAINS = [["gemini", "Gemini", "Google's free tier. Google may review free
   ["openai", "OpenAI", "Paid, billed to your OpenAI account, so I use it only if you say so.", "https://platform.openai.com/api-keys"]];
 const brainName = (id) => (BRAINS.find((b) => b[0] === id) || [0, "NVIDIA"])[1];
 const DAYS = [[7, "7 days"], [14, "14"], [30, "30"], [90, "90"], [365, "1 year"], [0, "Always"]];
+const CURTAIN = [[90, "1½ min"], [300, "5 min"], [600, "10"], [1800, "30"], [0, "Never"]];
 const CAPS = [[5, "5 GB"], [10, "10"], [20, "20"], [50, "50"], [100, "100"], [200, "200"], [0, "No limit"]];
 
 function Row({ label, hint, children, off }) {
@@ -411,8 +412,13 @@ export default function Settings({ open = "", onNews }) {
         {!st.webcam ? <>My eyes are <b>closed</b>.</> : st.camera_mode === "always" ? <>I <b>keep watch</b> while I run.</> : <>I look only <b>when you&rsquo;re away</b>.</>}</Hero>
       <Toggle checked={!!st.webcam} onChange={(on) => change({ webcam: on })} label="Use the camera" hint="Off means nothing watches, and the curtain only comes down when you ask." />
       <Toggle checked={st.camera_mode !== "always"} disabled={!st.webcam} onChange={(on) => change({ camera_mode: on ? "idle" : "always" })}
-        label="Only when I'm away from the keyboard" hint="While you type or move the mouse it stays off. After 90 s idle I look for a few seconds, then let go." />
-      <Row label="Know my face" hint="So the curtain lifts for you and nobody else. One encrypted template, on this PC." off={!st.webcam}>
+        label="Only when I'm away from the keyboard" hint="While you type or move the mouse it stays off. Before the curtain I look for a few seconds, then let go." />
+      <Row label="Curtain after" hint={st.curtain_after_s ? "With no mouse or keyboard for this long, and nobody in the picture." : "It comes down only when you ask: Ctrl+Alt+L."} off={!st.webcam}>
+        <Picks label="Curtain after" options={CURTAIN} value={st.curtain_after_s ?? 300} onPick={(v) => change({ curtain_after_s: v })} />
+      </Row>
+      <Toggle checked={!!st.curtain_check_first} disabled={!st.webcam || !st.curtain_after_s} onChange={(on) => change({ curtain_check_first: on })}
+        label="See my face before it lifts" hint="Off: it lifts as soon as you touch the mouse or a key, and comes back if I see someone else." />
+      <Row label="Know my face" hint="So I can tell you from someone else at your screen. One encrypted template, on this PC." off={!st.webcam}>
         <button type="button" disabled={!st.webcam} onClick={() => { bridge?.api("ask", { q: "remember my face" }); say("Look at the screen: it's starting"); }} className="btn px-3 py-1.5 text-[12.5px]"><ScanFace size={13} /> Remember it</button>
       </Row>
       <Row label="Eye contact" hint="Look at the screen and ask without my name. Takes a short calibration." off={!st.webcam}>

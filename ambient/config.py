@@ -204,7 +204,7 @@ CAMERA_RELEASE_MIN = 30                   # "Jimmy, let go of the camera": for t
 # Seen: the next look after PRESENCE_RECHECK_S. Not seen: the curtain, until your next input.
 # "always": D39's continuous look (eye contact and "did you speak" need it).
 CAMERA_MODE = "idle"
-PRESENCE_IDLE_AFTER_S = 90
+PRESENCE_IDLE_AFTER_S = 300  # D89: was 90; the user picks it (Settings, Camera: curtain_after_s)
 PRESENCE_CHECK_S = 6
 PRESENCE_RECHECK_S = 300
 PRESENCE_FPS = 4
@@ -221,7 +221,8 @@ BLIND_MAX_S = 120            # D39: no face at all this long -> the template is 
                              # (it could be matching the empty chair): looking up lifts it again
 WATCHED_S = 1.0              # a second face this long -> someone's looking
 RETURN_S = 0.6               # one face facing the screen this long -> curtain lifts
-CURTAIN_WHEN_AWAY = True
+CURTAIN_WHEN_AWAY = True     # D89: False = "Never": no idle look either
+CURTAIN_CHECK_FIRST = False  # D89: True: your input lifts it only after a look (up to PRESENCE_CHECK_S)
 # Someone else looking: "full" curtain only on a sensitive surface (banking,
 # password field), as the spec's shoulder-surf warning says; otherwise Jimmy
 # hides its own panels and warns in the pill.
@@ -417,6 +418,9 @@ if _install.SETTINGS.exists():
     PRESENCE_CAMERA = int(_S.get("camera_index") or 0)     # D65: the camera that opened
     if _S.get("camera_mode") in ("idle", "always"):
         CAMERA_MODE = _S["camera_mode"]                    # D71
+    CURTAIN_WHEN_AWAY = float(_S["curtain_after_s"]) > 0         # D89
+    PRESENCE_IDLE_AFTER_S = float(_S["curtain_after_s"]) or PRESENCE_IDLE_AFTER_S
+    CURTAIN_CHECK_FIRST = bool(_S["curtain_check_first"])
     GPU_RELEASE_AWAY_S = float(_S["gpu_release_away_s"])
     VOICE_ENGINE = str(_S["voice"]) or VOICE_ENGINE
     MIC_DEVICE = str(_S.get("mic_device") or "") or MIC_DEVICE      # D86
