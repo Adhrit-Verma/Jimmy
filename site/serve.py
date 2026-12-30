@@ -22,7 +22,8 @@ HEADERS = {   # keep in step with render.yaml
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Content-Security-Policy": ("default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline' "
                                 "https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-                                "script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+                                "script-src 'self' 'unsafe-inline'; "
+                                "connect-src https://jimmy-stats.kafy-lookout-962026.workers.dev; base-uri 'none'; form-action 'none'; "
                                 "frame-ancestors 'none'"),
 }
 

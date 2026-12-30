@@ -332,7 +332,8 @@ file, the turn detector, Kokoro, int8 vectors, small thumbnails.
 
 ## Possible future changes
 
-- **D92's open ends**: a real timetable for trains and buses (no free source found); live traffic; reading a booking page's
+- **Version 3 is the phone app** (the owner, 2026-12-30): commanding Jimmy, and some of its features, from a phone. Until then features raise the middle number.
+- **D92's open ends**: a real timetable for trains and buses (no free source found); live traffic (built in D93, untried with a real TomTom key); reading a booking page's
   results back; offline map tiles; pointing at a line that had scrolled away (keep where each line was when it's captured).
 - **D88's open ends**: measure Groq and OpenRouter with a key; remove the old backup path from `llm.py`; a second
   provider for pictures (only NVIDIA's vision models today).

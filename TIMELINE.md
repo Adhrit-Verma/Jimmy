@@ -471,4 +471,7 @@ Earlier list, kept for history:
 **2026-12-30 (D92):** direct tools, the map with trips and booking pages, readable timeline lines that light up in the picture,
 stricter deadlines, a simpler pill. 34 of 34 suites; 25 of 26 live tool picks.
 
+**2026-12-30 (D93, D94):** 2.9.0 released with the map, live traffic (own key) and an animated What's new. The website rebuilt, with a
+one-click download and anonymous visit counts in the Worker.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

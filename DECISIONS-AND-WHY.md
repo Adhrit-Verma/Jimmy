@@ -3566,3 +3566,29 @@ what's new should have animations", "do something about traffic stuff".
   Scenes are SVG in `NewsArt.jsx`, named by an item's `art`; an entry without one looks as before. Reduced motion: last frames.
 
 **Not tried:** a real TomTom key. The answers were built from its documentation and tested on mocks.
+
+---
+
+## D94 — The website, built again: one bright day, one black thing (2026-12-30)
+
+**The owner's words:** "redesign properly, make it look different from current slop we have", "no creativity", "some things
+don't make sense", "other pages also too many text no animation", "add metrics to jimmy website at backend".
+
+**What four reviews agreed on** (conversion, art direction, copy, growth): the site had no download button that downloaded;
+18.7 screens of dark cards; statements that weren't true any more; and few people arrive.
+
+- **Concept: the page is a working day in daylight, and Jimmy is the only black and round thing on it.** Your windows are flat, square and
+  white. Scrolling moves the clock from 09:00 to the next morning. The navigation is Jimmy's pill, and it behaves like Jimmy: it answers,
+  drops cards, works a window, and counts how often it interrupted you. Only Jimmy moves; nothing fades in on scroll.
+- **Every page starts with one thing that works**: ask the manual, follow a sentence across the edge of your PC, races that take as
+  long as Jimmy took, a bar a release, a slider that forgets. Home is 8 screens (was 18.7); the inner pages are about half their old length.
+- **One-click download.** Each release also carries `Jimmy-Setup.exe` under that fixed name, so a link never goes stale. The updater ignores it
+  (its pattern needs a version in the name). The page draws the warning Windows will show, before Windows shows it.
+- **Claims corrected:** "nothing leaves without a key" (maps, weather and updates do), "only when you ask" (the wiki runs daily), "buying
+  asks first" (it stops), "when you approve an action" (sure steps run on their own since D55).
+- **Metrics:** one note a visit, sent as the page is left, to the Worker we already had (`/v1/site`). Page, referring site, `?from=` tag, seconds per section,
+  scroll depth, named buttons, load time, device kind, system, language, country, hour. No cookie, ID, IP or free text; Global Privacy
+  Control and Do Not Track are respected; the Worker rebuilds each note field by field and refuses other origins. SQLite does the nightly
+  counting. Raw notes go after 60 days. Privacy page changed in the same commit.
+- **Rejected:** Google Analytics or a hosted tracker (a privacy product can't), a visitor ID (would make visits linkable), fingerprints for
+  "unique visitors" (we count visits and say so), star counts on the page.

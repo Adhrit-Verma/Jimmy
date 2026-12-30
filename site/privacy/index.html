@@ -1,99 +1,40 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Privacy · Jimmy</title>
-<meta name="description" content="Jimmy stores its captures on your own PC, has no account, and sends its author nothing unless you turn sharing on or send a report. What it stores, sends and to whom.">
-<meta name="theme-color" content="#06070a">
+<meta name="description" content="What Jimmy stores, who gets something and when, how to turn each off, and what this website counts.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/privacy/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/privacy/">
+<meta property="og:title" content="Privacy · Jimmy"><meta property="og:description" content="What Jimmy stores, who gets something and when, how to turn each off, and what this website counts.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body data-tone="emerald">
-<canvas id="dots" aria-hidden="true"></canvas>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Yours</span>
-    <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
 
 <main id="main">
-<div class="page-head media"><div class="wrap">
-  <div>
-  <p class="eyebrow">Privacy · last updated 2026-12-30</p>
-  <h1>Your data stays <i>yours</i></h1>
-  <p class="lede">Jimmy runs on your own PC and has no account. Its author receives nothing unless you turn sharing on or send a report, and never your captures or your keys.</p>
-  </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/sharing.mp4" poster="/video/sharing.jpg" preload="none" muted playsinline aria-label="From the film: captures are encrypted on your PC, open source, no account, and sharing is off until you say so"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 2.3 film</figcaption></figure>
-</div></div>
-
-<div class="wrap doc-layout single">
-<div class="prose">
-<section id="stores">
-  <h2>What Jimmy stores</h2>
-  <p>All of it is in one data folder on your PC only: the folder you picked on first start, or <code>data</code> inside the Jimmy folder for a source install. Since version 2.3 both databases and the screenshots are encrypted, and only your Windows account on this PC can open them. If Windows loses that key (a reset of your password by an administrator, or a new Windows), they can't be opened again.</p>
-  <ul>
-    <li>A capture database: window app and title, window text, transcribed speech near your mic, and the number of faces in each frame.</li>
-    <li>Blurred screenshots, about 80–88 KB each.</li>
-    <li>Jimmy's own database: things you asked it to remember, reminders, goals, conversation turns and a decision log of each request.</li>
-    <li>Your wiki: short pages about your projects, interests and habits, built from the above, which you can confirm or delete. These are plain text files, so you can read and edit them.</li>
-    <li>A log of the console, where captured text appears only as its length, never as text.</li>
-    <li>Keys you typed into the installed app's setup or Settings, encrypted with Windows DPAPI. (A source install reads keys from <code>.env</code> or your environment.)</li>
-    <li>Only if you say <em>"remember my face"</em>: your face template, encrypted with Windows DPAPI so only your Windows account on this PC can read it.</li>
-  </ul>
-</section>
-
-<section id="not-stored">
-  <h2>What Jimmy does not store</h2>
-  <p>Unblurred screenshots, raw audio, webcam frames, other people's face data, anything from an excluded window (password managers, banking and payment sites, private browser windows), and system audio such as the other side of a call. The details are on the <a href="/security/">security page</a>.</p>
-</section>
-
-<section id="processors">
-  <h2>Who processes data</h2>
-  <ul>
-    <li><strong>The model providers you have a key for</strong> (Google, Groq, NVIDIA, OpenRouter and the hosts behind it, or OpenAI if you choose it), whichever of them answers best at that moment and unless you switch one off in Settings, receive your question and the evidence for its answer, a screenshot of the window for a question about your screen, the buttons, boxes and text of the window when you ask it to do something there, and the other items listed under <a href="/security/#leaves">what leaves your PC</a>. Each handles that data under its own privacy policy. On Google's free tier, Google may let reviewers read it.</li>
-    <li><strong>ElevenLabs</strong>, from version 2.4.0, only if you add your own ElevenLabs key and choose that voice: it receives the sentences Jimmy says aloud, under its own privacy policy. The voice built into Windows, the default, sends nothing.</li>
-    <li><strong>GitHub</strong>, from version 1.0.1: every six hours the installed app asks for the latest release and, if it's newer, downloads the setup. That is a normal web request with nothing about you in it. From 2.5.0 it also asks this project's repository once a day whether a newer speech model has been tested; the model itself downloads from Hugging Face, and only when you press Update. Settings turns the checks off.</li>
-    <li><strong>The map, places, trips and weather</strong>, only when you use them: the places you name and their coordinates go to free OpenStreetMap services (Photon or Nominatim for places, OSRM or FOSSGIS for routes, Overpass for what is nearby, OpenFreeMap for the map itself) and to open-meteo.com for the forecast. If you add your own TomTom key, the points of a drive also go to TomTom, for its traffic. If you haven't told Jimmy where home is, your city is looked up from your IP address (ipwho.is, or get.geojs.io). Your home and trips are stored encrypted on your PC. When you ask to book something, the booking site opens in your browser with the trip you said; Jimmy never enters payment details.</li>
-    <li><strong>Weather on the curtain</strong>, from version 2.2.0: when the privacy curtain comes down (at most every 30 minutes), the app looks up your rough location from your IP address (ipwho.is, or get.geojs.io) and asks open-meteo.com for the weather there. Those services see your IP address; nothing Jimmy captured is sent.</li>
-    <li><strong>Jimmy's author</strong> (a small server on Cloudflare), only if you turn on "Help improve Jimmy" (daily numbers only) or press "Send now" or "Send a diagnostic report". The report includes your last 80 requests and Jimmy's answers, with your user name hidden. The server stores no IP address and deletes raw uploads after 60 days. See <a href="/security/#leaves">what leaves your PC</a>.</li>
-    <li><strong>Another assistant</strong> you connect through the MCP server receives what its recall tool returns.</li>
-    <li><strong>During setup and first start</strong>, Jimmy downloads its own Python (through the uv tool), its packages from the Python package index, the Whisper speech model from Hugging Face and, with the Full profile, Ollama and its models. A source install also uses npm. Each of these sees a normal download request.</li>
-  </ul>
-  <p>Ollama, the card model, meaning search, speech recognition and the face detector all run on your PC.</p>
-</section>
-
-<section id="choices">
-  <h2>Your choices</h2>
-  <ul>
-    <li><strong>Sharing is off</strong> until you switch it on, and you can switch it off again at any time. A diagnostic report goes only when you press its button, or when you open the prefilled GitHub issue yourself.</li>
-    <li><strong>Pause</strong> from the pill or with Ctrl + Alt + J; nothing is stored while paused. The <strong>curtain</strong> stops capture when you're away. The <strong>camera</strong> can be switched off.</li>
-    <li><strong>Forget</strong> any span: <em>"Jimmy, delete everything from September"</em> shows what goes and asks first.</li>
-    <li><strong>Exclude</strong> more windows in <code>data\exclusions.txt</code>.</li>
-    <li><strong>Keep everything local</strong> by running without a model key.</li>
-    <li><strong>Limit it</strong> in the installed app's Settings: how many days to keep (30 by default) and a size cap (20 GB by default).</li>
-    <li><strong>Delete it all</strong> by deleting the data folder; uninstalling asks whether to. <em>"Forget my face"</em> removes the face template.</li>
-  </ul>
-  <p>If you sent statistics or a report and want them deleted, email <a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a> with your install ID (it is in the files under <code>data\telemetry</code>). If you never did, there is nothing of yours to delete.</p>
-</section>
-
-<section id="site">
-  <h2>This website</h2>
-  <p>This site sets no cookies and runs no analytics or trackers. It loads its fonts from Google Fonts, so your browser contacts Google for them, and it is hosted on Render, whose servers handle each request as any web host does.</p>
-</section>
-</div>
-</div>
+<div class="page"><div class="top" data-name="top"><h1>You choose how long it remembers.</h1><p class="lead">Drag it. The days on the left are the oldest, and they go first.</p><div class="tool jim"><div class="days" aria-hidden="true"></div><div class="scrub" style="margin-top:18px"><label for="keep"><span id="keep-say">Keep 30 days</span></label><input type="range" id="keep" min="1" max="30" value="30"></div><p class="small">A drawing. In the app: Settings → Storage, from 7 days to always, with a size limit too. Or say “Jimmy, forget the last hour”.</p></div></div><section id="stores" data-name="stores"><h2>What it stores</h2><p>Everything is in one folder on your PC, the one you picked at first start: window titles and text, blurred pictures, words said near your mic, how many faces were in a picture, what you asked and what it did, your lists, and a log without captured text. The databases and pictures are encrypted for your Windows account. <strong>If Windows loses that key</strong>, after an administrator resets your password or you reinstall Windows, they can't be opened again.</p>
+<p>Its notes on you are plain text so you can edit them. Your face is stored, as encrypted numbers, only after you say “remember my face”. It never stores sound, webcam pictures, other people's faces or anything from an excluded window.</p></section><section id="processors" data-name="processors"><h2>Who gets something</h2><div class="tbl"><table class="rows fold"><thead><tr><th>Who</th><th>What</th><th>When</th><th>Turn it off</th></tr></thead><tbody><tr><td>AI providers you add a key for</td><td>Your question and its evidence, the window you ask about, and once a day your lists, questions and window titles</td><td>When you ask, and daily</td><td>Settings → Brain, or no key</td></tr><tr><td>Map and weather services</td><td>The places you name; for the curtain's weather, your IP address</td><td>When you ask; when the curtain comes down</td><td>Don't ask; the curtain's can't be switched off yet</td></tr><tr><td>TomTom, ElevenLabs</td><td>The points of a drive; the sentences Jimmy says</td><td>Only with your own key</td><td>Remove the key</td></tr><tr><td>GitHub, Hugging Face, Python's index, Ollama</td><td>An ordinary download request</td><td>Setup and updates</td><td>Settings, for updates</td></tr><tr><td>Jimmy's author, on a Cloudflare server</td><td>Daily numbers, or a report with your last 80 requests and the answers</td><td>Only if you switch it on, or press send</td><td>It's off already</td></tr><tr><td>An assistant you connect (MCP)</td><td>What it recalls</td><td>Only if you connect one</td><td>Disconnect it</td></tr></tbody></table></div><p>Each handles it under its own privacy policy. Google may let reviewers read what its free tier receives. The <a href="/security/#leaves">security page</a> has every service by name.</p></section><section id="choices" data-name="choices"><h2>Your choices</h2><ul><li><strong>Pause</strong> with Ctrl + Alt + J. Nothing is stored.</li><li><strong>Forget</strong> any stretch of time by asking. It shows what goes first.</li><li><strong>Exclude</strong> <a href="/docs/#exclusions">more windows</a>.</li><li><strong>Delete everything</strong> by deleting the folder; uninstalling asks. “Forget my face” removes your face.</li></ul>
+<p>Sent statistics or a report and want them gone? Write to <a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a> with your install ID, which is in the files under <code>data\telemetry</code>. Raw data is deleted after 60 days anyway.</p></section><section id="site" data-name="site"><h2>This website</h2><p>No cookies, no account, nothing saved in your browser. When you leave a page, it sends one anonymous note to the author's Cloudflare server so the site can get better: the page, the site you came from, how long you looked at each section and how far you scrolled, which of its buttons you pressed, how fast it loaded, your browser's language, your country, and whether you use a phone and which system. There is no ID in it, so two visits can't be linked, and your IP address isn't stored. The notes are deleted after 60 days; daily totals stay.</p>
+<p>If your browser asks not to be tracked (Global Privacy Control or Do Not Track), nothing is sent. What you type into the docs search never leaves the page.</p>
+<p>Fonts come from Google Fonts and the site is hosted on Render, so both see your request, as any web host does.</p></section><p class="small" style="margin-top:60px">Last updated 30 December 2026</p></div>
 </main>
-
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>

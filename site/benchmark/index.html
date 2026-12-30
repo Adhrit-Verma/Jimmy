@@ -1,162 +1,41 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Benchmark · Jimmy</title>
-<meta name="description" content="Every number Jimmy claims, measured on one Windows laptop: capture, speech, search, the card gate, the agent on 130 real commands, and the weak spots.">
-<meta name="theme-color" content="#06070a">
+<title>Jimmy, measured: what's fast, what's right, what's weak</title>
+<meta name="description" content="Real-time races, 130 real commands and the places it fails. Measured on one laptop, with the method behind every number.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/benchmark/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/benchmark/">
+<meta property="og:title" content="Jimmy, measured: what's fast, what's right, what's weak"><meta property="og:description" content="Real-time races, 130 real commands and the places it fails. Measured on one laptop, with the method behind every number.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body data-tone="sky">
-<canvas id="dots" aria-hidden="true"></canvas>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Faster</span>
-    <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/" aria-current="page">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/" aria-current="page">Benchmark</a><a href="/changelog/">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/" aria-current="page">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
 
 <main id="main">
-<div class="page-head media"><div class="wrap">
-  <div>
-  <p class="eyebrow">Benchmark</p>
-  <h1>What we <i>measured</i>, and how</h1>
-  <p class="lede">Every number here was measured on the development laptop and written down in the project's decision records (D1, D2, …) with the method behind it. Your results will vary with your hardware, your screen and your network.</p>
-  </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/speed.mp4" poster="/video/speed.jpg" preload="none" muted playsinline aria-label="From the film: startup from 14.6 to 2.8 seconds, updates from 170 MB to 0.6 MB"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 2.3 film</figcaption></figure>
-</div></div>
-
-<div class="wrap doc-layout">
-<nav class="toc" aria-label="On this page">
-  <a href="#machine">The machine</a><a href="#capture">Capture and speech</a><a href="#search">Search and answers</a><a href="#gate">The card gate</a><a href="#agent">The agent</a><a href="#installer">The installer</a><a href="#storage">Storage</a><a href="#weak">Weak spots</a><a href="#repeat">Run them yourself</a>
-</nav>
-
-<div class="prose">
-<div class="stats" aria-label="Headline measurements">
-  <div class="stat"><b>7–14<small>ms</small></b><span>to grab a screen frame (DXGI)</span></div>
-  <div class="stat"><b><span data-count="0.5">0.5</span><small>s</small></b><span>hybrid search over your history</span></div>
-  <div class="stat"><b><span data-count="124">124</span><small>/ 130</small></b><span>right first decision on real commands</span></div>
-  <div class="stat"><b><span data-count="0.83">0.83</span></b><span>card precision against blind judges</span></div>
-</div>
-
-<section id="machine">
-  <h2>The machine</h2>
-  <p>A laptop with an AMD Ryzen 7 7840HS, an NVIDIA RTX 4050 Laptop GPU with 6 GB of memory (CUDA 12.4), Windows 11 and Python 3.12. It often runs on battery, where Jimmy halves its optional background work.</p>
-</section>
-
-<section id="capture">
-  <h2>Capture and speech</h2>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
-    <tr><td>Screen frame grab (DXGI)</td><td class="num">7–14 ms</td><td>1920×1080 frames pulled from Windows' desktop duplication.</td></tr>
-    <tr><td>Window text (UI Automation)</td><td class="num">~230 ms</td><td>A live Electron window: 317 nodes, about 4,800 characters. Capped at 0.6 s; a busier window hit 655 nodes and stopped at the cap.</td></tr>
-    <tr><td>Browser text, before and after waking accessibility</td><td class="num">24 → 317 nodes</td><td>Chromium hides its interface from screen readers until one asks. Jimmy sends the standard signal once per window (D3).</td></tr>
-    <tr><td>Speech to text (Whisper large-v3-turbo)</td><td class="num">4 s in 0.6 s</td><td>About 1 GB of GPU memory, English and Hindi only (D36).</td></tr>
-    <tr><td>Change gate</td><td class="num">~49 % skipped</td><td>A 160×90 grey image; capture when ≥ 0.25 % of pixels move. A one-message chat scroll moves 2–15 %, a cursor blink 0.01 %. The old 64-bit hash missed 7 of 8 scrolls (D18).</td></tr>
-    <tr><td>Face detection</td><td class="num">20 ms</td><td>YuNet at 640 px on one CPU thread, against 65 ms on OpenCV's default 16 threads (D38).</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="search">
-  <h2>Search and answers</h2>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
-    <tr><td>Hybrid search (keywords + meaning)</td><td class="num">0.5 s</td><td>Was 2.8 s. Most of the gap was Windows trying IPv6 for "localhost" first, about 2.4 s per new connection; every local call now uses 127.0.0.1 with kept-open connections (D38).</td></tr>
-    <tr><td>Same results after that speed-up</td><td class="num">43 of 43</td><td>Read paths compared before and after on a frozen copy of the real database (D38).</td></tr>
-    <tr><td>First spoken word, Gemini chain</td><td class="num">0.8–1.8 s</td><td>Six spoken questions in English and Hindi, all answered by Gemini 3.5 Flash-Lite after 3.8 Flash failed. The first took 7.6 s while 3.8 timed out (D58).</td></tr>
-    <tr><td>First word, NVIDIA chat model</td><td class="num">1.0–1.4 s</td><td>nemotron-3-ultra; a whole answer in 2.0–2.5 s (D43).</td></tr>
-    <tr><td>Recall answers in the stage 3 check</td><td class="num">8 / 8</td><td>Correct, with nothing invented, on recorded history (D22).</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="gate">
-  <h2>The card gate</h2>
-  <p>The goal is few cards, each one defensible. Stage 3 was closed on recorded real history against a checklist fixed before evaluating (D22).</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
-    <tr><td>Replay of 1.18 h of real history</td><td class="num">5 → 1 card</td><td>Local rules found 5 candidates; the local model (qwen2.5:3b) let one through. The bar was ≤ 10 cards in any hour.</td></tr>
-    <tr><td>Card-decision precision</td><td class="num">0.83</td><td>Against the consensus of two blind AI judges. The bar was 0.80.</td></tr>
-    <tr><td>Card decision time</td><td class="num">~1 s</td><td>One yes/no question to qwen2.5:3b on the GPU, 3.3 GB of memory (D20). A 7B model was slower and worse.</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="agent">
-  <h2>The agent</h2>
-  <p>130 real commands, frozen from the owner's own sessions, are run through the real pipeline (fast rules first, then the agent), and the first decision is scored. Eight whole tasks run on invented screens that change after each action.</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>System</th><th class="num">130 commands</th><th>Notes</th></tr></thead><tbody>
-    <tr><td>Before the agent (D41)</td><td class="num">71 %</td><td>Rules plus a single tool pick.</td></tr>
-    <tr><td>Agent (D42)</td><td class="num">124 / 130 (95 %)</td><td>Median 0.8 s per decision; two runs gave 124 and 125.</td></tr>
-    <tr><td>Jimmy 2.0 on Gemini (D76)</td><td class="num">124 / 130 (95 %)</td><td>Median 1.0 s. It was 122, at 1.5 s, in November (D58).</td></tr>
-    <tr><td>Jimmy 2.0 on NVIDIA (D76)</td><td class="num">112 / 130</td><td>Median 1.0 s with qwen4-35b-a3b. NVIDIA retired gpt-oss-20b, which had 120.</td></tr>
-  </tbody></table></div>
-  <p><strong>Whole tasks:</strong> on 2026-11-01 Gemini first managed 4 of 8 in 143 s and NVIDIA 5 of 8 in 167 s, under the same conditions. Both failed "close this tab" the same way, and the cause was Jimmy, not the model: "yes" pressed a different tab from the one the cursor showed. After that fix and a second one, Gemini did <strong>8 of 8 in 42 s</strong>.</p>
-  <p><strong>A real window</strong> (D76–D77, 2026-12-19): eleven whole tasks in a small Windows app made for the test, with tabs, dropdowns, a slider, a long list and a greyed-out button. The app's own saved state decides whether a task passed, not what Jimmy says.</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
-    <tr><td>Whole tasks done</td><td class="num">10 of 11</td><td>Three runs in a row on Gemini and one on NVIDIA. The miss each time was a button on another tab, when the request didn't name the tab. The first run was 3 of 10, while the invented screens above still said 8 of 8.</td></tr>
-    <tr><td>Four settings in one sentence</td><td class="num">2.1 s</td><td>Was 22–29 s. No model call. The work alone: the cursor's glide and the moment to say "stop" come on top.</td></tr>
-    <tr><td>One dropdown</td><td class="num">0.19 s</td><td>Was 4–5 s: the lookup searched the whole desktop, and the automation library waited half a second after each action.</td></tr>
-    <tr><td>A local model instead (Qwen3 4B)</td><td class="num">7 of 11</td><td>About 3 s a step on the laptop's GPU, against about 1 s in the cloud. It's only used when every cloud model has failed.</td></tr>
-  </tbody></table></div>
-  <p><strong>Real apps, one laptop, one day:</strong> Calculator, Spotify, Chrome with Wikipedia, File Explorer, Windows Settings and YouTube. Six tasks, 12 to 53 seconds each. All six ended right; Settings and YouTube needed fixes first, and File Explorer missed a newer file inside a collapsed group.</p>
-  <p><strong>Tools per step:</strong> 19 core tools, about 1,400 tokens, instead of all 54 at about 3,300 (D48). A two-step screen task takes 2 model calls instead of 4 (D49).</p>
-</section>
-
-<section id="installer">
-  <h2>The installer</h2>
-  <p>Measured on the development laptop with its developer tools hidden (Python, Node and CUDA taken off the path), installing to a separate drive letter (D61):</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>What</th><th class="num">Measured</th><th>How</th></tr></thead><tbody>
-    <tr><td>Install</td><td class="num">20 s</td><td>The 172 MB setup, per user, no admin.</td></tr>
-    <tr><td>First start, Lite profile</td><td class="num">71–436 s</td><td>On the processor; the range depends on how much was already downloaded.</td></tr>
-    <tr><td>First model, per answer</td><td class="num">0.6–1.0 s</td><td>Gemini 3.5 Flash-Lite on the free tier, every call; 3.8 Flash took 26 s on its first (D73).</td></tr>
-    <tr><td>Capture starts after launch</td><td class="num">2.8 s</td><td>Was 14.6 s: it waited for the speech model, which now loads on its own thread (D69). The mic is ready at 11.1 s, was 15.4 s.</td></tr>
-    <tr><td>Camera, until Jimmy sees you</td><td class="num">16.5 s</td><td>In an installed copy, down from 88 s; the camera itself opens in about 1.5 s (D67). OpenCV's Media Foundation hardware transforms cost 16.5 s on this webcam; switching them off gives 0.5 s.</td></tr>
-    <tr><td>An update, when only Jimmy's code changed</td><td class="num">0.6 MB</td><td>Instead of the 170 MB setup (D70); 2.3.1's is 597 KB. Anything else that changes, such as Electron or the models, still takes the full setup.</td></tr>
-    <tr><td>Left on C:</td><td class="num">67 bytes</td><td>The 55-byte pointer to your data and a 12-byte path file, besides shortcuts and the uninstall entry.</td></tr>
-  </tbody></table></div>
-  <p>The same steps run on fresh GitHub Windows machines for every change: install to D:, setup, self-test, update, what's left on C:, and uninstall.</p>
-</section>
-
-<section id="storage">
-  <h2>Storage</h2>
-  <p>Screenshots are 1280 px wide so they're readable when opened full size, about 80–88 KB each. That is roughly 30–85 MB per active hour, or 90–250 GB a year at 8 hours a day (D38). The text database is small beside the images.</p>
-</section>
-
-<section id="weak">
-  <h2>Weak spots</h2>
-  <ul>
-    <li><strong>Gemini 3.8 Flash on the free tier</strong> timed out or answered "high demand" on 5 of 5 calls when measured; Jimmy now treats slow as down and moves on within 6 seconds.</li>
-    <li><strong>The hosted NVIDIA model sometimes returns an empty answer</strong>, once 1 in 5 in a benchmark and in runs on bad days. Jimmy retries, then falls back.</li>
-    <li><strong>RECALL cards are proven only synthetically.</strong> The recorded data had no real repeat of an earlier page to find.</li>
-    <li><strong>Hindi accuracy on real speech</strong> has not been measured.</li>
-    <li><strong>A "full working day"</strong> has not been captured end to end in one run; the longest recorded run was 66 minutes.</li>
-    <li><strong>Apps it hasn't met.</strong> Each new app tried so far turned up something to fix. Expect some misses, and tell it "stop" when it goes the wrong way.</li>
-    <li><strong>Long tasks are slow</strong>: 25 to 50 seconds across two or three apps, longer when the free models are busy.</li>
-    <li><strong>"The newest", "the cheapest".</strong> Jimmy doesn't look these up by itself yet. It says when it couldn't confirm one.</li>
-    <li><strong>One machine.</strong> None of this has been measured on a second PC yet.</li>
-  </ul>
-</section>
-
-<section id="repeat">
-  <h2>Run them yourself</h2>
-  <p>From the Jimmy folder. The checks need no network; the evaluations call your model provider.</p>
-  <div class="code"><pre>.\.venv\Scripts\python.exe tests\test_stage1.py      # capture, blur, store
-.\.venv\Scripts\python.exe tests\test_stage3.py      # the card gate
-.\.venv\Scripts\python.exe -m ambient replay         # cards over your own history
-.\.venv\Scripts\python.exe tests\eval_agent.py       # 130 real commands (live)
-.\.venv\Scripts\python.exe tests\eval_trajectory.py  # 8 whole tasks (live)</pre></div>
-</section>
-</div>
-</div>
+<div class="page"><div class="top" data-name="top"><h1>Watch it in real time.</h1><p class="lead">These bars take as long as Jimmy took. Everything here was measured on one laptop, and says so.</p><div class="tool jim races"><div class="race" data-max="14.6"><p>From starting Jimmy to the first thing it remembers</p><div class="lane" data-s="14.6"><span>Before</span><div><i></i></div><output>14.6 s</output></div><div class="lane new" data-s="2.8"><span>Now</span><div><i></i></div><output>2.8 s</output></div></div><div class="race" data-max="2.8"><p>Searching your history</p><div class="lane" data-s="2.8"><span>Before</span><div><i></i></div><output>2.8 s</output></div><div class="lane new" data-s="0.5"><span>Now</span><div><i></i></div><output>0.5 s</output></div></div><div class="race" data-max="22"><p>Four settings changed from one sentence</p><div class="lane" data-s="22"><span>Before</span><div><i></i></div><output>22 s</output></div><div class="lane new" data-s="2.1"><span>Now</span><div><i></i></div><output>2.1 s</output></div></div><button class="btn ghost" id="rerace" data-m="rerace">Run it again</button><p class="small" style="margin-top:14px;max-width:52em">The last one took 22 to 29 seconds before. Its 2.1 seconds are the work alone; the cursor's glide and the moment to say “stop” come on top.</p></div></div><section id="agent" data-name="agent"><h2>124 of 130</h2><p>130 real commands from the owner's own use, frozen so they can't be tuned. A filled square is one where Jimmy's first decision was right.</p><div class="squares" role="img" aria-label="124 of 130 squares are filled"></div>
+<p>That's on Gemini, at a median of 1 second. NVIDIA's free model got 112. Before Jimmy became an agent it was 92.</p>
+<h3>Whole tasks are harder</h3><p>On invented screens it scored 8 of 8. Then we built a real window with tabs, dropdowns and a slider, let the app itself decide what counted, and the score was <strong>3 of 10</strong>. After the fixes it's <strong>10 of 11</strong>. The miss is a button on another tab when you don't say which tab. A model running only on the laptop manages 7 of 11.</p></section><section id="capture" data-name="capture"><h2>Watching and listening</h2><div class="tbl"><table class="rows fold"><thead><tr><th>What</th><th>Measured</th><th>How</th></tr></thead><tbody><tr><td>Taking a picture of the screen</td><td>7–14 ms</td><td>1920×1080, straight from Windows' desktop duplication</td></tr><tr><td>Reading a window's text</td><td>about 230 ms</td><td>4,800 characters, stopped at 0.6 s</td></tr><tr><td>Skipping what hasn't changed</td><td>about 49 %</td><td>of moments, by comparing small grey pictures</td></tr><tr><td>Hearing 4 seconds of speech</td><td>0.6 s</td><td>Whisper large-v3-turbo, on the GPU</td></tr><tr><td>Words it gets wrong</td><td>2.7 %</td><td>44 synthetic sentences in clean, quiet, noisy and echoing rooms; it was 5.1 %. Real voices, and Hindi, haven't been measured</td></tr></tbody></table></div></section><section id="gate" data-name="gate"><h2>Staying quiet</h2><p>Over 1.18 hours of real history, simple rules found five moments worth a card. A small model on the laptop let one through. On a labelled set, 0.83 of its cards were ones two blind AI judges would also have shown. The bar was 0.80, set beforehand.</p></section><section id="installer" data-name="installer"><h2>Size and speed</h2><div class="tbl"><table class="rows fold"><thead><tr><th>What</th><th>Measured</th><th>How</th></tr></thead><tbody><tr><td>Installing</td><td>20 s</td><td>170 MB, no admin rights</td></tr><tr><td>First setup, Lite</td><td>1 to 7 min</td><td>depending on what's already downloaded</td></tr><tr><td>Most updates</td><td>under 1 MB</td><td>when only Jimmy's own code changed</td></tr><tr><td>Left on drive C:</td><td>67 bytes</td><td>when you install to another drive, besides the shortcuts and uninstall entry</td></tr><tr><td>Pictures it keeps</td><td>30–85 MB an hour</td><td>of active use. By default it stops at 20 GB or 30 days</td></tr><tr><td>First word of an answer</td><td>0.8–1.8 s</td><td>Gemini's free tier, when it isn't overloaded</td></tr></tbody></table></div></section><section id="weak" data-name="weak"><h2>Where it's weak</h2><ul><li>One machine: a laptop with a Ryzen 7 7840HS, an RTX 4050 with 6 GB and Windows 11. No second PC has been measured.</li><li>Tasks across two or three apps take 25 to 50 seconds, more when the free models are busy.</li><li>“The newest” and “the cheapest” aren't looked up. It says when it couldn't confirm one.</li><li>“You've seen this before” cards are proven only on made-up history; the recorded hours held no real repeat.</li><li>The longest unbroken recording is 66 minutes, not a working day.</li></ul></section><section id="repeat" data-name="repeat"><h2>Check us</h2><p>The method behind each number is in the <a href="https://github.com/Adhrit-Verma/Jimmy/blob/main/DECISIONS-AND-WHY.md">decision records</a>. From a source install:</p><pre><code>.\.venv\Scripts\python.exe tests\run_all.py          # every offline test
+.\.venv\Scripts\python.exe tests\eval_agent.py       # the 130 commands, live
+.\.venv\Scripts\python.exe tests\eval_desktop.py     # whole tasks on a real window, live
+.\.venv\Scripts\python.exe -m ambient replay         # cards over your own history</code></pre></section></div>
 </main>
-
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
-
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>

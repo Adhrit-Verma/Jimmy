@@ -17,6 +17,7 @@ overlay/dist/
 *.png
 !docs/img/*.png
 !site/icon.png
+!site/og.png
 !tests/eval/demo_page.png
 Raya (Slowed).mp3
 

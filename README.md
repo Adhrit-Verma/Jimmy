@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest"><img src="docs/img/readme-download.svg" height="46" alt="Download for Windows"></a>&nbsp;
+  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe"><img src="docs/img/readme-download.svg" height="46" alt="Download for Windows"></a>&nbsp;
   <a href="https://jimmy-r80u.onrender.com/video/film.mp4"><img src="docs/img/readme-film.svg" height="46" alt="Watch the film, 66 seconds"></a>&nbsp;
   <a href="https://jimmy-r80u.onrender.com"><img src="docs/img/readme-site.svg" height="46" alt="Website"></a>
 </p>
@@ -13,7 +13,9 @@
   Ask out loud, and it answers. Give it a small job, and it does it. The rest of the time, it's quiet.
 </p>
 
-<p align="center"><sub>Free and open source · Windows 10 and 11 · English and Hindi · <a href="https://jimmy-r80u.onrender.com/changelog/">What's new</a></sub></p>
+<p align="center"><sub>Free and open source · Windows 10 and 11 · English and Hindi · no account, no Copilot+ PC needed<br>
+Its captures stay on your PC, encrypted. <a href="https://jimmy-r80u.onrender.com/security/">What leaves, sentence by sentence</a> ·
+It isn't code-signed: <a href="docs/GUIDE.md#install-on-any-windows-pc">check the file first</a> · <a href="https://jimmy-r80u.onrender.com/changelog/">What's new</a></sub></p>
 
 <br>
 
@@ -84,7 +86,7 @@ ask about go to free map services.
 
 ## Get it
 
-1. **[Download the setup](https://github.com/Adhrit-Verma/Jimmy/releases/latest)**, `Jimmy-Setup-<version>.exe`, about 170 MB. No admin rights needed.
+1. **[Download the setup](https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe)**, about 170 MB. No admin rights needed.
 2. **Run it.** It isn't code-signed yet, so Windows will say “Windows protected your PC”. Choose
    **More info**, then **Run anyway**. You can [check the file first](docs/GUIDE.md#install-on-any-windows-pc).
 3. **Say “Jimmy”.** Its own setup asks where to keep your data and how much of your PC it may use, from

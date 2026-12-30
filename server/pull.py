@@ -3,6 +3,9 @@
     set JIMMY_STATS_TOKEN=<the Worker's EXPORT_TOKEN>      (or put it in .env)
     .venv\\Scripts\\python.exe server\\pull.py [--days 14]
 
+D94: also the website (what people looked at and pressed, and where they came from) and GitHub's own counters,
+which GitHub forgets after 14 days, so each run adds a line to data/stats/github.jsonl. --run rolls today up first.
+
 1.0.10: also the diagnostic reports users sent by hand, to data/stats/diag/ (one .md each).
 
 One request per run (two with reports). The rows are kept locally in data/stats/rollup.jsonl, so reading them again
@@ -86,9 +89,57 @@ def pull() -> list[dict]:
     return rows
 
 
+def site(rows: list[dict], days: int) -> str:
+    """The website, in the order worth reading: who came, from where, what they pressed, where they stopped."""
+    cut = (date.today() - timedelta(days=days)).isoformat()
+    got = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        if r["version"] == "site" and r["day"] >= cut:
+            got[r["metric"]][r["key"]].append(r["value"])
+    if not got:
+        return "No website visits yet."
+    total = lambda m: {k: sum(v) for k, v in got[m].items()}
+    mean = lambda m: {k: sum(v) / len(v) for k, v in got[m].items()}        # ponytail: mean of daily means
+    top = lambda m, n=8: ", ".join(f"{k or '(none)'} {int(v)}" for k, v in sorted(total(m).items(), key=lambda kv: -kv[1])[:n])
+    views, secs, depth, early = total("views"), mean("seconds"), mean("depth"), total("left_in_10s")
+    out = [f"Website, last {days} days: {int(sum(views.values()))} page views"]
+    for p, n in sorted(views.items(), key=lambda kv: -kv[1]):
+        out.append(f"  {p:14} {int(n):5} views  {secs.get(p, 0):4.0f} s  {depth.get(p, 0):3.0f}% down  {early.get(p, 0) / n:4.0%} left in 10 s")
+    out += [f"  from: {top('from')}", f"  campaigns: {top('campaign')}", f"  wanted it, by source: {top('wanted_from')}",
+            f"  systems: {top('system')}; {top('device')}; countries: {top('country')}", f"  hours (UTC): {top('hour_utc')}", f"  pressed: {top('click', 16)}"]
+    home, sec = views.get("/", 0), mean("section_s")
+    if home:
+        out.append("  home, section by section: " + ", ".join(f"{k[2:]} {v / home:.0%} ({sec.get(k, 0):.0f} s)" for k, v in sorted(total("reached").items(), key=lambda kv: -kv[1]) if k.startswith("/ ")))
+    return "\n".join(out)
+
+
+def github() -> str:
+    """Stars, downloads and GitHub's traffic, through the signed-in `gh`. One line a run."""
+    import subprocess
+    from datetime import datetime
+
+    def api(path: str):
+        r = subprocess.run(["gh", "api", f"repos/Adhrit-Verma/Jimmy{path}"], capture_output=True, text=True, encoding="utf-8")
+        return json.loads(r.stdout) if r.returncode == 0 else None
+
+    repo, views, refs, rel = api(""), api("/traffic/views"), api("/traffic/popular/referrers"), api("/releases?per_page=100")
+    if not repo:
+        return "GitHub: `gh` isn't signed in here."
+    down = {r["tag_name"]: sum(a["download_count"] for a in r["assets"] if a["name"].endswith(".exe")) for r in rel or []}
+    row = {"at": datetime.now().isoformat(timespec="minutes"), "stars": repo["stargazers_count"], "forks": repo["forks_count"], "issues": repo["open_issues_count"],
+           "views14": (views or {}).get("count"), "uniques14": (views or {}).get("uniques"), "referrers": {r["referrer"]: r["uniques"] for r in refs or []}, "downloads": sum(down.values())}
+    f = OUT.parent / "github.jsonl"
+    old = [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+    with f.open("a", encoding="utf-8") as h:
+        h.write(json.dumps(row) + "\n")
+    was = f" (was {old[-1]['stars']} stars, {old[-1]['downloads']} downloads on {old[-1]['at'][:10]})" if old else ""
+    return (f"GitHub: {row['stars']} stars, {row['forks']} forks, {row['downloads']} setup downloads{was}; "
+            f"{row['uniques14']} people in 14 days, from {row['referrers'] or 'nowhere GitHub names'}")
+
+
 def digest(rows: list[dict], days: int) -> str:
     cut = (date.today() - timedelta(days=days)).isoformat()
-    rows = [r for r in rows if r["day"] >= cut]
+    rows = [r for r in rows if r["day"] >= cut and r["version"] != "site"]
     if not rows:
         return "No reports yet."
     tot = defaultdict(float)
@@ -118,7 +169,10 @@ if __name__ == "__main__":
     n = int(sys.argv[sys.argv.index("--days") + 1]) if "--days" in sys.argv else 14
     if not token():
         sys.exit("Set JIMMY_STATS_TOKEN (the Worker's EXPORT_TOKEN), in the environment or .env.")
-    print(digest(pull(), n))
+    if "--run" in sys.argv:
+        urllib.request.urlopen(urllib.request.Request(URL, method="POST", headers={"Authorization": f"Bearer {token()}", "User-Agent": "Jimmy-pull"}), timeout=60).read()
+    rows = pull()
+    print(github(), site(rows, n), digest(rows, n), sep="\n\n")
     reports = pull_diag()
     if reports:
         print(f"\n{len(reports)} new diagnostic report(s):")

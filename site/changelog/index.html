@@ -1,343 +1,62 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Changelog · Jimmy</title>
-<meta name="description" content="What changed in Jimmy and when, from the first capture loop in September 2026 to Gemini, autonomy when sure, and answer cards.">
-<meta name="theme-color" content="#06070a">
+<title>What's new in Jimmy</title>
+<meta name="description" content="Every release of Jimmy in one line each, newest first, with the details a click away.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/changelog/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/changelog/">
+<meta property="og:title" content="What's new in Jimmy"><meta property="og:description" content="Every release of Jimmy in one line each, newest first, with the details a click away.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body data-tone="violet">
-<canvas id="dots" aria-hidden="true"></canvas>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Updated</span>
-    <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/" aria-current="page">Changelog</a></span>
-    <a class="pill-cta" href="/#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/" aria-current="page">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/" aria-current="page">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
 
 <main id="main">
-<div class="page-head media"><div class="wrap">
-  <div>
-  <p class="eyebrow">Changelog</p>
-  <h1>What changed, and <i>when</i></h1>
-  <p class="lede">Newest first, version 2.9 down to the first capture loop. The labels in brackets (D58 and so on) are the project's decision records, where each change is written up with the evidence behind it.</p>
-  </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/repair.mp4" poster="/video/repair.jpg" preload="none" muted playsinline aria-label="From the film: Jimmy fixes the camera itself, and comes back after a crash"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 2.3 film</figcaption></figure>
-</div></div>
-
-<div class="wrap doc-layout single">
-<div class="prose" style="max-width:52rem">
-<ol class="log">
-  <li><time datetime="2026-12-30">2026-12-30</time><div>
-    <h3>Out and about<span class="ver">2.9.0</span></h3>
-    <ul>
-      <li>Jimmy's own map: places near you, the way there with its turns, and trips planned day by day with times, distances and weather. It uses free OpenStreetMap services, only when you ask. (D92)</li>
-      <li>Live traffic for drives, with your own free TomTom key: the queues now, and for trips the usual ones at that hour. (D93)</li>
-      <li>Booking pages for flights, hotels, buses, trains and cabs open with your trip filled in where the site allows it. Jimmy stops before the payment: a rule in code refuses pay buttons and boxes for cards, codes and ID numbers.</li>
-      <li>Closing a window, one app's volume, play and pause, and finding a file each have a direct way now, and plain requests need no AI model.</li>
-      <li>The timeline shows the lines worth reading beside each picture. Click one and it lights up in the screenshot; "Where I saw it" on a card points at the line too.</li>
-      <li>The pill's buttons are Timeline, Insights and Map. Jimmy's name opens the status; click "Listening" to type.</li>
-      <li>Fixed: deadline cards for times gone by, offers and usage limits. "What's on my screen" could take 45 seconds when the picture models were down. "Send the report" now sends it.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-27">2026-12-27</time><div>
-    <h3>Steadier under your mouse<span class="ver">2.8.1</span></h3>
-    <ul>
-      <li>Fixed: while the pill opened, its buttons slid in from outside it (new in 2.8.0). (D90)</li>
-      <li>Fixed: with a button's label showing, an invisible strip around the pill swallowed clicks meant for the app below.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-27">2026-12-27</time><div>
-    <h3>A calmer curtain, a pause that works<span class="ver">2.8.0</span></h3>
-    <ul>
-      <li>You pick how long Jimmy waits before the privacy curtain: 1½, 5, 10 or 30 minutes, or never. The default is now 5 minutes; it was 1½. (D89)</li>
-      <li>Touching the mouse or a key lifts the curtain at once, without waiting for the camera to see you. The camera still checks, and someone else's face brings it back. A switch restores the old order.</li>
-      <li>Fixed: a second press on Pause landed on "Don't pause". One press now pauses, and the same button resumes.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><div>
-    <h3>Jimmy picks its own model<span class="ver">2.7.0</span></h3>
-    <ul>
-      <li>Jimmy asks every provider you have a key for which models it has, times each one, and uses the quickest that works. One that fails rests, and the local model answers when no cloud one does. (D88)</li>
-      <li>All your saved keys are used now, not only the first. "Don't use" in Settings, Brain switches one off. OpenAI, which is paid, is used only if you choose it.</li>
-      <li>Groq and OpenRouter keys, both with free models.</li>
-      <li>"Maximize Spotify and play the song", pause, next and minimize work without a model.</li>
-      <li>Fixed: a hanging model could keep Jimmy thinking for 45 seconds.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><div>
-    <h3>Jimmy learns your voice<span class="ver">2.6.0</span></h3>
-    <ul>
-      <li>Voice setup: read a few words aloud, about 30 seconds, and Jimmy adjusts to your voice on the microphone you're using. It keeps levels, never the sound. (D87)</li>
-      <li>Each microphone has its own profile. Plug in a headset and Jimmy switches to its profile, or offers to learn it if it's new.</li>
-      <li>Jimmy recognises its name by sound, so it answers when you say it softly or when it was misheard as another word.</li>
-      <li>A ring on the pill's dot shows each time a voice is heard.</li>
-      <li>Fixed: Jimmy stopped listening while its own window was open.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><div>
-    <h3>Jimmy hears you better<span class="ver">2.5.0</span></h3>
-    <ul>
-      <li>Speech to text makes about half the word errors it did in our test: 2.7 % instead of 5.1 %, over 44 synthetic sentences in clean, quiet, noisy and echoing rooms. It is still open source and still runs on your PC. (D86)</li>
-      <li>A Hearing page in Settings: pick the microphone, see the last line heard, and update or switch the speech model. A new model replaces the old one only after it has loaded.</li>
-      <li>What's new opens once after an update. Click the version number to read it again.</li>
-      <li>Fixed: Chrome, Discord and other apps stopped drawing while the mouse was on Jimmy, and clicks could stay blocked after a panel closed.</li>
-      <li>Fixed: a headset plugged in later wasn't used until a restart.</li>
-      <li>Right-click to paste in Jimmy's window.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><div>
-    <h3>The right key in the right place<span class="ver">2.4.1</span></h3>
-    <ul>
-      <li>Paste the wrong provider's key in Settings and Jimmy says whose it is, without sending it anywhere. A line copied from a <code>.env</code> file works too.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-24">2026-12-24</time><div>
-    <h3>Your keys, a better voice and a new Settings<span class="ver">2.4.0</span></h3>
-    <ul>
-      <li>Add, replace or remove API keys in Settings. Each is tried before it's saved, encrypted for your Windows account, and used at once.</li>
-      <li>Jimmy can speak with an ElevenLabs voice, using your own key. If ElevenLabs can't answer, Windows' voice says it instead.</li>
-      <li>Settings is now a set of pages, and each says in a sentence how Jimmy is set. Keeping captures for a shorter time asks before it deletes anything.</li>
-      <li>Fixed: the Start with Windows switch showed off while Jimmy did start with Windows. It now shows what Windows has, and leaves it alone if you turn it off in Windows' own list.</li>
-      <li>Fixed: setup said good NVIDIA keys didn't work.</li>
-      <li>Fixed: with a Gemini key and no NVIDIA key, a failed Gemini request was retried at NVIDIA with the Gemini key.</li>
-      <li>Jimmy speaks more plainly: composed and brief, with no cheerleading.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-23">2026-12-23</time><div>
-    <h3>Updates that wait for the network<span class="ver">2.3.1</span></h3>
-    <ul>
-      <li>If Jimmy starts before the PC is online and an update needs a new part, it tries again for a minute instead of opening the first-run setup.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-22">2026-12-22</time><div>
-    <h3>Captures encrypted, and a serious memory leak fixed<span class="ver">2.3.0</span></h3>
-    <ul>
-      <li>Everything Jimmy captures is encrypted on disk: the databases (AES-256) and the screenshots. Only your Windows account on this PC can open them. What you already have is converted once, on the first start.</li>
-      <li>Fixed: when a microphone disconnected, such as a headset switched off, Jimmy could fill the PC's memory within minutes and take other apps down with it. It now moves to the microphone Windows has, and keeps listening.</li>
-      <li>Pause from the pill for 15 minutes, 1 hour, 2 hours or until you resume, or say "Jimmy, pause until I resume". A pause now lasts through a restart or an update.</li>
-    </ul>
-  </div></li>
-  <li><time datetime="2026-12-22">2026-12-22</time><div>
-    <h3>The pill and the curtain at full speed<span class="ver">2.2.5</span></h3>
-    <ul>
-      <li>The graphics card draws the curtain's dots: 165 frames a second on a 165 Hz laptop screen, where it managed 98.</li>
-      <li>The pill opens and closes as one shape. Its text fades with it, and the first opening no longer stalls.</li>
-      <li>Quiet music moves the visualiser as much as loud music, and beats no longer cut each other short.</li>
-      <li>A new Spotify song is noticed within about a second and melts into the last one, even halfway through a change.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-22">2026-12-22</time><div>
-    <h3>Smoother pill and curtain<span class="ver">2.2.4</span></h3>
-    <ul>
-      <li>The pill changes width in one movement, and keeps measuring it after a game.</li>
-      <li>The curtain's visualiser starts reliably and follows a change of speakers or headphones.</li>
-      <li>A new song cross-fades: cover, title, dots and colour, with no blank or doubled card between.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-21">2026-12-21</time><div>
-    <h3>Horizon Ribbon calendar on the curtain<span class="ver">2.2.3</span></h3>
-    <ul>
-      <li>Redesigned the curtain's bottom-right clock, weather and calendar into a low, frameless Horizon Ribbon with a 7-day week strip and month progress hairline for clearer visibility.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-21">2026-12-21</time><div>
-    <h3>Frameless curtain and full-width pixel visualizer<span class="ver">2.2.2</span></h3>
-    <ul>
-      <li>Spotify Now Playing and the clock, weather and calendar sit directly on the curtain without cards; album cover art renders edge-to-edge through a denser dot visualizer that fades in smoothly only when audio waves from Spotify hit it.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-20">2026-12-20</time><div>
-    <h3>Polish for the status dock, settings and cards<span class="ver">2.2.1</span></h3>
-    <ul>
-      <li>A refined status dock and Settings, small fixes to cards and the timeline, and Spotify's cover art read directly from Windows.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-20">2026-12-20</time><div>
-    <h3>Clock and weather on the curtain<span class="ver">2.2.0</span></h3>
-    <ul>
-      <li>The privacy curtain shows the time, date, city and weather, with smoother pill motion and dots coloured by the cover art.</li>
-      <li>The weather needs a rough location from your IP address: see <a href="/privacy/">Privacy</a>.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-20">2026-12-20</time><div>
-    <h3>A curtain that moves with your music, and a tidier pill<span class="ver">2.1.0</span></h3>
-    <ul>
-      <li>While the privacy curtain is down, its dot field ripples with the sound playing, and Spotify's cover art and track show in the corner. The sound is measured in memory and never stored.</li>
-      <li>A compact status popover that closes itself (or stays, with Pin), smoother pill motion, and cards moved to the right side.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-19">2026-12-19</time><div>
-    <h3>It finishes the whole task (D76–D79)<span class="ver">2.0.0</span></h3>
-    <ul>
-      <li><strong>Whole sentences.</strong> "Set the language to Hindi, mute notifications, add call Ravi to the note and save it" runs to the end. Before, it stopped after the first part.</li>
-      <li><strong>It sees more.</strong> What's on, off, selected, greyed out or already filled in; dropdowns, sliders, long lists, other tabs, and the text of a window.</li>
-      <li><strong>No model for plain instructions.</strong> When your words name the controls, code does the work in a moment and the AI model only handles the rest.</li>
-      <li><strong>One "yes" per task</strong> instead of one per step. Anything that can't be undone still asks on its own.</li>
-      <li><strong>It checks before it says "done".</strong> Windows is asked whether music is really playing, a press that did nothing isn't counted, and "the newest" comes with "I couldn't confirm it" when nothing showed it.</li>
-      <li><strong>A cursor that travels.</strong> It glides from where it is, eases in and out, and presses when it arrives. Typing appears letter by letter in the box.</li>
-      <li>Adverts aren't mistaken for results, "Settings" opens Windows Settings, and long tasks no longer break Jimmy's own log.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-12">2026-12-12</time><div>
-    <h3>Start with Windows means what it says (D74–D75)<span class="ver">1.0.11 · 1.0.12</span></h3>
-    <ul>
-      <li>With the switch off, Jimmy now refuses a start at sign-in, even one that Windows reopens on its own.</li>
-      <li>Reports and statistics go through the same network stack as a browser, so Windows' proxy and certificates work; a failed send says why and keeps the report on disk.</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-12">2026-12-12</time><div>
-    <h3>Quiet in games, a curtain that hears you (D73)<span class="ver">1.0.10</span></h3>
-    <ul>
-      <li>With a full-screen game or presentation in front, the pill hides and only reminders and deadlines come through.</li>
-      <li>While the curtain is down because you left, "Jimmy" still wakes it. Input lifts it at once.</li>
-      <li>"Send now" and "Send a diagnostic report" in Settings; a faster first model (Gemini 3.5 Flash-Lite).</li>
-    </ul></div></li>
-  <li><time datetime="2026-12-10">2026-12-10</time><div>
-    <h3>Help improve Jimmy, off by default (D72)<span class="ver">1.0.8 · 1.0.9</span></h3>
-    <ul>
-      <li>An opt-in daily summary of numbers, readable before it goes. Nothing is sent unless you switch it on.</li>
-      <li>Errors are written to a log instead of shown in a box.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-30">2026-11-30</time><div>
-    <h3>The camera only while you're away, and a redesign (D71)<span class="ver">1.0.7</span></h3>
-    <ul>
-      <li>The camera stays off while you use the keyboard or mouse; after 90 seconds away it takes one short look.</li>
-      <li>Jimmy ignores its own windows and sees desktop icons; room chatter is no longer taken as a request.</li>
-      <li>Clearer cards, a status dock that lists what's wrong, "Today in a line" in Insights, and a Help tab.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-13">2026-11-13</time><div>
-    <h3>Your camera stays yours, and updates get tiny (D70)<span class="ver">1.0.6</span></h3>
-    <ul>
-      <li><strong>Your camera stays yours.</strong> Jimmy lets go of the webcam when a call starts, OBS runs or you open the Camera app, and takes it back ten seconds after. Or say "Jimmy, let go of the camera".</li>
-      <li><strong>Updates are tiny.</strong> About 0.5 MB instead of 170 MB when only Jimmy's own code changed. This applies from 1.0.6 on; older copies download the full setup once more.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-12">2026-11-12</time><div>
-    <h3>A faster start, fewer slow answers (D69)<span class="ver">1.0.5</span></h3>
-    <ul>
-      <li><strong>Faster start.</strong> Screen capture begins 2.8 s after start (was 14.6 s) and the mic is ready at 11.1 s (was 15.4 s).</li>
-      <li><strong>Fewer slow answers.</strong> An AI model that keeps failing now waits longer before Jimmy tries it again, so requests stop waiting on it.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-12">2026-11-12</time><div>
-    <h3>Jimmy restarts itself (D68)<span class="ver">1.0.4</span></h3>
-    <ul>
-      <li><strong>It restarts itself.</strong> It reloads a crashed overlay and restarts after a crash, at most 3 times an hour. Crashes are written to a log.</li>
-      <li><strong>Releases are gated by tests.</strong> All test suites must pass in CI before a build.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-04">2026-11-04</time><div>
-    <h3>The camera fix reaches installed copies (D67)<span class="ver">1.0.3</span></h3>
-    <ul>
-      <li><strong>The camera fix now works in installed copies.</strong> In 1.0.2 it only took effect in development. Measured: from 88 s to 16.5 s until Jimmy sees you; the camera opens in about 1.5 s. A camera that stops giving pictures gets the other Windows camera API, instead of switching on and off.</li>
-      <li><strong>Quit really quits.</strong> Nothing is left running in the background, including Jimmy's local AI.</li>
-      <li><strong>Diagnostic reports.</strong> "Jimmy, make a diagnostic report" (or Status → Report) writes one file of facts, with no captured screens or speech and your user name hidden. "Send it to the developer" opens a GitHub issue you check and submit yourself. Nothing is sent automatically.</li>
-      <li><strong>Claude Desktop can help.</strong> Jimmy's MCP server offers the report (read-only). <code>python -m ambient.report --claude</code> prints the config to paste into Claude Desktop.</li>
-      <li><strong>A lighter pill.</strong> It no longer redraws for every status reading.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-04">2026-11-04</time><div>
-    <h3>Jimmy repairs itself, and the camera works (D65)<span class="ver">1.0.2</span></h3>
-    <ul>
-      <li><strong>Jimmy repairs itself.</strong> Say "Jimmy, what's wrong with the camera?" and it checks itself and says what it found. Say "you can use the camera, fix it" and it repairs what it can on the spot, without a restart: its own setting, a stuck camera, the right camera. For Windows' privacy switch, which only you can change, it opens the right Settings page.</li>
-      <li><strong>The camera works.</strong> The webcam took 16.5 s to open through Windows Media Foundation on the test laptop. It now opens in 0.5 s, with a DirectShow fallback.</li>
-      <li><strong>No more flashing command windows at start.</strong> Every helper process starts hidden.</li>
-      <li><strong>A gentler start.</strong> Jimmy runs at below-normal priority while it loads. The camera starts 15 s after voice, and search indexing 30 s after.</li>
-      <li><strong>See what Jimmy is doing.</strong> A Status dock (the pill's Status button, or "Jimmy, show status") shows:
-        <ul>
-          <li>listening, and for how many seconds you can talk without saying "Jimmy";</li>
-          <li>the camera;</li>
-          <li>Jimmy's own CPU and RAM, with a one-minute graph;</li>
-          <li>the update, with download % and <strong>Update now</strong>;</li>
-          <li>capture, and the AI model.</li>
-        </ul>
-        The pill itself shows a countdown ring, the camera, a call, and a download badge.</li>
-      <li><strong>A smoother floating UI.</strong> Streamed answers no longer redraw the overlay for every word, and hover handling and the "Thinking…" animation got lighter.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-02">2026-11-02</time><div>
-    <h3>Jimmy updates itself (D63–D64)<span class="ver">1.0.1</span></h3>
-    <ul>
-      <li>Every six hours the installed app checks for a newer release, downloads it to your data drive, checks its SHA-256, and offers to update now or at the next start. A switch in Settings turns it off.</li>
-      <li>A new version is published only after the clean-machine test passes.</li>
-      <li>The camera no longer counts as "in use" by an app that crashed while holding it, or by Jimmy itself.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-02">2026-11-02</time><div>
-    <h3>Jimmy-Setup.exe (D60–D62)<span class="ver">1.0.0</span></h3>
-    <ul>
-      <li>A setup file for any Windows 10 (22H2) or 11 PC, 64-bit: installed for one user, on any drive, with no admin rights, Python or Node needed.</li>
-      <li>A first-start setup in Jimmy's own design that checks the PC, asks where to keep data and how much of the PC to use (Lite, Balanced, Full), and downloads Jimmy's own Python and speech model.</li>
-      <li>Settings for storage: days to keep, a size cap, clean-ups and start with Windows. Keys typed in the setup are stored encrypted.</li>
-      <li>Every change is built and tested on a fresh GitHub Windows machine: install, setup, self-test, update and uninstall.</li>
-    </ul></div></li>
-  <li><time datetime="2026-11-01">2026-11-01</time><div>
-    <h3>Gemini, measured live (D58)</h3>
-    <ul>
-      <li>A slow model now counts as a down model: one try per model, the first word within 6 seconds, then the next model in the chain (Gemini 3.8 Flash → 3.5 Flash-Lite → NVIDIA).</li>
-      <li>In a "which one?" question, the model's own pick comes first, where the cursor points and where "yes" lands.</li>
-    </ul></div></li>
-  <li><time datetime="2026-10-31">2026-10-31</time><div>
-    <h3>Gemini, acting when sure, answer cards (D53–D57)</h3>
-    <ul>
-      <li>Google Gemini on its free tier as a provider, with NVIDIA as a backup that answers when Gemini can't.</li>
-      <li>Jimmy acts without a "yes" only when it is sure which control you meant and the action can be undone, shown first with a moment to say "stop". Otherwise it asks "which one?".</li>
-      <li>Answers can come as cards: steps, a choice, a confirmation, a list, a table, a checklist or a chart. Plans are played back live as they run.</li>
-    </ul></div></li>
-  <li><time datetime="2026-10-07">2026-10-07</time><div>
-    <h3>Lighter and safer (D47–D52)</h3>
-    <ul>
-      <li>Background work runs in Windows' efficiency mode and waits on battery or a busy CPU; capture slows down when you're idle.</li>
-      <li>The agent sees fewer tools per step, checks every action, and is scored on whole tasks.</li>
-      <li>A policy layer in code decides what the agent may do. A plan's steps run back to back after one "yes".</li>
-      <li>Windows OCR, read-only recall over MCP, and several voice, GPU and storage upgrades, built behind settings that stay off until measured.</li>
-    </ul></div></li>
-  <li><time datetime="2026-10-05">2026-10-05</time><div>
-    <h3>Fixes from a live session; OpenAI (D44–D46)</h3>
-    <ul>
-      <li>OpenAI as a second provider, and keys in a <code>.env</code> file.</li>
-      <li>Each request gets its own decision trace; slow steps fall back to another model; "stop" ends a running task; switching, minimizing and maximizing windows.</li>
-      <li>While paused, the mic listens only for the name and stores nothing.</li>
-    </ul></div></li>
-  <li><time datetime="2026-10-03">2026-10-03</time><div>
-    <h3>Hands, eyes, and an agent (D41–D43)</h3>
-    <ul>
-      <li>Reminders, goals and memories by voice and in a Memory tab; questions about the screen can use a vision model.</li>
-      <li>A virtual cursor that presses and types through UI Automation after a "yes".</li>
-      <li>Jimmy became one agent loop that sees its own state, your lists and the window's controls, runs multi-step tasks on one "yes", and logs every decision. 95 % on 130 real commands, up from 71 %.</li>
-      <li>When the default NVIDIA model reached end of life, Jimmy moved to the next one automatically.</li>
-    </ul></div></li>
-  <li><time datetime="2026-10-02">2026-10-02</time><div>
-    <h3>Insights, a privacy curtain, and a lot of polish (D31–D40)</h3>
-    <ul>
-      <li>The Insights tab and instant answers to "how was my day?".</li>
-      <li>Cards Jimmy writes itself: welcome back, reminders, deadlines, an evening recap. Hands-free navigation after it shows you something.</li>
-      <li>The privacy curtain: the webcam notices when you leave, and capture and listening stop. "Remember my face", encrypted with Windows DPAPI.</li>
-      <li>English and Hindi only; timers; forgetting a span of history; asking without the name by looking at the screen.</li>
-      <li>A performance pass: search from 2.8 s to 0.5 s, with identical results.</li>
-    </ul></div></li>
-  <li><time datetime="2026-09-25">2026-09-25</time><div>
-    <h3>Cards, the overlay, recall and voice (D19–D30)</h3>
-    <ul>
-      <li>The trigger gate: RECALL and FOCUS cards, decided by a local model and closed against blind judges.</li>
-      <li>The overlay: a transparent, click-through pill and cards that never steal focus.</li>
-      <li>Search by keywords and meaning, and the timeline window. All five planned stages done.</li>
-      <li>"Jimmy, …" by voice, with evidence and a spoken answer; it asks back when a question is unclear.</li>
-    </ul></div></li>
-  <li><time datetime="2026-09-22">2026-09-22</time><div>
-    <h3>The first real hour (D17–D18)</h3>
-    <ul>
-      <li>A change gate that sees a one-message chat scroll, leaner stored text, and a visible mic state.</li>
-      <li>A faster chat model, about 1 s to the first word.</li>
-    </ul></div></li>
-  <li><time datetime="2026-09-21">2026-09-21</time><div>
-    <h3>Capture and the Jimmy core (D1–D16)</h3>
-    <ul>
-      <li>Screen text, speech and blurred screenshots into one searchable store, with the exclusion list in place before the first run.</li>
-      <li>The Jimmy core: one model client, memory, and a plugin seam with the capture layer as its first plugin.</li>
-    </ul></div></li>
-</ol>
-</div>
-</div>
+<div class="page"><div class="top" data-name="top"><h1>What's new.</h1><p class="lead">A hundred days, one bar a release. Taller means more changed.</p><div class="tool"><div class="rail"></div><p class="railsay" aria-hidden="true"></p></div></div><div style="margin-top:40px" data-name="releases">
+<article class="log" id="v2-9-0" data-n="7"><div><h2>2.9.0</h2><time>30 Dec 2026</time></div><div><p>Jimmy's own map, trips, booking pages and live traffic.</p><details data-m="log-more"><summary>Details</summary><ul><li>Places near you, the way there, and trips planned day by day with times and weather</li><li>Live traffic with your own free TomTom key</li><li>Booking pages open with your trip filled in where the site allows. Paying is always yours</li><li>Closing windows, one app's volume, play, pause and finding files work without an AI model</li><li>The timeline shows the lines worth reading, and points at them in the picture</li><li>What's new plays a small scene for each change</li><li>Fixed: deadline cards for times gone by, offers and usage limits</li></ul></details></div></article>
+<article class="log" id="v2-8" data-n="4"><div><h2>2.8</h2><time>27 Dec 2026</time></div><div><p>A calmer curtain, and a pause that works.</p><details data-m="log-more"><summary>Details</summary><ul><li>You pick how long it waits before the curtain: 1½ to 30 minutes, or never</li><li>Touching the mouse or a key lifts the curtain at once</li><li>One press pauses, and the same button resumes</li><li>2.8.1: the pill opens cleanly, and nothing invisible beside it takes clicks</li></ul></details></div></article>
+<article class="log" id="v2-7-0" data-n="4"><div><h2>2.7.0</h2><time>24 Dec 2026</time></div><div><p>Jimmy picks its own AI model.</p><details data-m="log-more"><summary>Details</summary><ul><li>It times every model your keys can reach, asks the quickest and rests one that fails</li><li>The model on your PC answers when no cloud one does</li><li>Groq and OpenRouter keys, both with free models</li><li>“Maximize Spotify and play the song” needs no model</li></ul></details></div></article>
+<article class="log" id="v2-6-0" data-n="4"><div><h2>2.6.0</h2><time>24 Dec 2026</time></div><div><p>Jimmy learns your voice.</p><details data-m="log-more"><summary>Details</summary><ul><li>Read a few words aloud, about 30 seconds. It keeps levels, never the sound</li><li>Each microphone has its own profile</li><li>It knows its name by sound, even said softly</li><li>Fixed: it stopped listening while its own window was open</li></ul></details></div></article>
+<article class="log" id="v2-5-0" data-n="4"><div><h2>2.5.0</h2><time>24 Dec 2026</time></div><div><p>About half as many misheard words.</p><details data-m="log-more"><summary>Details</summary><ul><li>2.7 % wrong instead of 5.1 %, on 44 synthetic sentences</li><li>A Hearing page: pick the microphone, see the last line heard, update the speech model</li><li>What's new opens once after an update</li><li>Fixed: Chrome and Discord stopped drawing while the mouse was on Jimmy</li></ul></details></div></article>
+<article class="log" id="v2-4" data-n="4"><div><h2>2.4</h2><time>24 Dec 2026</time></div><div><p>Your own keys, a better voice, a new Settings.</p><details data-m="log-more"><summary>Details</summary><ul><li>Add and remove keys in Settings; each is tried first and stored encrypted</li><li>An optional ElevenLabs voice</li><li>Fixed: the Start with Windows switch showed the wrong state</li><li>2.4.1: paste a key in the wrong box and Jimmy says whose it is</li></ul></details></div></article>
+<article class="log" id="v2-3" data-n="4"><div><h2>2.3</h2><time>22 Dec 2026</time></div><div><p>Everything it captures is encrypted.</p><details data-m="log-more"><summary>Details</summary><ul><li>The databases and the pictures, for your Windows account only</li><li>Fixed: a disconnected headset could fill the PC's memory within minutes</li><li>Pause for 15 minutes, an hour, two hours or until you resume; it lasts through a restart</li><li>2.3.1: updates wait for the network</li></ul></details></div></article>
+<article class="log" id="v2-2" data-n="3"><div><h2>2.2</h2><time>20 Dec 2026</time></div><div><p>Clock, weather and music on the curtain.</p><details data-m="log-more"><summary>Details</summary><ul><li>Time, date, city and weather while you're away</li><li>Spotify's cover art and a visualiser that follows the sound</li><li>2.2.1 to 2.2.5: smoother, up to 165 frames a second</li></ul></details></div></article>
+<article class="log" id="v2-1-0" data-n="2"><div><h2>2.1.0</h2><time>20 Dec 2026</time></div><div><p>A curtain that moves with your music.</p><details data-m="log-more"><summary>Details</summary><ul><li>Dots that ripple with the sound, measured in memory and never stored</li><li>A small status panel that closes itself</li></ul></details></div></article>
+<article class="log" id="v2-0-0" data-n="5"><div><h2>2.0.0</h2><time>19 Dec 2026</time></div><div><p>It finishes the whole task.</p><details data-m="log-more"><summary>Details</summary><ul><li>Several requests in one sentence run to the end</li><li>It sees what's on, off, selected or greyed out</li><li>One “yes” for a task; what can't be undone still asks</li><li>It checks before it says “done”</li><li>A cursor that glides, and typing you can watch</li></ul></details></div></article>
+<article class="log" id="v1-0-11" data-n="2"><div><h2>1.0.11</h2><time>12 Dec 2026</time></div><div><p>Start with Windows means what it says.</p><details data-m="log-more"><summary>Details</summary><ul><li>With the switch off, a start at sign-in is refused</li><li>Reports go through Windows' proxy and certificates</li></ul></details></div></article>
+<article class="log" id="v1-0-10" data-n="3"><div><h2>1.0.10</h2><time>12 Dec 2026</time></div><div><p>Quiet in games.</p><details data-m="log-more"><summary>Details</summary><ul><li>Under a full-screen game only reminders and deadlines come through</li><li>“Jimmy” still wakes it while the curtain is down</li><li>Send a diagnostic report from Settings</li></ul></details></div></article>
+<article class="log" id="v1-0-8" data-n="1"><div><h2>1.0.8</h2><time>10 Dec 2026</time></div><div><p>Help improve Jimmy, off by default.</p><details data-m="log-more"><summary>Details</summary><ul><li>Daily numbers you can read before they go</li></ul></details></div></article>
+<article class="log" id="v1-0-7" data-n="3"><div><h2>1.0.7</h2><time>30 Nov 2026</time></div><div><p>The camera only while you're away.</p><details data-m="log-more"><summary>Details</summary><ul><li>Off while you use the keyboard or mouse</li><li>Room chatter is no longer taken for a request</li><li>A Help tab, and “Today in a line”</li></ul></details></div></article>
+<article class="log" id="v1-0-6" data-n="2"><div><h2>1.0.6</h2><time>13 Nov 2026</time></div><div><p>Updates under a megabyte.</p><details data-m="log-more"><summary>Details</summary><ul><li>About 0.5 MB instead of 170 when only Jimmy's code changed</li><li>The webcam is handed over when a call starts</li></ul></details></div></article>
+<article class="log" id="v1-0-5" data-n="2"><div><h2>1.0.5</h2><time>12 Nov 2026</time></div><div><p>Ready in 2.8 seconds.</p><details data-m="log-more"><summary>Details</summary><ul><li>It was 14.6</li><li>A model that keeps failing waits longer before its next try</li></ul></details></div></article>
+<article class="log" id="v1-0-4" data-n="1"><div><h2>1.0.4</h2><time>12 Nov 2026</time></div><div><p>It restarts itself after a crash.</p><details data-m="log-more"><summary>Details</summary><ul><li>No build without every test passing</li></ul></details></div></article>
+<article class="log" id="v1-0-3" data-n="2"><div><h2>1.0.3</h2><time>4 Nov 2026</time></div><div><p>The camera fix reaches everyone.</p><details data-m="log-more"><summary>Details</summary><ul><li>Quit leaves nothing running</li><li>Diagnostic reports without captured text</li></ul></details></div></article>
+<article class="log" id="v1-0-2" data-n="3"><div><h2>1.0.2</h2><time>4 Nov 2026</time></div><div><p>Jimmy repairs itself.</p><details data-m="log-more"><summary>Details</summary><ul><li>“What's wrong with the camera?” makes it look, and say</li><li>The webcam opens in 0.5 s instead of 16.5</li><li>No more flashing command windows</li></ul></details></div></article>
+<article class="log" id="v1-0-1" data-n="1"><div><h2>1.0.1</h2><time>2 Nov 2026</time></div><div><p>It updates itself.</p><details data-m="log-more"><summary>Details</summary><ul><li>Checked against its fingerprint, and only after a clean-machine test</li></ul></details></div></article>
+<article class="log" id="v1-0-0" data-n="1"><div><h2>1.0.0</h2><time>2 Nov 2026</time></div><div><p>A setup file.</p><details data-m="log-more"><summary>Details</summary><ul><li>Any Windows 10 or 11 PC, any drive, no admin rights</li></ul></details></div></article>
+<article class="log" id="v0-5" data-n="2"><div><h2>0.5</h2><time>31 Oct 2026</time></div><div><p>Acts when it's sure, asks when it isn't.</p><details data-m="log-more"><summary>Details</summary><ul><li>Gemini, with NVIDIA behind it</li><li>Answers as steps, lists, tables and charts</li></ul></details></div></article>
+<article class="log" id="v0-4" data-n="3"><div><h2>0.4</h2><time>3 Oct 2026</time></div><div><p>Hands and eyes.</p><details data-m="log-more"><summary>Details</summary><ul><li>Its own cursor</li><li>One agent that sees your lists and the window: 95 % on 130 real commands</li><li>Reminders, goals and memories by voice</li></ul></details></div></article>
+<article class="log" id="v0-3" data-n="3"><div><h2>0.3</h2><time>2 Oct 2026</time></div><div><p>The curtain, and your day in a chart.</p><details data-m="log-more"><summary>Details</summary><ul><li>“How was my day?”, timers, forgetting a stretch of time</li><li>English and Hindi</li><li>Search in half a second</li></ul></details></div></article>
+<article class="log" id="v0-2" data-n="2"><div><h2>0.2</h2><time>25 Sep 2026</time></div><div><p>The pill, the cards and the timeline.</p><details data-m="log-more"><summary>Details</summary><ul><li>Search by meaning</li><li>Ask by voice, answered with evidence</li></ul></details></div></article>
+<article class="log" id="v0-1" data-n="2"><div><h2>0.1</h2><time>21 Sep 2026</time></div><div><p>The first captured hour.</p><details data-m="log-more"><summary>Details</summary><ul><li>Text, speech and blurred pictures in one place</li><li>The never-list came before the first run</li></ul></details></div></article></div><p class="small" style="margin-top:30px">Before 1.0 there were no releases; those numbers are only milestones. The reasons behind each change are in the <a href="https://github.com/Adhrit-Verma/Jimmy/blob/main/DECISIONS-AND-WHY.md">decision records</a>.</p></div>
 </main>
-
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>

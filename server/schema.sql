@@ -30,3 +30,12 @@ CREATE TABLE IF NOT EXISTS diag (
   text     TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS diag_received ON diag (received);
+
+-- D94: one row per page visit on the website, with nothing in it that links two visits. Kept 60 days;
+-- the nightly totals go to rollup as version = 'site'.
+CREATE TABLE IF NOT EXISTS visits (
+  day  TEXT NOT NULL,              -- YYYY-MM-DD, UTC
+  hour INTEGER NOT NULL,           -- UTC
+  body TEXT NOT NULL               -- page, referring site, device kind, country, seconds per section, buttons pressed
+);
+CREATE INDEX IF NOT EXISTS visits_day ON visits (day);

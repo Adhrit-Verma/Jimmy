@@ -1,229 +1,53 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Docs · Jimmy</title>
-<meta name="description" content="Install Jimmy on Windows 10 or 11 with its setup file or from source, add a model key or run offline, and learn what you can say to it.">
-<meta name="theme-color" content="#06070a">
+<title>Jimmy docs: install it, talk to it, fix it</title>
+<meta name="description" content="Install Jimmy on Windows 10 or 11, learn what you can say to it, add your own key, and fix what goes wrong.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/docs/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/docs/">
+<meta property="og:title" content="Jimmy docs: install it, talk to it, fix it"><meta property="og:description" content="Install Jimmy on Windows 10 or 11, learn what you can say to it, add your own key, and fix what goes wrong.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body data-tone="sky">
-<canvas id="dots" aria-hidden="true"></canvas>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Helping</span>
-    <span class="pill-links"><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
 
 <main id="main">
-<div class="page-head media"><div class="wrap">
-  <div>
-  <p class="eyebrow">Documentation</p>
-  <h1>Set up <i>Jimmy</i></h1>
-  <p class="lede">Install Jimmy with its setup file on Windows 10 or 11, or build it from source. Choose a model provider or run offline, and start talking to it.</p>
-  </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/dock.mp4" poster="/video/dock.jpg" preload="none" muted playsinline aria-label="From the film: "Jimmy, show status" opens the status dock"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 2.3 film</figcaption></figure>
-</div></div>
-
-<div class="wrap doc-layout">
-<nav class="toc" aria-label="On this page">
-  <p>Start</p>
-  <a href="#overview">Overview</a><a href="#install">Install with the setup</a><a href="#first-start">First start</a><a href="#settings">Storage and limits</a>
-  <p>From source</p>
-  <a href="#needs">What you need</a><a href="#source">Get the code</a><a href="#packages">Packages and overlay</a><a href="#models">Local models</a><a href="#key">Model key</a><a href="#run">Check and run</a>
-  <p>Use</p>
-  <a href="#talk">What you can say</a><a href="#controls">Everyday controls</a><a href="#exclusions">Exclusions</a><a href="#cli">Command line</a><a href="#mcp">Other assistants (MCP)</a>
-  <p>Reference</p>
-  <a href="#extras">Optional extras</a><a href="#off">If something's off</a><a href="#troubleshooting">Troubleshooting</a><a href="#limits">Current limits</a>
-</nav>
-
-<div class="prose">
-<section id="overview">
-  <h2>Overview</h2>
-  <p>Jimmy runs in the background on your PC. It reads the text of the window in front of you, transcribes speech near your mic, and keeps both as one searchable history with a blurred screenshot for each moment. When you say <em>"Jimmy, …"</em>, it searches that history, shows you what it found, and answers out loud.</p>
-  <p>Jimmy has two halves:</p>
-  <ul>
-    <li><strong>A Python program</strong> (<code>ambient</code> and <code>jimmy</code>) that captures, stores, searches and talks to a language model.</li>
-    <li><strong>An overlay</strong>: a small pill at the top of your screen, plus cards and answers, built with Electron. The Python program starts it for you.</li>
-  </ul>
-  <div class="callout"><p>Most people should use the setup file below. Building from source is for developers who want to change Jimmy.</p></div>
-</section>
-
-<section id="install">
-  <h2>Install with the setup</h2>
-  <p>For Windows 10 (22H2) or 11, 64-bit. You don't need Python, Node, CUDA or admin rights.</p>
-  <ol class="stepper">
-    <li><strong>Download</strong> the latest <code>Jimmy-Setup-&lt;version&gt;.exe</code> (about 170 MB) and its <code>.sha256</code> file from the project's <strong>Releases</strong> page on GitHub (the <strong>View on GitHub</strong> button on the <a href="/">home page</a>, then Releases).</li>
-    <li><strong>Check the file</strong> in PowerShell, from the folder you downloaded it to. The result must equal the value in the <code>.sha256</code> file:
-      <div class="code"><pre>(Get-FileHash .\Jimmy-Setup-&lt;version&gt;.exe).Hash</pre></div></li>
-    <li><strong>Run it.</strong> The setup isn't code-signed yet, so Windows shows <em>"Windows protected your PC"</em>: choose <strong>More info</strong>, then <strong>Run anyway</strong>. Pick a folder on any drive. It installs for your Windows account only.</li>
-  </ol>
-  <div class="callout"><p><strong>Updates install themselves</strong> from version 1.0.1: 10 minutes after it starts and every six hours after that, Jimmy checks for a newer release, downloads it to your data drive, checks its SHA-256, then offers to update now or installs it at the next start. When only Jimmy's own code changed, an update is a patch of about 0.5 MB instead of the full 170 MB (from version 1.0.6). Your data and settings are kept. In Settings, <strong>Update Jimmy automatically</strong> turns this off. If you have 1.0.0, install 1.0.1 or later once by hand.</p></div>
-</section>
-
-<section id="first-start">
-  <h2>First start</h2>
-  <p>Jimmy opens its own setup the first time. It checks your PC (Windows version, memory, free space, GPU, mic and camera), then asks:</p>
-  <ul>
-    <li><strong>Where to keep your data</strong>, on any drive.</li>
-    <li><strong>How much of the PC it may use:</strong> <strong>Lite</strong> (about 2.5 GB), <strong>Balanced</strong> (about 4.5 GB) or <strong>Full</strong> (about 11 GB, with local AI for cards and search by meaning).</li>
-    <li><strong>A model key</strong>, optional: a free Gemini or NVIDIA key for spoken answers. Keys typed here are stored encrypted with Windows DPAPI, readable only by your Windows account.</li>
-  </ul>
-  <p>Then it downloads its own Python and a speech model into your data folder. NVIDIA GPUs get fast GPU speech; other PCs use the processor.</p>
-  <p><strong>What goes on C:</strong>: only a 55-byte file that remembers where your data is, the shortcuts and the uninstall entry. Everything else is in the folders you picked.</p>
-</section>
-
-<section id="settings">
-  <h2>Storage and limits</h2>
-  <p>Open the timeline (<strong>Ctrl + Alt + T</strong>) and choose the <strong>Settings</strong> tab. It shows what Jimmy uses, and lets you set how many days to keep (30 by default) and a size cap (20 GB by default). The oldest whole days go first, never today. You can also change the profile, clear caches and choose whether Jimmy starts with Windows.</p>
-  <p><strong>Uninstalling</strong> (Windows Settings → Apps) removes Jimmy and its Python, and asks before deleting your data.</p>
-  <p><strong>Settings → Brain</strong> adds, replaces or removes your keys for Gemini, Groq, NVIDIA, OpenRouter (all with free models) and OpenAI (paid). Jimmy uses every key that's there, asks the quickest model that works, and shows the order; <strong>Don't use</strong> switches a provider off. <strong>Settings → Voice</strong> can give Jimmy an ElevenLabs voice: make a key in your ElevenLabs account with Text to Speech, and Voices set to Read, then pick a voice. The sentences Jimmy says then go to ElevenLabs.</p>
-  <p>Settings also has the camera switch, <strong>Start with Windows</strong>, and <strong>Help improve Jimmy</strong> (off by default: daily numbers only, described on the <a href="/security/#leaves">security page</a>).</p>
-</section>
-
-<section id="needs">
-  <h2>From source: what you need</h2>
-  <table class="dtable"><thead><tr><th>Item</th><th>Why</th></tr></thead><tbody>
-    <tr><td>Windows 11</td><td>Screen capture and window text use Windows-only interfaces (DXGI and UI Automation).</td></tr>
-    <tr><td>An NVIDIA GPU</td><td>Speech recognition (Whisper) runs on it. Jimmy was built on an RTX 4050 with 6 GB of memory, which is enough.</td></tr>
-    <tr><td><a href="https://www.python.org/downloads/" rel="noopener">Python 3.12</a></td><td>Not 3.13 or 3.14: the machine-learning packages Jimmy uses don't install there yet.</td></tr>
-    <tr><td><a href="https://nodejs.org/" rel="noopener">Node.js</a> (LTS)</td><td>To build the overlay once.</td></tr>
-    <tr><td><a href="https://ollama.com/" rel="noopener">Ollama</a></td><td>Runs two small local models: one decides cards, one powers search by meaning.</td></tr>
-    <tr><td>A mic, and optionally a webcam</td><td>The webcam is only for the privacy curtain, and by default is used only while you're away.</td></tr>
-  </tbody></table>
-  <p>The packages and models take several gigabytes. Captures then take roughly 30–85 MB per active hour.</p>
-</section>
-
-<section id="source">
-  <h2>Get the code</h2>
-  <p>On the project's GitHub page (the <strong>View on GitHub</strong> button on the <a href="/">home page</a>), choose <strong>Code → Download ZIP</strong> and unzip it to <code>C:\Jimmy</code>. If you use git, clone it to the same place instead. A short path avoids Windows' path-length problems.</p>
-  <p>Open <strong>PowerShell</strong> and go to that folder. Every command on this page runs from there:</p>
-  <div class="code"><pre>cd C:\Jimmy</pre></div>
-</section>
-
-<section id="packages">
-  <h2>Packages and overlay</h2>
-  <ol><li>Make a Python 3.12 environment and install the packages:</li></ol>
-  <div class="code"><pre>py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt</pre></div>
-  <p>If <code>py -3.12</code> says it can't find Python 3.12, install it from python.org and open a new PowerShell window.</p>
-  <ol start="2"><li>Build the overlay once (and again only if you change its code):</li></ol>
-  <div class="code"><pre>cd overlay; npm install; npm run build; cd ..</pre></div>
-</section>
-
-<section id="models">
-  <h2>Local models</h2>
-  <p>With Ollama installed and running, pull the two models Jimmy uses on your PC:</p>
-  <div class="code"><pre>ollama pull qwen2.5:3b
-ollama pull bge-m3</pre></div>
-  <p><strong>qwen2.5:3b</strong> answers one yes/no question per possible card. <strong>bge-m3</strong> turns text into vectors, so <em>"consulting application"</em> can find a page titled "McKinsey Forward". Whisper's speech model downloads by itself on the first run.</p>
-</section>
-
-<section id="key">
-  <h2>Model key (optional)</h2>
-  <p>Spoken answers come from a cloud model. Pick one provider. Without any key, Jimmy still works: each answer shows what search found instead.</p>
-  <div class="tabs" role="tablist" aria-label="Model providers" data-tabs>
-    <button role="tab" id="pv-1" aria-controls="pp-1" aria-selected="true">NVIDIA · free</button>
-    <button role="tab" id="pv-2" aria-controls="pp-2" aria-selected="false" tabindex="-1">Gemini · free tier</button>
-    <button role="tab" id="pv-3" aria-controls="pp-3" aria-selected="false" tabindex="-1">OpenAI · paid</button>
-  </div>
-  <div class="panel" role="tabpanel" id="pp-1" aria-labelledby="pv-1">
-  <p>The default. Make a key at <a href="https://build.nvidia.com/settings/api-keys" rel="noopener">build.nvidia.com</a>, then:</p>
-  <div class="code"><pre>setx NVIDIA_API_KEY "nvapi-your-key-here"</pre></div>
-  </div>
-  <div class="panel" role="tabpanel" id="pp-2" aria-labelledby="pv-2" hidden>
-  <p>Make a key at <a href="https://aistudio.google.com/apikey" rel="noopener">aistudio.google.com</a>. Create a file named <code>.env</code> in the Jimmy folder with these lines, plus your NVIDIA key, which answers whenever Gemini's free quota runs out or it is down:</p>
-  <div class="code"><pre>GEMINI_API_KEY=your-key-here
-JIMMY_PROVIDER=gemini</pre></div>
-  <p>Google may let reviewers read what is sent on its free tier. Screenshots stay with NVIDIA unless you also add <code>JIMMY_GEMINI_SCREENSHOTS=1</code>.</p>
-  </div>
-  <div class="panel" role="tabpanel" id="pp-3" aria-labelledby="pv-3" hidden>
-  <p>Put these two lines in <code>.env</code> in the Jimmy folder:</p>
-  <div class="code"><pre>OPENAI_API_KEY=sk-your-key-here
-JIMMY_PROVIDER=openai</pre></div>
-  </div>
-  <div class="callout warn"><p>Keep keys in <code>.env</code> or your environment, never in a file you share. Git already ignores <code>.env</code>.</p></div>
-</section>
-
-<section id="run">
-  <h2>Check and run</h2>
-  <div class="code"><pre>.\.venv\Scripts\python.exe -m ambient doctor
-.\.venv\Scripts\python.exe -m ambient run</pre></div>
-  <p><code>doctor</code> checks every part and asks you to speak for 3 seconds to prove the mic hears you. <code>run</code> starts capture and opens the overlay; quit with <strong>Ctrl + C</strong> or the pill's <strong>Quit</strong>. Only one <code>ambient run</code> can go at a time.</p>
-  <p>Just want to see it first? <code>.\.venv\Scripts\python.exe -m ambient run --demo</code> plays a spoken, scripted tour of about 3 minutes that uses real capture, search, model and voice.</p>
-  <p>Two one-time steps make it work better for you: say <strong>"Jimmy, eye calibration"</strong> (about 20 seconds, guided on screen) so you can ask without the name by looking at the screen (this needs the camera set to "always"), and <strong>"Jimmy, remember my face"</strong> so the curtain knows you.</p>
-</section>
-
-<section id="talk">
-  <h2>What you can say</h2>
-  <p>Start with <strong>"Jimmy,"</strong>. After it answers, keep talking for 10 seconds without the name; <em>"thanks"</em> ends it. Say just <em>"Jimmy"</em> to think first: it answers <em>"Yes?"</em> and listens. To type instead, press <strong>Ctrl + Alt + Space</strong>.</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>Kind</th><th>You say</th><th>Jimmy</th></tr></thead><tbody>
-    <tr><td>The past</td><td><em>what was that fellowship application I saw on Tuesday?</em> · <em>…and when does it close?</em></td><td>Searches that day by keywords and meaning, shows the evidence, answers out loud. Follow-ups work for 3 minutes.</td></tr>
-    <tr><td>Now</td><td><em>what's on my screen?</em></td><td>Reads the window in front and answers from that alone.</td></tr>
-    <tr><td>Unclear</td><td><em>what's this?</em></td><td>Asks whether you mean now or earlier, then waits.</td></tr>
-    <tr><td>Your time</td><td><em>how was my day?</em> · <em>how long was I on YouTube?</em></td><td>Instant, no model: one line written by code, plus a chart.</td></tr>
-    <tr><td>Show me</td><td><em>show me the best match</em> · <em>show me yesterday at 3</em></td><td>Opens the screenshot full size, or the timeline at that moment.</td></tr>
-    <tr><td>Hands-free</td><td><em>next</em> · <em>go back</em> · <em>scroll down</em> · <em>close it</em></td><td>No name needed for 45 seconds after Jimmy shows you something.</td></tr>
-    <tr><td>Reminders</td><td><em>remind me at 5 to call Sam</em> · <em>…when I open Discord</em></td><td>A card and a spoken reminder at that time, or when that app comes up.</td></tr>
-    <tr><td>Timers</td><td><em>set a timer for 10 minutes</em> · <em>how much time is left?</em></td><td>Counts down on the pill, then rings.</td></tr>
-    <tr><td>Forget</td><td><em>delete everything from September</em> · <em>forget the last hour</em></td><td>Says what it would delete and waits for your "yes".</td></tr>
-    <tr><td>Your lists</td><td><em>my new goal is to learn AWS</em> · <em>remember my standup moved to 11</em> · <em>what do you know about me?</em></td><td>Reminders, goals and facts, by voice and in the Memory tab of the timeline window.</td></tr>
-    <tr><td>Hands</td><td><em>set the volume to 70 and turn on dark mode</em> · <em>open Spotify, pick any playlist and play it</em> · <em>click Sign in</em></td><td>Works through the whole sentence with its own cursor. A task of several steps asks once, at the first step it isn't sure of; anything that can't be undone always asks on its own. Say <em>"stop"</em> at any time.</td></tr>
-    <tr><td>Proposals</td><td><em>draft a reply to this</em> · <em>add this to my calendar</em></td><td>A draft goes to your clipboard; an event goes to your calendar app, which asks once more.</td></tr>
-    <tr><td>Control</td><td><em>pause for 30 minutes</em> · <em>pause until I resume</em> · <em>focus on the essay</em> · <em>curtain</em></td><td>Does it and confirms in the pill.</td></tr>
-  </tbody></table></div>
-  <p>It understands times like <em>today</em>, <em>yesterday afternoon</em>, <em>between 2 and 3</em>, <em>the last 20 minutes</em> and <em>last Friday</em>. Say <em>"stop"</em> to end a task that's running.</p>
-</section>
-
-<section id="controls">
-  <h2>Everyday controls</h2>
-  <div class="tscroll"><table class="dtable"><thead><tr><th>Action</th><th>How</th></tr></thead><tbody>
-    <tr><td>Ask</td><td>Say <em>"Jimmy, …"</em>, or press <strong>Ctrl + Alt + Space</strong> to type</td></tr>
-    <tr><td>Pause and resume</td><td><strong>Ctrl + Alt + J</strong>, (two hours), or hover the pill → <strong>Pause</strong> (two hours; then pick 15 min, 1 hour or until you resume). The same button resumes. A pause outlasts a restart. While paused nothing is stored, but <em>"Jimmy, resume"</em> still works</td></tr>
-    <tr><td>Timeline</td><td><strong>Ctrl + Alt + T</strong>, or hover the pill → <strong>Timeline</strong></td></tr>
-    <tr><td>Insights</td><td><strong>Ctrl + Alt + I</strong>, or hover the pill → <strong>Insights</strong></td></tr>
-    <tr><td>Privacy curtain</td><td>Draws itself after you've been away (5 minutes without input, then one camera look; Settings → Camera: 1½ to 30 minutes, or never); any input lifts it. By hand: <strong>Ctrl + Alt + L</strong></td></tr>
-    <tr><td>Camera</td><td>Switch in the status dock or Settings, or <em>"Jimmy, stop using the camera"</em>. "Only when I'm away from the keyboard" is the default</td></tr>
-    <tr><td>Games and presentations</td><td>With a full-screen game in front, the pill hides and only reminders and deadlines show</td></tr>
-    <tr><td>Things to try</td><td><em>"Jimmy, what can you do?"</em> opens the Help tab; click any example to run it</td></tr>
-    <tr><td>Dismiss a card</td><td>Hover it and click <strong>×</strong>. Jimmy then stays quiet for 30 minutes</td></tr>
-    <tr><td>Quit</td><td>Hover the pill → <strong>Quit</strong>, or <strong>Ctrl + C</strong> in the terminal</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="exclusions">
-  <h2>Exclusions</h2>
-  <p>Password managers, banking and payment sites, private browser windows and Jimmy's own windows are never captured. To add your own, create <code>data\exclusions.txt</code> in the Jimmy folder with one rule per line, by program, window title or address:</p>
-  <div class="code"><pre>exe:mysecret.exe
+<div class="page"><div class="top" data-name="top"><h1>Ask the manual.</h1><p class="lead">Type what you want to do, or what's going wrong.</p><div class="tool">
+<label class="ask"><span class="dot" aria-hidden="true"></span><span class="vh">Search the docs</span><input id="q" type="search" placeholder="It can't hear me" autocomplete="off" spellcheck="false"></label>
+<div class="found jim" role="status"></div>
+<div class="hint small"><button class="plain">It can't hear me</button><button class="plain">Delete last week</button><button class="plain">Use my own key</button><button class="plain">Never record this app</button><button class="plain">Turn the camera off</button></div></div></div><section id="install" data-name="install"><h2>Install</h2><p><a class="btn" data-m="download-docs" data-notwin="Get it for your Windows PC" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download for Windows</a></p>
+<p>Windows 10 (22H2) or 11, 64-bit. You don't need Python, Node or admin rights. The file is about 170 MB.</p>
+<ol><li><strong>Run it.</strong> It isn't code-signed yet, so Windows says “Windows protected your PC”. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+<li><strong>Pick a folder</strong> on any drive. It installs for your Windows account only.</li>
+<li><strong>Let it set itself up.</strong> It checks your PC, asks a few things, then downloads its own Python and a speech model.</li></ol>
+<h3>Check the file first, if you like</h3>
+<p>Each <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest">release</a> lists a <code>.sha256</code> file. In the folder you downloaded to, this must print the same value:</p>
+<pre><code>(Get-FileHash .\Jimmy-Setup.exe).Hash</code></pre>
+<p>Updates come by themselves: Jimmy checks every six hours and offers to update now, or does it at the next start. Most are under 1 MB. A switch in Settings turns this off.</p></section><section id="first-start" data-name="first-start"><h2>First start</h2><p>Jimmy's own setup asks three things:</p>
+<ul><li><strong>Where to keep your data</strong>, on any drive.</li><li><strong>How much of the PC it may use:</strong> Lite (about 2.5 GB), Balanced (about 4.5 GB) or Full (about 11 GB, with local AI for cards and search by meaning).</li><li><strong>A key for an AI model</strong>, which is optional.</li></ul>
+<p>Then say “Jimmy, what can you do?”. If it answers slowly or not at all, say “Jimmy, set up my voice” and read a few words aloud.</p></section><section id="talk" data-name="talk"><h2>What to say</h2><p>Start with “Jimmy”. After it answers you have ten seconds to go on without the name; “thanks” ends it. To type instead, press <kbd>Ctrl + Alt + Space</kbd>.</p><div class="tbl"><table class="rows fold"><thead><tr><th>When you want to</th><th>Say</th></tr></thead><tbody><tr><td>Find something</td><td>What was that fellowship I saw on Tuesday? · And when does it close?</td></tr><tr><td>Understand your screen</td><td>What's on my screen? · What does this error mean?</td></tr><tr><td>See the moment itself</td><td>Show me the best match · Show me yesterday at 3</td></tr><tr><td>Look back</td><td>How was my day? · How long was I on YouTube?</td></tr><tr><td>Get something done</td><td>Set the volume to 70 and turn on dark mode · Open Spotify and play something · Close this window</td></tr><tr><td>Go somewhere</td><td>How far is the airport? · How's the traffic to the office? · Plan 2 days in Jaipur · Book a hotel in Jaipur</td></tr><tr><td>Be reminded</td><td>Remind me at 5 to call Sam · …when I open Discord · Set a timer for 10 minutes</td></tr><tr><td>Keep a list</td><td>My new goal is to learn AWS · Remember my standup moved to 11 · What do you know about me?</td></tr><tr><td>Write</td><td>Draft a reply to this (it goes to your clipboard) · Add this to my calendar</td></tr><tr><td>Delete</td><td>Forget the last hour · Delete everything from September (it shows what goes, then asks)</td></tr><tr><td>Have quiet</td><td>Pause for 30 minutes · Pause until I resume · Stop</td></tr></tbody></table></div><p>English and Hindi. It understands “yesterday afternoon”, “between 2 and 3” and “last Friday”.</p></section><section id="hands" data-name="hands"><h2>When it acts</h2><p>Jimmy works through a whole sentence with its own cursor, and yours stays free. If it's sure what you meant and the step can be undone, it goes ahead and shows you. Otherwise it asks. Anything that can't be undone, like sending or deleting, waits for your “yes” every time. “Stop” ends a task.</p>
+<p>For flights, hotels, buses, trains and cabs it opens the booking page, with your trip filled in where the site allows. It never pays, and never fills in card, code or ID boxes.</p></section><section id="controls" data-name="controls"><h2>Controls</h2><div class="tbl"><table class="rows fold"><thead><tr><th>To</th><th>Do this</th></tr></thead><tbody><tr><td>Ask by typing</td><td><kbd>Ctrl + Alt + Space</kbd>, or click “Listening” on the pill</td></tr><tr><td>Pause or resume</td><td><kbd>Ctrl + Alt + J</kbd>, or the pill's Pause button. Paused, it stores nothing and hears only “Jimmy, resume”</td></tr><tr><td>Open the timeline</td><td><kbd>Ctrl + Alt + T</kbd>. Your day in pictures and words; click a line and it lights up in the picture</td></tr><tr><td>See your day in charts</td><td><kbd>Ctrl + Alt + I</kbd></td></tr><tr><td>Draw the privacy curtain</td><td><kbd>Ctrl + Alt + L</kbd>. It also comes down after 5 minutes away; Settings → Camera makes that 1½ to 30 minutes, or never</td></tr><tr><td>Turn the camera off</td><td>Settings → Camera, or “Jimmy, stop using the camera”</td></tr><tr><td>See what it's doing</td><td>Click Jimmy's name on the pill</td></tr><tr><td>Quit</td><td>The pill's Quit button</td></tr></tbody></table></div></section><section id="settings" data-name="settings"><h2>Keys, voice, storage</h2><h3>Your own keys</h3><p>Settings → Brain. Gemini, Groq, NVIDIA and OpenRouter have free ones; OpenAI is paid. Jimmy uses every key you add and asks the quickest model that works. “Don't use” switches a provider off. Without a key it shows what it found instead of a spoken answer. Google's free tier may let reviewers read what is sent.</p>
+<h3>A different voice</h3><p>Settings → Voice. Windows' own voice is the default and sends nothing. With your ElevenLabs key you can pick one of theirs; the sentences Jimmy says then go to ElevenLabs.</p>
+<h3>Traffic on the map</h3><p>Settings → Map takes your own free TomTom key. Without one, driving times leave traffic out.</p>
+<h3>How much it keeps</h3><p>30 days and 20 GB, unless you change it in Settings → Storage. The oldest days go first, never today. Uninstalling asks before it deletes your data.</p></section><section id="exclusions" data-name="exclusions"><h2>Never record this</h2><p>Password managers, banking and payment sites and private windows are never captured. To add your own, make a file called <code>exclusions.txt</code> in Jimmy's data folder, one rule per line:</p>
+<pre><code>exe:mysecret.exe
 title:payroll
-url:internal\.example\.com</pre></div>
-</section>
-
-<section id="cli">
-  <h2>Command line</h2>
-  <p>Everything here runs with <code>.\.venv\Scripts\python.exe -m …</code> from the Jimmy folder.</p>
-  <div class="tscroll"><table class="dtable"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
-    <tr><td><code>ambient search "consulting application on Friday"</code></td><td>Search your history by keywords and meaning, inside any time you name</td></tr>
-    <tr><td><code>ambient forget "1 to 15 September"</code></td><td>Shows what would be deleted, then asks</td></tr>
-    <tr><td><code>ambient compact</code></td><td>Gives deleted space back (also runs by itself while you're away)</td></tr>
-    <tr><td><code>ambient index</code></td><td>Builds meaning search for older captures</td></tr>
-    <tr><td><code>ambient stats</code></td><td>How much is stored</td></tr>
-    <tr><td><code>ambient run --no-overlay</code></td><td>Capture with the terminal only</td></tr>
-    <tr><td><code>jimmy chat</code></td><td>Talk to Jimmy in the terminal; <code>/context</code> shows exactly what was sent</td></tr>
-    <tr><td><code>jimmy doctor</code></td><td>Checks the key, model and endpoint</td></tr>
-    <tr><td><code>jimmy trace -n 20</code></td><td>The decision log: what Jimmy heard, decided and did</td></tr>
-    <tr><td><code>jimmy focus "finish the essay"</code></td><td>States an intent, which turns on focus nudges</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="mcp">
-  <h2>Ask Jimmy from another assistant (MCP)</h2>
-  <p><code>python -m jimmy mcp</code> is a small MCP server (Model Context Protocol, the standard way assistants connect to tools) with exactly one read-only tool, <strong>recall</strong>. Claude Desktop, VS Code and others can ask <em>"what was I reading yesterday?"</em> and get the evidence Jimmy would use, capped at 6,000 characters and marked as data. It can't press, type or change anything. In Claude Desktop's <code>claude_desktop_config.json</code>:</p>
-  <div class="code"><pre>{
+url:internal\.example\.com</code></pre></section><section id="troubleshooting" data-name="troubleshooting"><h2>Fix it</h2><div class="tbl"><table class="rows fold"><thead><tr><th>What's wrong</th><th>What to do</th></tr></thead><tbody><tr><td>It can't hear me, or mishears</td><td>Settings → Hearing. Pick the right microphone, then press Set up my voice. Each microphone keeps its own profile</td></tr><tr><td>It only answers to its name</td><td>Another app is holding the mic, which Jimmy takes for a call. Say “Jimmy, I'm not on a call”</td></tr><tr><td>It shows results but doesn't speak</td><td>No working key. Look at Settings → Brain</td></tr><tr><td>The camera doesn't work</td><td>Ask: “Jimmy, what's wrong with the camera?” It checks itself, and “fix it” repairs what is its own</td></tr><tr><td>Another app needs the camera</td><td>Jimmy lets go when a call starts, OBS runs or the Camera app opens. Or say “let go of the camera”</td></tr><tr><td>The curtain bothers me</td><td>Settings → Camera: a longer wait, or never</td></tr><tr><td>It got something else wrong</td><td>Say “Jimmy, make a diagnostic report”, then “send it to the developer”. The report holds your last 80 requests and the answers, but nothing from your screen or room unless an answer quoted it</td></tr></tbody></table></div><p>Still stuck? Write to <a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>.</p></section><section id="limits" data-name="limits"><h2>What it can't do yet</h2><ul><li>Run on anything but Windows. A phone app is the plan for version 3.</li><li>Promise good Hindi: it understands Hindi, but nobody has measured how well on real speech.</li><li>Read apps that draw their own text, such as games and video, as well as normal windows.</li><li>Know every app. Each new one so far has turned up something to fix. Say “stop” when it goes the wrong way.</li></ul></section><section id="mcp" data-name="mcp"><h2>Ask from another assistant</h2><p>For developers: Jimmy has a small MCP server with two read-only tools. <code>recall</code> gives an assistant such as Claude Desktop the evidence Jimmy would use, at most 6,000 characters. The other reads the diagnostic report. Neither can press, type or change anything, but what they return goes to that assistant and its own model.</p>
+<pre><code>{
   "mcpServers": {
     "jimmy": {
       "command": "C:\\Jimmy\\.venv\\Scripts\\python.exe",
@@ -231,73 +55,11 @@ url:internal\.example\.com</pre></div>
       "env": { "PYTHONPATH": "C:\\Jimmy" }
     }
   }
-}</pre></div>
-  <div class="callout"><p>Whatever <code>recall</code> returns goes to that assistant, and from there to its own cloud model.</p></div>
-  <p>The same server can hand a Claude Desktop session your diagnostic report, read-only, so it can help you fix a problem. <code>.\.venv\Scripts\python.exe -m ambient.report --claude</code> prints the config to paste into Claude Desktop.</p>
-</section>
-
-<section id="extras">
-  <h2>Optional extras</h2>
-  <p>Jimmy runs without any of these. Each is a setting in <code>ambient\config.py</code>, whose comment says what to measure before leaving it on.</p>
-  <div class="tscroll"><table class="dtable stack"><thead><tr><th>Extra</th><th>Install</th><th>You get</th></tr></thead><tbody>
-    <tr><td>Windows OCR</td><td><code>pip install winocr</code></td><td>Text from canvas apps, games and video. Turns on by itself.</td></tr>
-    <tr><td>Natural voice</td><td><code>pip install kokoro-onnx</code> + model files</td><td>A Kokoro voice instead of Windows', with Hindi voices (<code>VOICE_ENGINE = "kokoro"</code>)</td></tr>
-    <tr><td>Silero VAD</td><td><code>pip install onnxruntime silero-vad</code></td><td>Fewer false speech segments in a noisy room (<code>VAD_ENGINE = "silero"</code>)</td></tr>
-    <tr><td>Local fallback</td><td>A local Qwen3 4B, <a href="#local-fallback">set up below</a></td><td>Tasks go on, slower and less surely, when every cloud model has failed</td></tr>
-  </tbody></table></div>
-  <h3 id="local-fallback">Local fallback</h3>
-  <p>Jimmy looks for a model called <code>qwen3-4b-instruct-8k</code>. Make it once in PowerShell (a 2.5 GB download). The 8k context matters: at its full size the model doesn't fit on a 6 GB card.</p>
-  <div class="code"><pre>ollama pull qwen3:4b-instruct-2507-q4_K_M
-"FROM qwen3:4b-instruct-2507-q4_K_M`nPARAMETER num_ctx 8192" | Set-Content Modelfile -Encoding ascii
-ollama create qwen3-4b-instruct-8k -f Modelfile</pre></div>
-  <p>On the test laptop it finished 7 of 11 whole tasks at about 3 seconds a step, against 10 of 11 at about 1 second in the cloud. For another model, set <code>JIMMY_LOCAL_TOOLS</code> to its name.</p>
-</section>
-
-<section id="off">
-  <h2>If something's off</h2>
-  <p>To see what Jimmy is doing right now, click Jimmy's name on the pill or say <em>"Jimmy, show status"</em>. The Status dock shows whether it is listening (and for how many seconds you can talk without the name), the camera, Jimmy's own CPU and memory with a one-minute graph, any update with its download progress and an <strong>Update now</strong> button, and capture and the AI model. Click the version number for what the last updates brought.</p>
-  <p><strong>If Jimmy mishears you,</strong> open <strong>Settings → Hearing</strong>: press <strong>Set up my voice</strong> and read a few words aloud (or say <em>"Jimmy, set up my voice"</em>). Each microphone keeps its own profile. The same page picks the microphone, shows the last line it heard, and updates or switches its speech model.</p>
-  <p>Ask Jimmy. <em>"Jimmy, what's wrong with the camera?"</em> makes it check itself and tell you what it found: its own setting, Windows' camera privacy, another app holding the camera, and whether the camera gives pictures. <em>"You can use the camera, fix it"</em> repairs what is Jimmy's own on the spot, without a restart. Jimmy never changes Windows' own privacy settings itself: for those it opens the right Settings page and says which switch to turn on.</p>
-  <p><strong>The camera is shared.</strong> Jimmy lets go of the webcam when a call starts, OBS runs or you open the Camera app, and takes it back ten seconds after. Say <em>"Jimmy, let go of the camera"</em> to hand it over by hand.</p>
-  <p><strong>A diagnostic report.</strong> Say <em>"Jimmy, make a diagnostic report"</em> (or click its name, then Report). It writes one file of facts about your install, with no captured screens or speech and your user name hidden. <em>"Send it to the developer"</em> uploads it to the developer; nothing is sent unless you ask.</p>
-</section>
-
-<section id="troubleshooting">
-  <h2>Troubleshooting</h2>
-  <div class="tscroll"><table class="dtable"><thead><tr><th>You see</th><th>What to do</th></tr></thead><tbody>
-    <tr><td>pip fails building packages</td><td>Check that the environment is Python 3.12: <code>.\.venv\Scripts\python.exe --version</code>. Delete <code>.venv</code> and make it again with <code>py -3.12</code>.</td></tr>
-    <tr><td>Jimmy is already running (another `ambient run`)</td><td>Quit the other one first, from its pill or its terminal.</td></tr>
-    <tr><td>The mic test hears near-silence</td><td>Windows' noise suppression can make a quiet room read as zero. Speak during <code>doctor</code>. To use another mic, set <code>MIC_DEVICE</code> in <code>ambient\config.py</code> to part of its name.</td></tr>
-    <tr><td>The overlay never appears</td><td>If <code>overlay\node_modules\electron\dist\electron.exe</code> is missing, run <code>node node_modules/electron/install.js</code> inside <code>overlay</code>.</td></tr>
-    <tr><td>Answers list search results instead of speaking</td><td>No key was found. Run <code>jimmy doctor</code>; after <code>setx</code>, the key works without restarting.</td></tr>
-    <tr><td>Asking without the name stops working</td><td>Another app (Discord, Teams, Zoom) is holding the mic, which Jimmy treats as a call. Say <em>"Jimmy, I'm not on a call"</em>.</td></tr>
-    <tr><td><code>net_impl_backend ... Targets are not supported</code></td><td>Harmless noise from OpenCV on import. Ignore it.</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="limits">
-  <h2>Current limits</h2>
-  <ul>
-    <li><strong>Windows only</strong>, and built and measured on one laptop. The setup was tested on that laptop with its developer tools hidden and on fresh GitHub Windows machines, not yet on many real PCs.</li>
-    <li><strong>The setup isn't code-signed</strong>, so Windows warns before running it. Check the SHA-256 as shown above.</li>
-    <li><strong>A source install keeps everything</strong>: the retention and size limits apply to the installed app. From source, captures grow by roughly 30–85 MB per active hour until you forget a span.</li>
-    <li><strong>Hindi accuracy is not measured</strong> on real speech yet.</li>
-    <li><strong>Canvas apps and video</strong> give no text unless you install Windows OCR, and the vision models a free key can reach describe pictures less exactly than a window's text.</li>
-    <li><strong>Gemini 3.8 Flash on the free tier</strong> was often unavailable when measured; Jimmy times every model it can use and asks the quickest that works.</li>
-  </ul>
-</section>
-</div>
-</div>
+}</code></pre></section><section id="source" data-name="source"><h2>Build it yourself</h2><p>It's Python and Electron, under the MIT license. The steps for running from source, the command line, local models and the optional extras are in <a data-m="source" href="https://github.com/Adhrit-Verma/Jimmy/blob/main/docs/UNDER-THE-HOOD.md#run-it-from-source">Under the hood</a>, and every shortcut and setting is in <a href="https://github.com/Adhrit-Verma/Jimmy/blob/main/docs/GUIDE.md">the guide</a>.</p></section></div>
 </main>
-
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
-
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>

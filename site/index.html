@@ -1,383 +1,151 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Jimmy · The quiet assistant that remembers what your PC forgets</title>
-<meta name="description" content="Your PC forgets. Jimmy remembers: a quiet assistant for Windows that keeps what you saw and heard on your own PC, finds it when you ask out loud, and shows you what it's doing.">
-<meta name="theme-color" content="#06070a">
+<title>Jimmy: a Windows assistant that remembers what you saw</title>
+<meta name="description" content="Free, open-source and local-first for Windows 10 and 11. Jimmy remembers what was on your screen and what was said near it, answers out loud, and mostly stays quiet.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/">
+<meta property="og:title" content="Jimmy: a Windows assistant that remembers what you saw"><meta property="og:description" content="Free, open-source and local-first for Windows 10 and 11. Jimmy remembers what was on your screen and what was said near it, answers out loud, and mostly stays quiet.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
-<meta property="og:title" content="Jimmy"><meta property="og:description" content="Your PC forgets. Jimmy remembers, and shows you what it's doing."><meta property="og:image" content="/video/film.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-<script>document.documentElement.classList.add('js');setTimeout(function(){if(!window.__site)document.documentElement.classList.remove('js')},3000)</script>
-</head><body data-tone="idle">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></symbol>
-  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
-  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.99.13 4 4 0 0 0-2.53 5.77 4 4 0 0 0 .56 6.59A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 6 .13 4 4 0 0 1 2.52 5.77 4 4 0 0 1-.56 6.59A4 4 0 1 1 12 18Z"/></symbol>
-  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
-  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
-  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
-  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" fill="currentColor" stroke="none"/></symbol>
-  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
-  <symbol id="i-lang" viewBox="0 0 24 24"><path d="M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
-</defs></svg>
-<canvas id="dots" aria-hidden="true"></canvas>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Jimmy", "operatingSystem": "Windows 10, Windows 11", "applicationCategory": "UtilitiesApplication", "description": "An open-source assistant for Windows that remembers what was on your screen and what was said near it, and answers out loud.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "license": "https://opensource.org/licenses/MIT", "url": "https://jimmy-r80u.onrender.com/", "downloadUrl": "https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe", "codeRepository": "https://github.com/Adhrit-Verma/Jimmy"}</script>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" id="pill-status" aria-hidden="true">On</span>
-    <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
-
+<div class="clock" aria-hidden="true"><b>09:00</b><small>Tuesday</small></div>
 <main id="main">
-
-<!-- The first screen is a memory: Jimmy's own bars, one per moment of a week. A question lights one up. -->
-<section class="hero" id="top" data-tone="sky" data-status="On" data-name="The first screen">
-  <div class="wrap">
-    <h1 data-words-in><span class="forgets">Your PC forgets.</span> <i>Jimmy remembers.</i></h1>
-    <div class="hero-row">
-      <p class="lede">A free assistant for Windows. It remembers what you saw and heard, answers when you ask out loud, and does things in your apps.</p>
-      <div class="hero-act">
-        <div class="cta">
-          <a class="btn btn-sky" data-magnet href="#get"><svg class="i"><use href="#i-down"/></svg>Get Jimmy</a>
-          <button type="button" class="btn btn-wash" data-play-film><svg class="i"><use href="#i-play"/></svg>Watch the film</button>
-        </div>
-        <a class="quietlink" href="https://github.com/Adhrit-Verma/Jimmy" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>View on GitHub</a>
-      </div>
+<section class="scene day hero" data-name="ask" data-at="540" data-day="Tuesday">
+  <div class="in"><div class="copy">
+    <h1>Where did I see&nbsp;that?</h1>
+    <p class="lead">Jimmy is a free Windows assistant that remembers what was on your screen and what was said near it. Ask out loud, and it answers.</p>
+    <div class="cta"><a class="btn big" data-m="download-hero" data-notwin="Get it for your Windows PC" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download for Windows</a><a class="plain" data-m="github-hero" href="https://github.com/Adhrit-Verma/Jimmy">Read the code</a><a class="plain" data-m="film" href="/video/film.mp4">Watch the film, 66 s</a></div>
+    <p class="small" style="margin-top:12px">Free and open source. 170 MB, then 2.5 GB or more during setup. No account.</p>
+    <div class="asks"><p>Or ask it something first:</p>
+      <button class="plain" data-m="ask-1" data-win="w-page" data-q="What was that fellowship, and when does it close?" data-a="Northwind Fellowship" data-more="It closes on Friday 9 October at 18:00." data-src="Seen on Tuesday, 11:42, in your browser">What was that fellowship, and when does it close?</button>
+      <button class="plain" data-m="ask-2" data-win="w-chat" data-q="How much was the ticket?" data-a="412 each, for the 6:40" data-more="Only the back row was left." data-src="Seen on Sunday, 21:15, in a chat">How much was the ticket?</button>
+      <button class="plain" lang="hi" data-m="ask-3" data-win="w-heard" data-q="Sam ने review के बारे में क्या कहा?" data-a="गुरुवार, तीन बजे" data-more="Sam ने कहा कि review गुरुवार को होगा।" data-src="Heard on Monday, 15:12. Only the words were kept">Sam ने review के बारे में क्या कहा?</button>
     </div>
+  </div></div>
+  <div class="desk" aria-hidden="true">
+    <div class="win w1" id="w-page"><div class="bar">northwind.example/fellowship</div><div class="body" data-words><h4>Northwind Fellowship</h4><p>Twelve months, paid, for people who build things in public. You keep your own project.</p><p style="margin-top:12px">Send two pages and one thing you made. <span data-line>Applications close Friday 9 October, 18:00.</span> Interviews run the week after.</p><p style="margin-top:12px">Questions go to the programme office. We answer all of them, slowly.</p></div></div>
+    <div class="win w2" id="w-chat"><div class="bar">Chat · Weekend plan</div><div class="body" data-words><p>Did anyone book yet?</p><p style="margin-top:8px"><span data-line>The 6:40 was 412 each, but only the back row was left.</span></p><p style="margin-top:8px">Fine by me, I sleep anyway. Send the link again?</p></div></div>
+    <div class="win w3" id="w-heard"><div class="bar">Heard near your mic</div><div class="body" data-words><p>So we ship the small one first. <span data-line>Sam said the review moves to Thursday at three.</span> And someone tell design.</p></div></div>
   </div>
-  <div class="week" id="week">
-    <canvas id="weekbars" role="img" aria-label="A week of invented moments drawn as thin bars. A question about Tuesday lights up the one bar it came from."></canvas>
-    <div class="found" id="found"><small id="found-when">Tue 15:02 · Chrome</small><b id="found-what">Northwind Fellowship, how to apply</b><span id="found-note">It closes on Friday.</span></div>
-    <div class="wrap week-ask">
-      <button type="button" class="askpill" id="week-ask" aria-label="Ask another example question"><span class="dot" aria-hidden="true"></span><b>Jimmy,</b><span id="week-q">what was that fellowship I saw on Tuesday?</span></button>
-      <p class="fine">An invented week. Tap the question for another.</p>
+</section>
+
+<section class="scene quiet" data-name="quiet" data-at="680" data-day="Tuesday">
+  <div class="in">
+    <h2>Nothing has happened<br>for two hours.</h2>
+    <p class="lead">Good. That's most of what Jimmy does: it reads along and leaves you alone. Go on, try to interrupt yourself.</p>
+    <div class="tiles">
+      <button class="tile" data-m="tile-sale" data-why="Let go. An offer with a countdown isn't a deadline."><b>Sale ends tonight!</b>40 % off everything you looked at<span>Shop</span></button>
+      <button class="tile" data-m="tile-likes" data-why="Let go. Nothing there for you to do."><b>3 people liked your post</b>See who<span>Social</span></button>
+      <button class="tile" data-m="tile-again" data-why="Let go. You saw it ten minutes ago, so you hardly need reminding."><b>You've read this page before</b>Northwind Fellowship<span>Browser</span></button>
+      <button class="tile" data-m="tile-deadline" data-why="That one got through. You'd have wanted to know." data-card="Closes today at 18:00" data-text="Northwind Fellowship. You read the page on Tuesday."><b>Applications close at 18:00</b>Northwind Fellowship<span>A page from last week</span></button>
+    </div>
+    <p class="verdict" aria-live="polite"></p>
+    <ul class="rules small"><li><b>Four</b> cards an hour at most</li><li><b>Ten minutes</b> between two of them</li><li><b>Half an hour</b> of silence after you dismiss one</li><li><b>Nothing</b> over a full-screen game but reminders and deadlines</li></ul>
+  </div>
+</section>
+
+<section class="scene hands" data-name="act" data-at="990" data-day="Tuesday">
+  <div class="in two">
+    <div>
+      <h2>It has its own hands.</h2>
+      <p class="say">“Jimmy, <span>set the language to Hindi</span>, <span>mute notifications</span>, <span>add ‘Call Ravi’ to the note</span> and <span>email it to him</span>.”</p>
+      <p class="lead">The blue cursor is Jimmy's. The other one is still yours: go on, move it.</p>
+      <p style="margin-top:14px"><button class="plain" id="again" data-m="act-again">Do it again</button></p>
+    </div>
+    <div class="stage">
+      <div class="win"><div class="bar">Team settings</div><div class="body set">
+        <div>Language<div class="field" id="f-lang">English</div></div>
+        <div>Mute notifications<div class="tog" id="f-mute"></div></div>
+        <div>Note<div class="field" id="f-note"></div></div>
+        <div><span id="f-foot" class="small">Not sent</span><div class="key" id="f-send">Email to Ravi</div></div>
+      </div></div>
+      <div class="cur" aria-hidden="true" style="transform:translate(40px,20px)"><i></i><svg viewBox="0 0 34 40"><path d="M3 2v27l7-6 5 12 6-3-5-11h10z" fill="#38BDF8" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
     </div>
   </div>
 </section>
 
-<section class="film-sec" id="watch" data-tone="violet" data-status="Showing you" data-name="The film" aria-label="The film">
-  <div class="wrap">
-    <figure class="film" id="film">
-      <video data-loop data-src="/video/teaser.mp4" poster="/video/film.jpg" preload="none" muted playsinline aria-label="The first seconds of the Jimmy film: Jimmy remembers what you saw and heard, answers when you ask, and does things in your apps."></video>
-      <button type="button" class="film-play" data-play-film aria-label="Watch the Jimmy film with sound, 1 minute 6 seconds">
-        <span class="film-btn"><span class="film-ico"><svg class="i"><use href="#i-play"/></svg></span>Watch with sound<span class="film-len">1:06</span></span>
-      </button>
-    </figure>
+<section class="scene trip" data-dark data-name="trip" data-at="1095" data-day="Tuesday">
+  <div class="in two">
+    <div>
+      <h2>Two days in Jaipur, please.</h2>
+      <p class="lead">It picks the sights, keeps near ones on the same day and draws the way. Drag through Thursday.</p>
+      <div class="scrub"><label for="scrub"><span id="trip-what">City Palace</span><output id="trip-at" for="scrub">09:31</output></label><input type="range" id="scrub" min="571" max="1046" value="571"></div>
+      <p class="small">“How's the traffic to the airport?” and “find a pharmacy near me” work too. Live traffic needs your own free TomTom key.</p>
+    </div>
+    <div class="map"><svg viewBox="60 20 720 620" role="img" aria-label="A map of Jaipur with a day's drive from the centre past City Palace, Lake Palace and Jaigarh Fort to Amber Fort">
+      <path class="st" d="M379 517L359 513L348 561M126 507L123 507L122 504L126 503L126 507M149 487L144 497L127 506M120 534L124 508M67 496L122 505M115 541L93 552L66 546M151 523L153 521L151 523M124 536L150 522M140 499L151 521M178 507L153 521M159 536L152 523M179 527L123 556M170 500L128 523L122 520M194 554L179 527M124 719L141 729M203 682L174 745M259 705L223 688M229 622L226 628M290 552L288 561M391 615L387 632M279 602L306 609M413 525L401 572M299 733L306 721L323 672M247 598L260 542M236 600L233 613M274 642L207 627M170 619L170 618M204 626L207 627M189 622L170 618M170 618L155 616M228 680L227 677L228 680M311 708L331 715M377 708L370 729M366 683L364 693L367 701L361 721M395 647L388 679M386 637L368 664L362 682M388 679L382 699L378 706M403 698L404 695L403 698M324 669L368 684L375 692L385 690L400 695M247 636L229 678M267 686L229 680M224 687L227 680M158 634L142 650M126 678L141 650M142 650L130 644L105 643M184 605L175 607M121 716L124 719M127 679L127 680M121 717L119 717M98 667L94 657L87 648M105 643L104 656M127 680L105 671M136 623L136 623M130 625L129 604L134 603M105 643L106 632M112 595L118 592L117 586M107 596L112 595M272 491L272 486M224 533L228 529L225 519L217 511L217 505L197 484L162 472M380 516L412 524M439 468L456 462L467 446L476 423L497 402L502 393M500 389L435 389M335 455L342 456L344 447L378 460M290 548L297 521M260 542L272 491M257 490L247 489L237 495M272 486L257 490M218 482L234 486L235 493L237 495M214 502L218 482M174 445L176 440M181 448L182 450M188 465L194 482L192 493L179 507M176 438L178 440M176 438L156 395M172 447L165 454M175 448L172 447M182 668L192 657L208 655L222 664L227 677M144 401L156 428M127 475L140 454M824 273L795 290L775 296L768 304L744 310L727 320L708 326L700 326L693 336L695 362L692 368L701 392L720 412L725 424L739 443L752 477L747 544L749 554L766 576L780 585L799 638L798 654L800 669L798 696L814 716L812 726L815 728L817 745L832 751L834 773L832 816L835 855M916 631L884 648L842 648L779 668L670 683L655 689L638 688L606 693L585 713L571 718L568 746M585 352L600 351L643 341L672 345L679 351L694 356M302 498L306 482L331 470L334 455M155 391L157 394M173 745L195 698M142 650L127 679M104 717L103 672M121 719L114 719M127 690L124 704M124 704L123 717M105 671L103 689L105 717M122 710L126 692L126 680M206 675L226 628M225 631L206 675M147 652L178 667M438 375L452 323L462 296M392 467L388 481M388 481L382 508M433 389L406 394M198 569L185 559M373 514L388 481M93 600L94 601L78 605M110 631L124 627M16 722L63 690M105 731L102 717M229 675L228 675M230 679L229 678M347 565L333 616M332 616L346 564M428 563L428 563M468 592L469 585L456 574L429 563M418 580L428 564M400 695L402 695M406 698L404 698M331 715L355 723M80 714L120 716M78 715L78 715M78 714L80 714M78 715L76 716M-2 712L26 724L58 723L77 714M80 715L79 715M277 609L289 552M435 391L430 416L415 439L392 467M392 467L415 438L428 417L435 389M435 389L500 389M373 514L379 516M15 383L20 331L26 316L-16 292M81 288L88 295L107 297L111 301M18 311L34 288L64 224M109 299L88 296L80 290M-4 242L80 287M78 289L-5 244M-5 244L-14 258L-16 292L27 316L21 331L15 387M65 225L49 262L19 312M78 289L80 287M15 387L16 401M16 401L18 403L16 405L14 403L16 401M18 433L16 405M-9 617L8 671M404 394L389 399L379 408L367 423L351 419L347 427L340 427M406 394L404 394M121 321L111 303M11 200L-18 204M-17 203L16 199M18 199L102 244M65 281L76 260L96 255L101 246M101 246L18 201M16 199L18 201L16 199M103 247L97 256L77 261L65 281M102 244L104 244L104 247L101 246L102 244M45 663L63 690M-5 241L16 201M56 220L48 234L42 240L20 281L19 293L11 307M218 412L223 409L207 369M169 424L211 404L214 405L218 412M82 357L96 367L91 388L92 407L106 434M178 382L198 428L197 435L182 442M169 424L161 427M118 718L117 722M18 427L35 425M64 699L67 705L67 719M-20 43L18 39L64 51M27 5L6 3L-26 10M431 405L440 407L447 405M10 307L17 292L19 280L35 251M319 557L305 615M119 717L80 715M35 251L55 219M120 716L121 716M129 334L154 388M124 503L129 477M16 201L-4 241M108 434L150 414M86 445L107 434M10 334L3 346L4 356M141 650L153 638M171 617L173 610M103 602L107 612L106 632M196 553L190 548M219 542L205 563L181 589M45 214L55 196M-18 184L51 178M15 83L17 199M-8 141L15 138M59 10L38 27L34 43L29 67L32 83L31 124M47 153L47 167L57 194L55 196M31 152L60 155M56 196L46 215M14 309L3 330L19 338M17 384L5 381M18 358L-9 359M334 453L334 455L334 453M-33 617L-29 623L-24 624L-15 617L65 607M4 356L6 380L17 384M-9 359L18 357M5 381L4 356M476 685L466 702M197 373L157 392M207 369L197 373M340 427L332 428L317 448L312 450L307 447L303 449L293 480L288 480L272 486M334 615L388 628M306 609L333 615M673 36L682 35L688 29L699 29L710 22L728 -2L743 -8L754 -7L807 -28L812 -28M107 287L106 284L81 288M86 257L85 254L66 244M106 284L132 278L126 264L114 247M857 118L853 127L837 140L826 142L801 142L792 146L750 139L706 134L688 135L663 131M749 672L755 623M247 598L237 596L236 600M176 440L176 438M405 696L406 698M402 697L400 695M165 455L150 484M165 454L165 455M58 88L69 28L81 16M-12 83L41 83L58 88M81 16L89 8L96 5L116 0L136 1M65 281L58 295L1 265L-7 279L-15 276M15 99L-8 100M-14 68L11 69L13 73L30 72M13 69L25 30L31 -37M103 672L104 669M65 126L72 128M72 128L67 144M67 144L63 156L60 155M19 338L22 338M104 244L111 243M109 244L104 246M111 243L109 244M54 429L58 429M35 425L54 429M116 721L114 719M121 321L129 334M154 391L128 335M297 521L291 548M694 356L704 357L715 353L730 355L762 368L807 378M682 211L682 214L686 214L687 220L694 228L697 238M692 166L695 155L727 168L757 186L801 205L841 231M798 696L810 698L823 704L834 703L836 695M31 207L31 207M45 214L45 215M46 215L46 215M93 240L93 241M86 257L87 259M108 299L108 298M86 445L85 445M129 477L129 476M149 487L148 488M288 561L277 609M373 515L373 514M455 390L430 433L425 433L420 430M455 390L456 389M663 131L662 131M671 75L672 75M131 668L131 668M389 743L411 718M267 686L268 686M134 603L138 590L137 586M185 559L185 558M176 600L181 588L198 569M80 603L112 595M95 585L106 595M106 632L106 612L100 598L106 596M106 669L127 679M95 585L94 584M102 599L103 602M0 714L-6 735L-18 745M84 602L93 600M112 595L80 604M112 595L102 599M107 596L107 597M78 604L84 602M83 642L83 643M136 623L134 603M80 604L78 605M70 606L78 604M438 469L439 468M413 524L425 475L431 474L438 469M501 390L500 389M500 389L501 389M503 390L501 390M501 389L503 389M153 441L154 440M154 440L159 435M173 610L173 608M204 626L189 622M468 706L471 711M465 704L461 702M585 352L582 352M584 350L585 352M171 618L171 620M297 521L302 498M124 720L121 720M466 702L468 706M466 702L460 712L459 724M121 721L121 720M9 463L16 468M16 468L55 486M114 719L105 720M141 454L153 441M140 454L128 476M422 706L406 698M429 699L413 717M442 683L429 699M412 716L428 698M428 698L441 683M124 719L124 720M78 604L80 603M78 605L70 607M118 586L119 593L115 594M115 594L112 595M181 589L178 597M70 606L69 616L83 642M45 663L44 661M1 712L0 714M105 631L110 631M382 508L380 514M346 561L359 513L373 514M174 608L171 618M65 607L70 606M470 712L464 704M336 622L336 621M100 721L75 716L56 724L26 724L-5 715M50 724L60 722L74 715L100 720M80 716L86 717M79 715L80 716M75 93L65 126M65 126L53 122L31 124M435 389L435 389M476 262L453 323L436 386M476 262L480 250L478 234L495 222L498 210L508 209L512 203L514 181L509 165L515 154L519 126L527 102L528 86L537 73L541 71L575 70L616 50L656 45L665 40L671 30M436 386L435 389M671 30L677 17M-7 453L4 455L9 463M70 607L-15 618L-24 624L-28 623L-34 617M275 642L274 642M207 627L204 626M170 618L171 617M110 302L109 299M111 303L110 302M111 302L121 321M111 301L111 302M63 322L79 290M79 356L82 357M86 717L88 718M94 720L90 795M156 738L121 719L107 719M107 719L100 721M107 719L120 718L131 724M100 720L107 719M102 717L100 716M121 719L121 717M121 720L121 719M441 683L442 683M332 621L332 616M332 616L332 616M333 617L332 622M333 616L333 617M332 622L332 621M117 586L117 583M118 581L118 586M104 668L104 666M104 666L104 668M94 721L76 716M692 166L686 180L682 211M157 394L176 438M146 397L144 401M144 401L146 397M153 393L146 397M672 75L689 80L690 87L733 93L761 102L819 108L839 116L847 115L856 117M107 287L109 298M108 298L107 287M109 298L109 299M111 243L114 247M128 335L121 321M66 345L60 340M60 340L66 345M66 345L79 356M63 322L60 340M79 290L63 322M413 524L413 525L413 524M380 515L379 517M334 453L340 427M379 461L392 467M378 460L379 461M304 615L318 556M328 653L336 622M323 669L324 669M323 672L328 653M328 653L323 672M401 578L391 615M391 615L400 577M401 572L402 575M400 575L401 572M395 645L395 645M398 640L398 640M398 640L395 647M395 647L397 640M397 640L398 640M386 634L386 634M386 634L387 632M387 632L386 634M386 637L386 634M386 634L386 637M8 671L-10 617M14 690L8 671M182 442L181 448L175 448M188 464L188 465M182 450L188 464M148 487L150 484M150 484L149 487M83 643L87 648M81 642L68 615L69 606M87 648L81 642M184 605L184 605M175 607L174 608M175 607L174 607M380 514L379 515M380 514L380 515M246 639L246 636M433 389L435 389M434 389L433 389M127 680L127 690M126 680L126 678M259 705L263 706M263 707L259 705M206 675L208 680L202 682L201 677L206 675M81 16L67 3M136 1L133 -17M71 92L75 93M170 500L171 500M106 669L105 671M55 486L66 490M797 -107L785 -97L764 -89L750 -73L747 -62L717 -36L688 14L678 12M31 124L31 153L35 200L31 207M31 124L-3 124M318 556L318 556M319 556L319 557M179 527L193 519M178 597L177 601M172 447L174 445M178 440L182 442M157 394L156 395M154 391L155 391M156 395L153 393L154 391M80 287L81 288M80 290L78 289M81 288L80 290M176 440L178 440M175 448L174 445M379 517L380 515M58 88L71 92M435 389L435 391M435 389L434 389M117 583L117 581M159 632L170 619M171 620L158 634M154 388L155 391M150 414L108 434M162 472L157 470M153 638L159 632M17 436L17 435M76 716L58 724L28 725L-0 715M462 296L476 262M107 597L106 596M106 595L107 596M199 570L198 569M198 569L219 541M78 713L78 714M79 715L78 715M63 690L78 713M63 690L98 667M63 690L63 690M77 715L79 715M88 718L94 720M392 467L392 467M584 350L584 350M110 631L105 632M102 716L102 717M104 656L104 666M657 145L679 163L692 166M182 450L180 449M17 435L18 433M121 717L121 716M106 435L107 435M108 434L107 434M107 434L108 434M16 200L11 200M435 389L438 375M104 669L104 668M104 668L106 669M121 716L122 710M77 714L78 714M105 720L105 719M105 717L105 719M105 719L104 717M106 596L107 596M106 596L106 595M97 -22L67 3M67 3L59 10M147 652L142 650M142 650L147 652M178 667L182 668M201 677L185 670M185 670L178 667M182 668L185 670M140 454L140 454M140 454L141 454M159 435L159 435M159 435L165 446L170 450M157 429L159 435M156 428L157 429M161 427L157 429M223 688L224 687M223 687L208 680M223 688L223 687M15 387L15 383M67 697L64 699M233 614L233 615M229 622L233 615M233 615L229 622M226 628L225 631M412 717L412 716M413 717L412 717M411 718L412 717M195 698L202 682"/><path class="st b" d="M177 602L185 605M166 598L176 601M471 711L476 718L481 721L489 723L500 722M504 391L501 405L494 423L482 443M118 534L121 534L124 537L124 541L120 543M115 536L103 526M127 580L120 546L118 543M66 496L73 445M283 610L280 620M294 664L276 742M299 642L302 645L302 650L299 660L294 662M301 632L301 630L301 632M299 642L301 632M304 616L304 618M128 580L146 573M399 575L401 574M288 549L289 549M343 562L310 555M399 576L348 564M81 572L69 561M417 580L464 591M176 601L174 607M584 350L596 339L602 329L612 286L635 249L640 238L648 164L671 108L673 88L669 54L677 17M123 628L102 636M102 636L58 655M292 549L345 562M304 616L293 613M332 622L330 622M273 608L277 608M234 613L250 610L273 608M337 621L332 622M58 654L89 639L102 635M124 627L130 625M17 435L42 437M148 487L133 479L86 446L77 444L73 439M73 443L75 441M76 442L86 445L135 480L149 487M67 559L65 500M66 499L67 558L69 561M288 550L238 539M277 608L282 610M277 608L277 608M332 621L337 621M427 671L442 683M73 439L70 434L62 429L49 434M76 442L73 451L66 499M210 529L219 532M523 730L509 719L504 722L489 724L481 722L474 717M511 720L523 730M505 722L508 719L511 720M387 634L396 638L417 661M417 661L396 638L386 634M469 710L465 705M427 671L417 661M352 625L337 621M386 634L352 625M352 625L387 634M678 15L675 27M505 390L503 390M291 612L332 621M282 611L277 609M224 533L289 549M101 581L110 581M128 580L130 584L169 598M179 602L185 605M120 543L128 580M275 742L293 664M459 728L458 713L462 706M348 562L399 575M219 541L215 540M456 695L448 687M460 711L459 723M475 688L460 711M504 389L508 386M494 598L495 598M-0 710L10 692L28 671L50 658L83 642M83 643L30 671L19 683L4 706M58 655L27 674L14 690L-1 713L-41 735M-80 746L-59 745L-2 712L10 693L25 674L58 654M110 581L124 581L145 574M147 574L145 574M145 574L125 582L110 582M124 582L117 583M65 500L66 496M66 496L116 535M103 526L66 496M110 582L102 582M101 582L95 583M345 563L343 562M176 601L173 608M172 609L136 623M174 607L171 608M280 617L282 610M274 642L280 617M160 611L166 598M159 613L160 611M171 608L162 612L160 611M185 559L169 565M214 540L194 555M148 572L169 564M149 573L147 574M4 706L1 712L-3 714M147 574L128 582M166 598L129 584M176 600L176 601M98 581L100 581M95 583L94 584M169 598L176 600M136 623L159 613M176 601L176 601M176 601L177 602M174 608L172 609M465 705L456 695M456 694L466 704M221 533L224 533M49 434L47 436M47 436L38 438L-7 434M49 434L63 428L71 435L76 442M46 435L49 434M282 610L283 610M330 622L304 616M450 688L456 694M482 443L480 445M469 528L474 562L491 586L495 596L480 676L476 685M275 642L266 698M293 613L282 611M446 686L427 671M462 706L478 680L487 634M169 564L192 555L213 540M169 565L167 566M167 566L149 573M250 737L255 728L261 709L267 688L270 665M442 683L449 687M84 642L88 640M88 640L102 635M102 635L123 627M102 636L88 640M88 640L84 642M266 698L256 728L250 738M346 561L348 561M347 565L346 564M348 561L348 562M345 562L346 561M224 536L219 542M213 540L218 536M219 535L221 533M293 551L292 552M292 549L293 551M289 549L292 549M288 550L288 549M292 552L288 550M348 562L348 564M345 563L345 562M402 577L401 578M401 574L402 575M402 577L402 577M401 578L399 576M399 576L399 575M477 594L464 591M468 527L467 511L479 448L493 424L500 404L503 391M675 27L670 54L673 89L672 106L649 164L641 237L636 249L614 284L602 330L596 339L584 350M136 623L124 628M270 665L274 642M118 543L114 540L115 536M116 535L118 534M115 536L116 535M120 543L118 543M332 622L332 622M277 609L273 608M468 528L468 527M494 598L492 589L472 560L468 528M469 527L469 528M480 445L468 513L469 527M73 445L73 443M301 630L304 618M304 618L304 616M304 616L304 615M332 621L332 621M177 601L176 601M402 575L407 577M294 662L291 660L291 655L293 645L299 642M407 577L402 577M417 580L407 577M464 591L464 591M464 591L417 580M477 594L494 598M494 598L477 594M173 608L173 608M174 607L174 608M94 584L92 582M89 514L89 515M219 532L221 533M327 559L327 558M402 575L402 577M495 598L494 598M210 529L194 520M194 555L185 559M176 600L179 602M225 536L224 536M149 487L165 496L194 520M193 519L167 498L148 487M219 542L219 541M280 620L275 642M283 610L291 612M348 564L347 565M819 -337L777 -301L729 -235L724 -225L691 -97L688 -68L680 -41L677 -19L678 15M677 17L677 -24L680 -47L687 -66L691 -98L724 -228L778 -302L819 -337M346 564L345 563M447 687L446 686M129 584L127 580M66 496L66 496M508 386L540 361L573 357L584 350M582 352L573 357L539 363L505 390M504 389L505 390M503 389L504 389M503 390L503 389M146 573L148 572M100 581L118 581M117 583L101 582M118 581L127 580M310 555L292 552M185 605L187 606M-7 432L17 435M-33 427L-16 433L40 437M40 437L42 437M130 625L136 623M305 615L304 616M294 662L294 664M293 664L293 661M238 539L225 536M584 350L582 352M128 582L124 582M624 275L641 265L675 249M764 220L757 220L739 226M739 226L757 220L764 219L826 231M826 231L801 226M801 226L799 226M799 226L797 225M797 225L795 225M795 225L793 224M793 224L790 224M790 224L786 223M786 223L783 222M783 222L779 222M779 222L771 221M771 221L769 220M769 220L764 220M734 228L724 233L704 236L693 241M734 228L739 226M681 246L703 236L720 233L734 228M675 249L643 265M616 280L624 275M675 249L681 246M642 266L624 275M643 265L642 266M693 241L681 246M100 581L101 581M145 574L146 573M102 582L101 582M42 437L46 435M123 627L124 627M124 628L123 628M83 642L84 642M84 642L83 643M476 686L475 688M476 685L476 686M449 687L450 688M466 704L470 710M470 710L471 711M474 717L470 712M470 712L469 710M448 687L447 687M92 582L81 572M491 612L494 598M218 536L219 535M215 540L218 536M75 567L90 580L98 581M17 436L-8 434M194 520L193 519M215 540L214 540M187 606L210 610M212 610L212 610M210 610L212 610M216 611L232 613M233 614L233 613L233 614M68 561L67 559M69 561L75 567M69 561L69 561M69 561L69 561M69 561L69 561M69 561L68 561M212 610L216 611M216 611L216 611"/><path class="rt" d="M299.0 620.1L299.8 617.1L303.4 617.7L303.5 615.6L276.6 608.9L289.2 554.0L288.6 549.1L291.3 548.2L294.2 550.3L315.5 555.2L317.1 548.7L320.3 548.8L323.2 545.3L329.0 546.5L330.6 543.4L336.4 544.7L337.6 541.9L342.9 542.8L344.6 537.7L352.1 539.6L358.5 512.6L360.1 511.7L373.2 514.5L380.8 500.8L387.9 481.5L392.3 465.3L415.0 438.2L429.2 414.9L435.7 383.6L449.8 329.9L450.8 330.1L445.8 349.4L449.7 350.4L450.8 346.0L454.7 347.1L452.9 353.5L445.3 351.4L437.2 380.8L443.1 354.6L456.1 309.5L465.9 287.1L468.3 277.2L479.2 252.9L479.8 249.3L477.8 242.1L477.9 235.0L486.0 227.3L484.3 224.7L483.9 219.7L481.3 218.8L479.1 222.1L477.3 222.8L475.3 221.8L471.7 216.9L475.8 205.5L480.4 205.3L481.0 204.3L476.3 200.4L474.1 197.0L470.1 201.8L467.4 200.8L467.3 195.9L465.4 192.8L466.5 182.5L465.2 183.3L463.4 198.3L459.1 206.1L457.4 205.6L460.0 201.8L460.9 191.9L459.7 191.9L456.9 195.4L454.1 203.5L452.8 203.1L453.5 200.1L451.2 196.7L445.0 196.4L451.1 188.5L451.6 185.2L454.8 182.4L456.9 174.1L450.3 177.6L443.3 183.3L437.3 183.5L422.6 192.9L420.7 192.2L420.6 190.5L424.1 183.8L425.4 176.6L439.6 151.2L450.8 140.7L458.6 129.2L460.8 123.5L459.5 120.4L462.1 118.6L464.0 115.1L464.5 109.8L467.2 106.1L470.1 106.8L467.2 106.1L464.3 110.1L464.0 115.1L462.1 118.6L459.4 120.6L460.5 125.0L453.6 137.3L438.6 152.7L433.5 163.4L425.4 176.6L424.1 183.8L420.6 192.0L423.6 192.7L437.3 183.5L442.7 183.6L456.6 173.8L457.0 175.9L454.8 182.4L451.6 185.2L451.1 188.5L445.0 196.4L451.2 196.7L453.5 200.1L452.8 203.1L454.1 203.5L456.9 195.4L459.7 191.9L460.9 191.9L460.0 201.8L457.4 205.6L459.1 206.1L463.4 198.3L465.2 183.3L466.5 182.5L465.4 192.8L467.3 195.9L467.4 200.8L470.1 201.8L474.1 197.0L476.3 200.4L481.0 204.3L480.4 205.3L475.8 205.5L471.7 216.9L475.3 221.8L477.3 222.8L479.1 222.1L481.3 218.8L483.9 219.7L484.3 224.7L486.0 227.3L494.6 221.7L496.2 212.6L497.9 210.3L500.6 208.7L508.1 209.4L512.5 202.8L513.6 189.9L512.6 186.4L513.6 181.2L512.7 174.9L509.3 167.7L509.5 165.4L513.5 159.4L515.1 154.3L518.6 125.6L520.8 115.5L527.0 101.6L528.2 86.2L537.2 72.7L530.2 70.5L520.1 64.5L510.9 64.9L502.5 72.7L499.9 81.6L499.9 84.3L501.4 85.6"/><path class="go" d="M299.0 620.1L299.8 617.1L303.4 617.7L303.5 615.6L276.6 608.9L289.2 554.0L288.6 549.1L291.3 548.2L294.2 550.3L315.5 555.2L317.1 548.7L320.3 548.8L323.2 545.3L329.0 546.5L330.6 543.4L336.4 544.7L337.6 541.9L342.9 542.8L344.6 537.7L352.1 539.6L358.5 512.6L360.1 511.7L373.2 514.5L380.8 500.8L387.9 481.5L392.3 465.3L415.0 438.2L429.2 414.9L435.7 383.6L449.8 329.9L450.8 330.1L445.8 349.4L449.7 350.4L450.8 346.0L454.7 347.1L452.9 353.5L445.3 351.4L437.2 380.8L443.1 354.6L456.1 309.5L465.9 287.1L468.3 277.2L479.2 252.9L479.8 249.3L477.8 242.1L477.9 235.0L486.0 227.3L484.3 224.7L483.9 219.7L481.3 218.8L479.1 222.1L477.3 222.8L475.3 221.8L471.7 216.9L475.8 205.5L480.4 205.3L481.0 204.3L476.3 200.4L474.1 197.0L470.1 201.8L467.4 200.8L467.3 195.9L465.4 192.8L466.5 182.5L465.2 183.3L463.4 198.3L459.1 206.1L457.4 205.6L460.0 201.8L460.9 191.9L459.7 191.9L456.9 195.4L454.1 203.5L452.8 203.1L453.5 200.1L451.2 196.7L445.0 196.4L451.1 188.5L451.6 185.2L454.8 182.4L456.9 174.1L450.3 177.6L443.3 183.3L437.3 183.5L422.6 192.9L420.7 192.2L420.6 190.5L424.1 183.8L425.4 176.6L439.6 151.2L450.8 140.7L458.6 129.2L460.8 123.5L459.5 120.4L462.1 118.6L464.0 115.1L464.5 109.8L467.2 106.1L470.1 106.8L467.2 106.1L464.3 110.1L464.0 115.1L462.1 118.6L459.4 120.6L460.5 125.0L453.6 137.3L438.6 152.7L433.5 163.4L425.4 176.6L424.1 183.8L420.6 192.0L423.6 192.7L437.3 183.5L442.7 183.6L456.6 173.8L457.0 175.9L454.8 182.4L451.6 185.2L451.1 188.5L445.0 196.4L451.2 196.7L453.5 200.1L452.8 203.1L454.1 203.5L456.9 195.4L459.7 191.9L460.9 191.9L460.0 201.8L457.4 205.6L459.1 206.1L463.4 198.3L465.2 183.3L466.5 182.5L465.4 192.8L467.3 195.9L467.4 200.8L470.1 201.8L474.1 197.0L476.3 200.4L481.0 204.3L480.4 205.3L475.8 205.5L471.7 216.9L475.3 221.8L477.3 222.8L479.1 222.1L481.3 218.8L483.9 219.7L484.3 224.7L486.0 227.3L494.6 221.7L496.2 212.6L497.9 210.3L500.6 208.7L508.1 209.4L512.5 202.8L513.6 189.9L512.6 186.4L513.6 181.2L512.7 174.9L509.3 167.7L509.5 165.4L513.5 159.4L515.1 154.3L518.6 125.6L520.8 115.5L527.0 101.6L528.2 86.2L537.2 72.7L530.2 70.5L520.1 64.5L510.9 64.9L502.5 72.7L499.9 81.6L499.9 84.3L501.4 85.6"/><circle class="pin" cx="326" cy="538" r="9"/><text x="312" y="572" text-anchor="end">City Palace</text><circle class="pin" cx="476" cy="334" r="9"/><text x="460" y="340" text-anchor="end">Lake Palace</text><circle class="pin" cx="471" cy="100" r="9"/><text x="455" y="94" text-anchor="end">Jaigarh Fort</text><circle class="pin" cx="504" cy="89" r="9"/><text x="522" y="97" text-anchor="start">Amber Fort</text>
+      <g id="car"><circle r="15" fill="#38BDF8" fill-opacity=".3"/><circle r="8" fill="#38BDF8" stroke="#fff" stroke-width="3"/></g></svg><span class="osm">Map data © OpenStreetMap</span></div>
+  </div>
+  <div class="in pay">
+    <div><h3>Jimmy never pays. You&nbsp;do.</h3><p class="lead">For a hotel, a flight or a cab it opens the page with your trip filled in where the site allows, and stops there.</p></div>
+    <div class="win"><div class="bar">hotel-booking.example</div><div class="body"><h4>Jaipur, 2 nights</h4><p>31 December to 2 January, 2 guests</p><p style="margin-top:18px"><button class="key" id="pay" data-m="pay">Pay now</button></p></div></div>
   </div>
 </section>
 
-<!-- the three questions, then the dock as the app draws it -->
-<section class="shows" id="shows" data-tone="idle" data-status="On" data-name="Is it listening?" aria-labelledby="shows-h">
-  <div class="shows-pin wrap">
-    <div class="qs" aria-hidden="true">
-      <p class="qs-pre">Is it</p>
-      <p class="qs-words"><span data-q="0" class="t-eme">on<em>?</em></span><span data-q="1" class="t-sky">listening<em>?</em></span><span data-q="2" class="t-vio">watching<em>?</em></span></p>
-    </div>
-    <div class="shows-answer">
-      <div>
-        <h2 id="shows-h">You never have to guess.</h2>
-        <p class="lede">Say <em>"Jimmy, show status"</em>. The switches here work, so try them.</p>
-        <p class="fine" id="dock-hint" aria-live="polite">Example values. The real one shows your own PC's.</p>
-      </div>
-      <div class="dock" id="dock">
-        <div class="dock-head"><span class="dot" aria-hidden="true"></span><b id="dock-state">All good</b><small>v2.3.0</small></div>
-        <div class="dock-upd" id="t-upd"><p><svg class="i"><use href="#i-down"/></svg><span data-f="title">Downloading v2.3.1</span><em data-f="sub">62%</em></p><div class="prog" aria-hidden="true"><i data-f="bar"></i></div></div>
-        <ul>
-          <li id="t-listen"><svg class="i t-sky"><use href="#i-mic"/></svg><span>Listening</span><b data-f="title">Just talk · 31s</b><button type="button" class="mini" data-act="pause">Pause</button></li>
-          <li id="t-cam"><svg class="i t-eme"><use href="#i-cam"/></svg><span>Camera</span><b data-f="title">Idle · you're here</b><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Camera" data-act="cam"><span></span></button></li>
-          <li id="t-cap"><svg class="i t-eme"><use href="#i-pulse"/></svg><span>Capture</span><b><span data-f="title">Remembering</span> · <span id="screens">214</span></b><button type="button" class="mini" data-act="curtain">Curtain</button></li>
-          <li><svg class="i t-vio"><use href="#i-brain"/></svg><span>Brain</span><b>gemini-3.5-flash-lite</b></li>
-          <li><svg class="i t-sky"><use href="#i-cpu"/></svg><span>Load</span><b><span id="load-cpu">1</span>% CPU · 614 MB</b><svg class="spark" viewBox="0 0 160 40" preserveAspectRatio="none" aria-hidden="true"><polyline id="spark" points="0,30 20,26 40,32 60,18 80,27 100,10 120,28 140,22 160,30"/></svg></li>
-        </ul>
-        <div class="dock-curtain" id="dock-curtain" aria-hidden="true"><b>Privacy curtain</b><small>Nothing is captured while it's down.</small></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- remember: a whole day, edge to edge -->
-<section class="scene" id="remember" data-tone="violet" data-status="Remembering" data-name="How it remembers" aria-labelledby="rem-h">
-  <div class="wrap">
-    <div class="sec-head" data-reveal>
-      <h2 id="rem-h">A whole day, kept.</h2>
-      <p class="lede">Jimmy reads the text of the window in front of you and the speech near your mic. It keeps them on your PC, with a blurred picture of each moment.</p>
-    </div>
-    <div class="day" id="daycard" data-reveal>
-      <p class="day-total"><b>8h 25m</b><span>on screen. VS Code held you for 1h 40m from 3:50 PM, your longest stretch this week.</span></p>
-      <div class="map" role="img" aria-label="An invented day with one lane per app: VS Code most of the day, with Chrome, Discord and Claude in between.">
-        <div class="lane"><span>VS Code</span><div><i style="--a:0;--b:17;--c:var(--eme);--d:0"></i><i style="--a:24;--b:40;--c:var(--eme);--d:2"></i><i style="--a:73;--b:91;--c:var(--eme);--d:6"></i></div></div>
-        <div class="lane"><span>Chrome</span><div><i style="--a:17;--b:24;--c:var(--sky);--d:1"></i><i style="--a:53;--b:65;--c:var(--sky);--d:4"></i><i style="--a:93;--b:100;--c:var(--sky);--d:7"></i></div></div>
-        <div class="lane"><span>Discord</span><div><i style="--a:40;--b:44;--c:var(--vio);--d:3"></i></div></div>
-        <div class="lane"><span>Claude</span><div><i style="--a:65;--b:73;--c:var(--amb);--d:5"></i></div></div>
-        <div class="scrub-rail" aria-hidden="true"><span class="scrub"></span></div>
-      </div>
-      <p class="fine">An invented day.</p>
-    </div>
-    <ul class="points" data-reveal>
-      <li><b>Faces are blurred</b> before anything is saved.</li>
-      <li><b>Banking, password managers and private windows</b> are never captured.</li>
-      <li><b>Encrypted on your PC.</b> A stolen drive or another account can't open it.</li>
-    </ul>
-  </div>
-</section>
-
-<!-- answer: a conversation, nothing around it -->
-<section class="scene" id="answer" data-tone="sky" data-status="Answering" data-name="How it answers" aria-labelledby="ans-h">
-  <div class="wrap talk">
-    <h2 id="ans-h" data-reveal>Ask it out loud.</h2>
-    <p class="lede" data-reveal>In English or Hindi. It shows the moments it used, then answers.</p>
-    <div class="ask-demo" id="askdemo" data-reveal>
-      <div class="askpill big"><span class="dot"></span><b>Jimmy,</b><span id="ask-text">what was that fellowship I saw on Tuesday?</span></div>
-      <div class="replies">
-        <div class="reply on" data-r="0">
-          <div class="evi best"><div class="thumb"></div><p><span>Tue · 15:02 · Chrome</span>Northwind Fellowship · Apply</p><em>best match</em></div>
-          <div class="evi"><div class="thumb dark"></div><p><span>Tue · 14:48 · Mail</span>Re: fellowship deadline</p></div>
-          <p class="say">That was the <b>Northwind Fellowship</b> application, open in Chrome on Tuesday at 15:02. The mail at 14:48 says it closes on Friday.</p>
-        </div>
-        <div class="reply" data-r="1">
-          <p class="say">8 h 25 m on screen, mostly VS Code.</p>
-          <div class="hbars">
-            <div><span>VS Code</span><i style="--w:100;--c:var(--eme)"></i><b>4h 45m</b></div>
-            <div><span>Chrome</span><i style="--w:44;--c:var(--sky)"></i><b>2h 05m</b></div>
-            <div><span>Claude</span><i style="--w:21;--c:var(--amb)"></i><b>1h 00m</b></div>
-            <div><span>Discord</span><i style="--w:12;--c:var(--vio)"></i><b>35m</b></div>
-          </div>
-          <p class="fine">Written by code. No model, no waiting.</p>
-        </div>
-        <div class="reply" data-r="2">
-          <div class="jcard t-amb"><header><span class="disc t-amb"><svg class="i"><use href="#i-bell"/></svg></span><div><b>Reminder set</b><small>today 5:00 PM</small></div></header><p>Call Sam</p></div>
-          <p class="say">I'll remind you at five, out loud and on screen.</p>
-        </div>
-        <div class="reply" data-r="3">
-          <div class="evi best"><div class="thumb"></div><p><span>now · Chrome</span>Northwind Fellowship · Apply</p><em>this window</em></div>
-          <p class="say">The fellowship form. Applications close <b>Monday 12 October at 11:59 pm</b>, and there's a box asking what you'd build in twelve weeks.</p>
-        </div>
-      </div>
-    </div>
-    <div class="asks" role="group" aria-label="Example questions">
-        <button type="button" data-ask="0" aria-pressed="true">what was that fellowship I saw on Tuesday?</button>
-        <button type="button" data-ask="1" aria-pressed="false">how was my day?</button>
-        <button type="button" data-ask="2" aria-pressed="false">remind me at 5 to call Sam</button>
-        <button type="button" data-ask="3" aria-pressed="false">what's on my screen?</button>
-    </div>
-    <p class="fine">Invented pages.</p>
-  </div>
-</section>
-
-<!-- act: the desktop itself -->
-<section class="scene" id="acts" data-tone="emerald" data-status="Acting" data-name="How it acts" aria-labelledby="act-h">
-  <div class="wrap">
-    <div class="sec-head" data-reveal>
-      <h2 id="act-h">Say it once. It's&nbsp;done.</h2>
-      <p class="lede">Jimmy works through the whole sentence with its own cursor. Your mouse stays yours.</p>
-    </div>
-    <div class="desk2" id="desk2" data-reveal role="img" aria-label="A demonstration: asked in one sentence, Jimmy's cursor glides through a settings window, types the name Asha after one yes, turns dark mode on, sets the volume to 70 and the language to Hindi.">
-      <div class="askpill small"><span class="dot"></span><b>Jimmy,</b><span>set my name to Asha, dark mode on, volume to 70 and language to Hindi</span></div>
-      <div class="setwin" id="setwin">
-        <header><i></i><i></i><i></i><b>Settings</b></header>
-        <div class="srow"><span>Display name</span><span class="sbox" data-c="name"><em id="sname">Guest</em></span></div>
-        <div class="srow"><span>Dark mode</span><span class="sswitch" data-c="dark"><i></i></span></div>
-        <div class="srow"><span>Volume</span><span class="sslide" data-c="vol"><i></i><b></b></span></div>
-        <div class="srow"><span>Language</span><span class="sbox drop" data-c="lang"><em id="slang">English</em><svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg></span></div>
-      </div>
-      <div class="okay" id="okay"><b>Type “Asha” into “Display name”?</b><span>Say yes, and I'll do the rest on my own.</span></div>
-      <div class="vcur" id="vcur" aria-hidden="true"><div class="vring"></div><svg viewBox="0 0 24 24"><path d="M3 2l7.5 19 2.6-7.6L21 11z"/></svg><span class="vlabel" id="vlabel">Jimmy</span><span class="vtype" id="vtype"><em></em><i></i></span></div>
-      <div class="desk-foot"><p class="fine desk-note" id="desk-note"></p><button type="button" class="mini" id="desk-again">Again</button></div>
-    </div>
-    <ul class="points" data-reveal>
-      <li><b>One "yes" covers the task.</b> Anything that can't be undone still asks on its own.</li>
-      <li><b>It checks before it says "done",</b> and tells you when something didn't work.</li>
-      <li><b>Never into a password box.</b> The rules are code, not a prompt.</li>
-    </ul>
-  </div>
-</section>
-
-<!-- quiet: one screen where nothing happens -->
-<section class="hush" id="quiet" data-tone="idle" data-status="Quiet" data-name="The quiet part" aria-labelledby="quiet-h">
-  <div class="hush-room">
-    <p class="mini-pill" aria-hidden="true"><span class="dot"></span>Jimmy</p>
-    <h2 id="quiet-h">Most of the time, nothing happens.</h2>
-    <p class="fine">That's the hard part. It's on purpose.</p>
-  </div>
-  <div class="wrap">
-    <p class="limits" data-reveal>When it does speak up, it's a few words. At most <b>4 cards an hour</b>, at least <b>10 minutes apart</b>, and <b>30 minutes of quiet</b> after you dismiss one.</p>
-    <div class="deck" id="deck" data-reveal>
-      <article class="jcard t-rose"><header><span class="disc t-rose"><svg class="i"><use href="#i-bell"/></svg></span><div><b>Deadline spotted</b><small>from today 2:30 PM</small></div></header><p>Form due Friday, 17:00</p><small class="d">Seen in Chrome · "Applications close Friday at 5 pm"</small><span class="go">Where I saw it</span></article>
-      <article class="jcard t-vio"><header><span class="disc t-vio"><svg class="i"><use href="#i-history"/></svg></span><div><b>Seen before</b><small>from Wed 7:30 PM</small></div></header><p>Same resume you read two days ago</p><small class="d">You had it open for 12 min in Chrome, next to the job form.</small><span class="go">Show me then</span></article>
-      <article class="jcard t-sky"><header><span class="disc t-sky"><svg class="i"><use href="#i-target"/></svg></span><div><b>Focus</b><small>you said it at 3:05 PM</small></div></header><p>Back to: the portfolio site</p><small class="d">14 min on YouTube since</small><span class="go">Got it</span></article>
-    </div>
-    <div class="game" data-reveal>
-      <div class="clip"><video data-loop data-src="/video/game.mp4" poster="/video/game.jpg" preload="none" muted playsinline aria-label="From the film: a racing game is on screen and Jimmy's pill goes away"></video></div>
-      <div><h3>In a game? It's gone.</h3><p>With a full-screen game or a presentation in front, the pill disappears and cards wait. Only reminders and deadlines come through.</p></div>
+<section class="scene night" data-dark data-name="trust" data-at="1260" data-day="Tuesday">
+  <div class="in">
+    <h2>It was there all day. Here's what it kept.</h2>
+    <table class="kept"><thead><tr><th>What happened</th><th>What's on your disk</th></tr></thead><tbody>
+      <tr><td>You read a page</td><td>Its text and a picture, encrypted</td></tr>
+      <tr><td>Someone's face was in it</td><td>A blur, and the number 1</td></tr>
+      <tr><td>You talked near the mic</td><td>The words. The sound is gone</td></tr>
+      <tr><td>You left your desk</td><td class="no">Nothing. The camera took a look and kept no picture</td></tr>
+      <tr><td>You opened your bank</td><td class="no">Nothing</td></tr>
+      <tr><td>You opened a private window</td><td class="no">Nothing</td></tr>
+      <tr><td>You opened your password manager</td><td class="no">Nothing</td></tr>
+    </tbody></table>
+    <p class="small" style="margin-top:22px;max-width:46em">What this doesn't cover: a program running in your own Windows account can read what you can read. <a href="/security/#honest">Everything that isn't done yet</a>.</p>
+    <div class="plug">
+      <div><h3>Pull the plug. See what still works.</h3>
+        <button class="net" role="switch" aria-checked="true" data-m="plug"><i aria-hidden="true"></i><span>The internet is on</span></button>
+        <p class="small" style="margin-top:22px">With a key for an AI model, your question and the evidence for its answer go to that model, and once a day your lists, questions and window titles, for its notes on you. Without a key, none of that is sent. <a href="/security/">Follow a sentence and see</a>.</p></div>
+      <ul class="works"><li>Remembering <span>on your PC</span></li><li>Understanding your voice <span>on your PC</span></li><li>Finding it again <span>on your PC</span></li><li>Reminders, timers, “how was my day?” <span>on your PC</span></li>
+        <li class="needs">Answers in full sentences <span data-on="with your own free key" data-off="you see what it found instead">with your own free key</span></li><li class="needs">Maps, traffic, weather, updates <span data-on="online" data-off="back when the internet is">online</span></li></ul>
     </div>
   </div>
 </section>
 
-<!-- yours: the camera, what is kept, and how to check -->
-<section class="scene" id="yours" data-tone="emerald" data-status="Off while you work" data-name="The camera" aria-labelledby="yours-h">
-  <div class="wrap eye">
-    <div class="cam" id="cam" data-reveal>
-        <div class="lens" aria-hidden="true">
-          <svg viewBox="-100 -100 200 200"><circle r="92" class="lens-ring"/><circle r="92" class="lens-count"/><circle class="glass-dark" r="70"/><circle class="iris" r="34"/><circle class="pupil" r="14"/><circle class="glint" cx="11" cy="-12" r="6"/><g class="blades"><path d="M0 0L70 -40 70 40Z"/><path d="M0 0L70 40 0 81Z"/><path d="M0 0L0 81-70 40Z"/><path d="M0 0L-70 40-70-40Z"/><path d="M0 0L-70-40 0-81Z"/><path d="M0 0L0-81 70-40Z"/></g></svg>
-          <span class="cam-led"></span>
-        </div>
-      <p class="cam-state" id="cam-state" aria-live="polite">Off. You're working.</p>
-      <button type="button" class="btn btn-wash" id="walk">Walk away</button>
+<section class="scene day" data-name="get" data-at="1980" data-day="Wednesday" id="get">
+  <div class="in">
+    <h2>Tomorrow you'll ask where you saw this.</h2>
+    <div class="cta"><a class="btn big" data-m="download-end" data-notwin="Get it for your Windows PC" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download for Windows</a><a class="plain" data-m="github-end" href="https://github.com/Adhrit-Verma/Jimmy">See it on GitHub</a></div>
+    <div class="steps">
+      <div><h3>Download it</h3><p>Windows 10 or 11, 64-bit. No admin rights, no Python, any drive. GitHub's servers build the file from the public code and publish <a data-m="hash" href="/docs/#install">its fingerprint</a>.</p></div>
+      <div><h3>Windows will say this</h3><p>Jimmy isn't code-signed: a certificate costs money, and Jimmy is free. This is what to press.</p>
+        <div class="warn" role="group" aria-label="A drawing of the Windows warning"><b>Windows protected your PC</b><p>Microsoft Defender SmartScreen prevented an unrecognized app from starting.</p><button data-m="warn-more">More info</button><button class="run" data-m="warn-run">Run anyway</button></div></div>
+      <div><h3>Say its name</h3><p>Its own setup asks where to keep your data and how much of the PC it may use, from 2.5 GB. Then say “Jimmy”, and ask.</p></div>
     </div>
-    <div data-reveal>
-      <h2 id="yours-h">The camera looks only when you're away.</h2>
-      <p class="lede">After five minutes without keyboard or mouse, or whatever you pick, it takes one look, six seconds at most, and lets go. Nobody there? The privacy curtain comes down until you're back.</p>
-      <p class="fine">Sped up here: minutes in two seconds.</p>
-    </div>
-  </div>
-  <div class="wrap ledger" data-reveal>
-    <div><h3>Kept, on your PC</h3><ul><li>Window text and titles</li><li>Blurred screenshots</li><li>Transcripts of speech near your mic</li><li>How many faces, never whose</li></ul></div>
-    <div class="never"><h3>Never kept</h3><ul><li>An unblurred frame</li><li>Raw audio, or the other side of a call</li><li>Banking, password managers, private windows</li><li>A list of faces or people</li></ul></div>
-  </div>
-</section>
-
-<section class="scene plain" id="trust" data-tone="emerald" data-status="Open" data-name="Trust" aria-labelledby="trust-h">
-  <div class="wrap">
-    <div class="sec-head" data-reveal>
-      <h2 id="trust-h">Don't take our word. Check&nbsp;it.</h2>
-      <p class="lede">Something that sees your screen should be easy to inspect, including the parts that aren't done.</p>
-    </div>
-    <dl class="rows">
-      <div data-reveal><dt>Every line is public</dt><dd>The code, every design decision and the evidence behind it are open, under the MIT license. Each setup is built from that code on GitHub's servers, tested on a clean Windows machine, and published with its SHA-256 checksum.</dd></div>
-      <div data-reveal><dt>No account</dt><dd>Your questions, and what an answer needs, go only to the AI providers you have a key for. Once a day your lists, questions and window titles go there too, for its notes on you. With no key, none of that is sent. <a href="/security/#leaves">The full list</a>.</dd></div>
-      <div data-reveal><dt>What is encrypted</dt><dd>Everything captured, since version 2.3: the text, the speech and Jimmy's memory (AES-256), and the screenshots. Another Windows account, a stolen drive or a copied folder can't open them. Your API keys too, and your face template if you ask Jimmy to remember it.</dd></div>
-      <div data-reveal class="warn"><dt>What that doesn't cover</dt><dd>A program running as you, on your PC, can still read what you can read. The short wiki Jimmy keeps about your projects is plain text, so you can open and edit it. And the setup isn't code-signed yet, which is why Windows warns.</dd></div>
-      <div data-reveal class="share"><dt>Help improve Jimmy<button type="button" class="switch" role="switch" aria-checked="false" aria-label="Help improve Jimmy" id="share"><span></span></button></dt><dd><p class="share-state" id="share-state" aria-live="polite">Off, until you say so.</p><pre class="payload" id="payload" tabindex="0" aria-label="What would be sent">Nothing is sent.</pre><p class="fine">When on, once a day: counts and timings of requests, which tools and models, your profile and camera setting, crashes, and a random install ID. Never your words, screens, window titles, paths or name, and you can read each file before it goes. A diagnostic report is sent only when you press its button, and it includes your last 80 requests and the answers.</p></dd></div>
-    </dl>
-    <p><a class="more" href="/security/">How it decides what to keep, send and do</a></p>
-  </div>
-</section>
-
-<!-- light: the film's processor, and one spec sheet -->
-<section class="scene" id="light" data-tone="sky" data-status="Under 1%" data-name="How light it is" aria-labelledby="light-h">
-  <div class="wrap">
-    <div class="spec">
-      <div class="cpu" data-reveal>
-        <h2 id="light-h">Your whole processor. Jimmy's&nbsp;share.</h2>
-        <div class="cpu-grid" id="cpu" role="img" aria-label="143 dots stand for the whole processor. One is lit: Jimmy's share, 0.7 percent."></div>
-        <p class="fine">One dot in 143: 0.7 %, averaged over a minute of use.</p>
-      </div>
-      <dl class="sheet">
-        <div data-reveal><dt>Memory<small>The Balanced profile. Lite needs less.</small></dt><dd><span data-count="614">614</span><small>MB</small></dd></div>
-        <div data-reveal><dt>Graphics memory<small>The speech model, on an NVIDIA GPU. Without one it runs on the processor.</small></dt><dd>~1<small>GB</small></dd></div>
-        <div data-reveal><dt>Disk, per active hour<small>You set how many days to keep, and a size cap.</small></dt><dd>30–85<small>MB</small></dd></div>
-        <div data-reveal><dt>Starts remembering in<small>14.6 s before</small></dt><dd><span data-count="2.8">2.8</span><small>s</small></dd></div>
-        <div data-reveal><dt>A usual update<small>170 MB before</small></dt><dd><span data-count="0.6">0.6</span><small>MB</small></dd></div>
-        <div data-reveal><dt>Right first time<small>124 of 130 real spoken commands. 71 % before.</small></dt><dd><span data-count="95">95</span><small>%</small></dd></div>
-      </dl>
-    </div>
-    <p class="fine measure">Footprint measured with Jimmy 2.2.5 on the laptop it was built on (Ryzen 7 7840HS, RTX 4050), plugged in. The Full profile also runs local AI models, which take about 3 GB of graphics memory while in use. <a class="more" href="/benchmark/">How each was measured</a></p>
-    <div class="off" data-reveal>
-      <button type="button" class="keys" id="keys" aria-pressed="false" aria-label="Control Alt J: pause this page's memory of your visit"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>J</kbd></button>
-      <div>
-        <h3 id="off-h">Off in one key.</h3>
-        <p>Two hours of nothing kept; press again to come back. Or say <em>"Jimmy, pause for 15 minutes"</em>, any length you like. Quit means quit: nothing keeps running.</p>
-        <p class="fine" id="off-note" aria-live="polite">Press these: they pause what this page remembers.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="scene" id="fix" data-tone="amber" data-status="Fixing it" data-name="How it fixes itself" aria-labelledby="fix-h">
-  <div class="wrap split">
-    <div class="copy" data-reveal>
-      <h2 id="fix-h">Something off? Ask&nbsp;it.</h2>
-      <p class="lede">It runs the checks, says what it found, and repairs what's its own. Windows' privacy switches are yours, so it only opens the page.</p>
-      <p class="fine">Crashed? It restarts itself, at most 3 times an hour.</p>
-    </div>
-    <div class="visual fixer" id="fixer" data-reveal>
-      <div class="askpill"><span class="dot"></span><b>Jimmy,</b><span>what's wrong with the camera?</span></div>
-      <ol class="checklist">
-        <li><span class="st"><svg class="i"><use href="#i-check"/></svg></span>Camera setting is on</li>
-        <li><span class="st"><svg class="i"><use href="#i-check"/></svg></span>Windows lets me use it</li>
-        <li><span class="st"><svg class="i"><use href="#i-check"/></svg></span>No other app has it</li>
-        <li class="bad"><span class="st"><svg class="i"><use href="#i-warn"/></svg></span>It's not giving me pictures</li>
-      </ol>
-      <div class="fix-row"><button type="button" class="btn btn-sky" id="fixbtn">Fix it</button><span class="fixed" id="fixed" aria-live="polite"></span></div>
-      <svg class="beat" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="100" d="M0 20H70L80 4 90 36 100 20H170L180 4 190 36 200 20H270L280 4 290 36 300 20H370L380 4 390 36 400 20"/></svg>
-    </div>
-  </div>
-</section>
-
-<!-- the page remembers you -->
-<section class="scene visit" id="visit" data-tone="violet" data-status="Remembering you" data-name="Your visit" aria-labelledby="visit-h">
-  <div class="wrap">
-    <h2 id="visit-h" data-reveal>This is what being remembered feels&nbsp;like.</h2>
-    <p class="lede" data-reveal>While you read, this page did what Jimmy does. That line along the bottom edge is your visit. Ask it something.</p>
-    <div class="ribbon" id="ribbon"></div>
-    <div class="asks" role="group" aria-label="Ask about your visit">
-      <button type="button" data-visit="longest">what did I look at longest?</button>
-      <button type="button" data-visit="skipped">what did I skip?</button>
-      <button type="button" data-visit="total">how long have I been here?</button>
-      <button type="button" data-visit="forget">forget all of it</button>
-    </div>
-    <p class="visit-say" id="visit-say" aria-live="polite">You haven't asked yet.</p>
-    <p class="fine">Worked out in this tab, by code. Not saved, not sent, gone when you close it.</p>
-  </div>
-</section>
-
-<section class="scene get" id="get" data-tone="sky" data-status="Ready" data-name="Get Jimmy" aria-labelledby="get-h">
-  <div class="wrap split">
-    <div class="copy" data-reveal>
-      <h2 id="get-h">Get Jimmy.</h2>
-      <p class="lede">Free, for Windows 10 and 11. One setup file: no Python, no admin rights, on any drive. It keeps itself up to date.</p>
-      <p class="get-cta"><a class="btn btn-sky" href="/docs/#install">Install guide</a><a class="btn btn-wash" href="/docs/#source">Build from source</a></p>
-    </div>
-    <ol class="steps">
-      <li data-reveal><h3>Download the setup</h3><p>The latest <code>Jimmy-Setup</code> from the Releases page on GitHub. Windows will warn, because it isn't code-signed yet: More info, then Run anyway.</p></li>
-      <li data-reveal><h3>Say how much it may use</h3><p>Lite (about 2.5 GB), Balanced (about 4.5 GB) or Full (about 11 GB, with local AI), and where to keep your data. A free Gemini or NVIDIA key is optional.</p></li>
-      <li data-reveal><h3>Say "Jimmy"</h3><p>The pill at the top of your screen shows what it's doing. Its Help tab lists things to try.</p></li>
-    </ol>
-  </div>
-</section>
-
-<section class="faqs" id="faq" data-tone="idle" data-status="On" data-name="The questions" aria-labelledby="faq-h">
-  <div class="wrap split">
-    <h2 id="faq-h">Before you install it</h2>
-    <div class="faq">
-      <details><summary>Does Jimmy send my screen to the cloud?</summary><p>Not continuously. Captures stay on your PC. When you ask a question, the evidence shown with the answer (at most 6,000 characters) goes to a model provider you have a key for, and a question about your screen also sends that window's latest picture, faces already blurred. When you ask it to do something in an app, it may also send that window's buttons, boxes and text. Without a key, nothing is sent. <a href="/security/#leaves">The full list</a>.</p></details>
-      <details><summary>Is it watching me?</summary><p>Not while you work. By default the camera opens only after five minutes without keyboard or mouse (you can change that), looks for up to six seconds, and lets go. You can switch it off or choose "always", and a call, OBS or the Camera app get it first.</p></details>
-      <details><summary>Does it send you anything?</summary><p>Only if you ask it to. "Help improve Jimmy" is off by default and sends daily numbers. A diagnostic report goes only when you press its button, and it includes your last 80 requests and Jimmy's answers, with your user name hidden. <a href="/privacy/">Privacy</a>.</p></details>
-      <details><summary>How heavy is it?</summary><p>On the laptop it was built on, with Jimmy 2.2.5 running: 0.7 % CPU averaged over a minute, 614 MB of memory, about 1 GB of graphics memory for the speech model, and 30 to 85 MB of disk per active hour (you set a cap). <a href="#light">More</a>.</p></details>
-      <details><summary>How do I turn it off for a while?</summary><p>Press Pause on the pill and pick 15 minutes, an hour, two hours or until you resume; or say "Jimmy, pause for 15 minutes" (any length). Ctrl + Alt + J pauses for two hours. Nothing is stored while paused. Press the key again, or say "Jimmy, resume", to start again. To stop it completely, quit from the pill.</p></details>
-      <details><summary>Is my data encrypted?</summary><p>Yes, since version 2.3. The capture database and Jimmy's memory use AES-256, with a random key that Windows' DPAPI locks to your account on that PC; screenshots, API keys and your face template are locked the same way. It can't stop a program that runs as you. <a href="#trust">What else it does to earn trust</a>.</p></details>
-      <details><summary>Does it work without an API key?</summary><p>Yes. Capture, search, the timeline, insights and cards all run on your PC. Without a key, an answer shows what search found instead of speaking it.</p></details>
-      <details><summary>Can it click and type on its own?</summary><p>Only when you asked. If it's sure what you meant and the step can be undone, it shows its cursor, gives you a moment to say "stop", and goes on. If not, it asks, and one "yes" covers the rest of that task. Anything that can't be undone always asks on its own.</p></details>
-      <details><summary>Does it record other people?</summary><p>The mic hears the room, so speech near it is transcribed. The other side of a call is never captured, faces in screenshots are blurred, and only counts are kept.</p></details>
-      <details><summary>Will it run on my PC?</summary><p>Windows 10 (22H2) or 11, 64-bit. An NVIDIA GPU makes speech recognition fast but isn't required. Jimmy was built and measured on one laptop with a 6 GB RTX 4050.</p></details>
-      <details><summary>Is it open source?</summary><p>Yes, MIT licensed. The code, every design decision and the evidence behind it are public (View on GitHub, at the top of this page).</p></details>
-      <details><summary>Why is the setup about 170 MB?</summary><p>About 84 % of it is Electron, the browser engine that draws Jimmy's pill and windows (VS Code and Discord are built on it too). The rest is the face detector used for blurring (38 MB) and the tool that installs Jimmy's own Python (33 MB). Jimmy's own code is under 1.5 MB, which is why most updates download about 0.6 MB. During setup it then downloads Python, its packages and the speech model: about 2.5, 4.5 or 11 GB for Lite, Balanced or Full.</p></details>
-    </div>
+    <div class="faq"><h3>Before you do</h3><div>
+      <details class="q" data-m="faq-spy"><summary>Isn't this spyware?</summary><p>It does watch your screen, so it's a fair question. The difference is who it works for: what it captures is encrypted in a folder on your PC, you can delete any stretch of time by asking, and every line of its code is public. Its author gets nothing unless you press “send”.</p></details>
+      <details class="q" data-m="faq-key"><summary>Do I need an AI key?</summary><p>No. Without one it finds the page or the sentence and shows it to you. With a key (Gemini, Groq, NVIDIA and OpenRouter have free ones) it says the answer in its own words.</p></details>
+      <details class="q" data-m="faq-people"><summary>What about the people around me?</summary><p>Their faces are blurred before a picture is saved, and the other side of a call is never recorded. But the microphone writes down words said near it, theirs too. Tell them it's running. “Jimmy, pause” stops it.</p></details>
+      <details class="q" data-m="faq-pc"><summary>Will it slow my PC down?</summary><p>It works in Windows' efficiency mode, does less on battery and waits while you play. The Lite profile is about 2.5 GB. It was built and measured on one laptop, so if yours struggles, <a href="mailto:works.omen@gmail.com">say so</a>.</p></details>
+      <details class="q" data-m="faq-recall"><summary>How is it different from Windows Recall?</summary><p>Recall comes with Copilot+ PCs. Jimmy runs on ordinary Windows 10 and 11 PCs, also remembers what was said, answers out loud, can carry out a small job, and is open source.</p></details>
+    </div></div>
+    <p class="spoke"><span id="spoke"></span> If it finds something for you one day, <a data-m="star" href="https://github.com/Adhrit-Verma/Jimmy">a star</a> helps someone else find it.</p>
   </div>
 </section>
 </main>
-
-<div class="thread" id="thread" aria-hidden="true"></div>
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>
-

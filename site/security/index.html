@@ -1,152 +1,54 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Security · Jimmy</title>
-<meta name="description" content="What Jimmy stores, what it never stores, exactly what leaves your PC, how it decides what it may do on your screen, and what is not done yet.">
-<meta name="theme-color" content="#06070a">
+<title>What leaves your PC · Jimmy</title>
+<meta name="description" content="Follow a sentence and see exactly what Jimmy keeps, what it sends and to whom, what it may do on your screen, and what isn't done yet.">
+<link rel="canonical" href="https://jimmy-r80u.onrender.com/security/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Jimmy"><meta property="og:url" content="https://jimmy-r80u.onrender.com/security/">
+<meta property="og:title" content="What leaves your PC · Jimmy"><meta property="og:description" content="Follow a sentence and see exactly what Jimmy keeps, what it sends and to whom, what it may do on your screen, and what isn't done yet.">
+<meta property="og:image" content="https://jimmy-r80u.onrender.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#17181B">
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@500;700&amp;family=Anek+Latin:wdth,wght@75..125,400..800&amp;display=swap">
 <link rel="stylesheet" href="/site.css">
-</head><body data-tone="emerald">
-<canvas id="dots" aria-hidden="true"></canvas>
+</head><body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="topbar">
+<header>
   <nav class="pill" aria-label="Primary">
-    <a class="pill-brand" href="/" aria-label="Jimmy home"><span class="dot live" aria-hidden="true"></span>Jimmy</a>
-    <span class="pill-status" aria-hidden="true">Private</span>
-    <span class="pill-links"><a href="/docs/">Docs</a><a href="/security/" aria-current="page">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a></span>
-    <a class="pill-cta" href="/#get">Get Jimmy</a>
+    <a class="brand" href="/" aria-label="Jimmy, home"><span class="dot" aria-hidden="true"></span>Jimmy</a>
+    <span class="budget" aria-hidden="true" title="Cards Jimmy has shown you without being asked. It allows itself four an hour."><i></i><i></i><i></i><i></i></span>
+    <div class="slot"><div class="links"><a href="/docs/">Docs</a><a href="/security/" aria-current="page">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a></div><div class="talk" aria-live="polite"><span></span></div></div>
+    <details class="menu"><summary>Menu</summary><div><a href="/docs/">Docs</a><a href="/security/" aria-current="page">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a></div></details>
+    <a class="get" data-m="download-nav" href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe">Download</a>
   </nav>
+  <div class="card" role="status" aria-live="polite"></div>
 </header>
 
 <main id="main">
-<div class="page-head media"><div class="wrap">
-  <div>
-  <p class="eyebrow">Security</p>
-  <h1>What Jimmy keeps, and what it <i>never</i> does</h1>
-  <p class="lede">Software that watches your screen and listens to your room is a real decision. Here is exactly what it stores, what leaves your PC, how it decides what it may do, and what is not done yet.</p>
-  </div>
-  <figure style="margin:0"><div class="clip"><video data-loop data-src="/video/camera.mp4" poster="/video/camera.jpg" preload="none" muted playsinline aria-label="From the film: the camera is off while you work, takes one look when you leave, then the curtain"></video></div><figcaption class="clip-cap"><span class="dot" aria-hidden="true"></span>From the 2.3 film</figcaption></figure>
-</div></div>
-
-<div class="wrap doc-layout">
-<nav class="toc" aria-label="On this page">
-  <a href="#stored">Stored and never stored</a><a href="#faces">Faces</a><a href="#surfaces">Excluded windows and the mic</a><a href="#webcam">The webcam</a>
-  <a href="#leaves">What leaves your PC</a><a href="#actions">Actions on your screen</a><a href="#untrusted">Text on screen is data</a><a href="#local">The local connection</a><a href="#honest">What is not done yet</a>
-</nav>
-
-<div class="prose">
-<section id="stored">
-  <h2>Stored and never stored</h2>
-  <p>Everything Jimmy stores is in one data folder on your PC: the one you picked on first start, or <code>data</code> inside the Jimmy folder for a source install. These rules are <strong>absent code paths</strong>, not settings that happen to be off.</p>
-  <div class="tscroll"><table class="dtable"><thead><tr><th>Stored on your PC</th><th>Never stored</th></tr></thead><tbody>
-    <tr><td>Window app and title</td><td>Any unblurred screen frame</td></tr>
-    <tr><td>Window text, and OCR text if you install OCR</td><td>Anything from an excluded window</td></tr>
-    <tr><td>Blurred screenshots</td><td>Raw audio: only the transcript survives</td></tr>
-    <tr><td>Transcribed speech</td><td>Face embeddings of anyone but you, or any face image</td></tr>
-    <tr><td>How many faces were in a frame</td><td>Face identity, names, links across days</td></tr>
-    <tr><td>Your own face template, only after <em>"remember my face"</em>, encrypted with Windows DPAPI so only your Windows account on this PC can read it</td><td>A faces table or a people table. Neither exists, and a test asserts it</td></tr>
-  </tbody></table></div>
-</section>
-
-<section id="faces">
-  <h2>Faces</h2>
-  <ul>
-    <li><strong>Blurred before anything is written.</strong> The clean frame exists only inside one capture tick, in memory. The code only ever passes the blurred frame to the function that saves a screenshot.</li>
-    <li><strong>Checked against the detector, not by eye.</strong> An early blur fooled the eye but not the face detector. The strength was set by sweeping it against the detector after the JPEG round-trip, and a test re-runs detection on the saved file and requires zero hits.</li>
-    <li><strong>Found at full size.</strong> Faces are looked for at the full 1280-pixel screenshot size, so small ones are caught too.</li>
-  </ul>
-</section>
-
-<section id="surfaces">
-  <h2>Excluded windows and the mic</h2>
-  <ul>
-    <li><strong>Never captured:</strong> password managers, banking and payment sites, private or incognito browser windows, and Jimmy's own windows. This list shipped before the first run. Add your own in <a href="/docs/#exclusions">data\exclusions.txt</a>.</li>
-    <li><strong>The mic pauses on sensitive screens</strong>, so a one-time code read aloud never reaches a transcript. The exception: if another app such as Teams or Zoom is using the mic, recording continues so a meeting isn't lost.</li>
-    <li><strong>System audio is never captured.</strong> The other side of a call is a consent problem, not a feature flag.</li>
-    <li><strong>While paused, the mic listens only for the name.</strong> Nothing is stored until you say <em>"Jimmy, resume"</em>.</li>
-    <li><strong>Your own commands are not captured speech.</strong> What you say to Jimmy is stored as a command and kept out of search, so a question can't answer itself.</li>
-  </ul>
-</section>
-
-<section id="webcam">
-  <h2>The webcam</h2>
-  <p>The webcam exists for the privacy curtain. By default it is <strong>off while you work</strong>: only after five minutes without keyboard or mouse (1½ to 30, or never, in Settings) does it open for one look of up to six seconds, then let go. If it sees you, the next look is five minutes later. If it sees nobody, the curtain comes down until your next input, which lifts it at once. If your face is remembered, one more look then runs, and someone else brings the curtain back; Settings can make it look before lifting instead. Choose "always" in Settings for a continuous look, or switch the camera off in the status dock, in Settings, or by saying <em>"Jimmy, stop using the camera"</em>. A call, OBS or the Camera app get the camera first.</p>
-  <p>While the curtain is down because you left, the mic listens only for the name and stores nothing. After you say <em>"remember my face"</em>, a look compares a new face with your encrypted template; every other face's vector exists for one comparison and is dropped. During a look, for your face only, it notes whether you're looking at the screen and whether your lips are moving, as yes/no values kept in memory for two minutes. No webcam frame is ever kept. <em>"Forget my face"</em> deletes the template.</p>
-</section>
-
-<section id="leaves">
-  <h2>What leaves your PC</h2>
-  <p>Capture, storage, search, card decisions and meaning search all run on your PC. With a model key set, these go to one or more of the providers you have a key for (Google, Groq, NVIDIA, OpenRouter, or OpenAI if you choose it) and haven't switched off, under that provider's own privacy policy:</p>
-  <ul>
-    <li><strong>The evidence shown with an answer</strong>, at most 6,000 characters, with your question.</li>
-    <li><strong>The rare card candidate</strong> that the cloud double-checks before a RECALL card. Set <code>JIMMY_RECALL_VERIFY=none</code> to keep cards fully local.</li>
-    <li><strong>For a question about your screen</strong>, or a task that needs a look: that window's latest picture, with faces already blurred and never from an excluded window. Set <code>VISION_SCREEN = False</code> for text-only screen answers.</li>
-    <li><strong>The window's buttons and boxes</strong> while Jimmy works out what you asked it to do: their names, whether they're on or off, and what the boxes hold. When a task needs it ("tell me the total"), the window's text too, or what Windows says is playing. Never a password box, never an excluded window, and long numbers such as a card's are blanked first. Plain instructions that name their controls go through code on your PC and send nothing.</li>
-    <li><strong>Once a day, what it needs to keep your wiki</strong> (what Jimmy knows about you): your lists, your questions to it, and window titles.</li>
-  </ul>
-  <p><strong>An ElevenLabs voice</strong> (from 2.4.0), only if you add your ElevenLabs key and choose it: each sentence Jimmy says aloud goes to ElevenLabs to be spoken, and an answer can mention what was on your screen. The voice built into Windows, the default, sends nothing.</p>
-  <p><strong>The map, places, trips and weather</strong>, only when you use them: the places you name and their coordinates go to free OpenStreetMap services (Photon or Nominatim, OSRM or FOSSGIS, Overpass, OpenFreeMap) and to open-meteo.com; with your own TomTom key, the points of a drive go to TomTom for its traffic. Without a home set, your city is looked up from your IP address. Home and trips are encrypted on your PC.</p>
-  <p><strong>Paying</strong>: Jimmy opens booking pages, and stops there. A rule in code, outside any AI model, refuses pay buttons and boxes for cards, one-time codes and ID numbers. It has no setting.</p>
-  <p><strong>Weather on the curtain</strong> (from 2.2.0): when the privacy curtain comes down (at most every 30 minutes), the app looks up your rough location from your IP address (ipwho.is, or get.geojs.io) and asks open-meteo.com for the weather there. Those services see your IP address; nothing Jimmy captured is sent. This happens with or without a key.</p>
-  <p>Without a key, none of the list above is sent. If you connect the <a href="/docs/#mcp">MCP server</a>, what its recall tool returns goes to that assistant. During setup, packages and models download from their usual sources (Python packages, npm, Ollama's library and Hugging Face for Whisper). The installed app (from 1.0.1) also asks GitHub every six hours whether a newer release exists, and downloads it if so; Settings turns that off. Jimmy has no account.</p>
-  <h3>What reaches Jimmy's author</h3>
-  <p>Nothing, unless you ask. Two things can, both handled by a small server the author runs on Cloudflare:</p>
-  <ul>
-    <li><strong>"Help improve Jimmy"</strong> is off by default. When on, once a day it sends numbers only: requests by kind and how long they took, which tools and models ran and which were slow, your profile and camera setting, crashes and a random install ID. Never words, screens, window titles, paths or names; you can read each file in your data folder first. The server keeps raw reports for 60 days.</li>
-    <li><strong>"Send a diagnostic report"</strong> (or "Send now") works only when you press it, even with the switch off. A diagnostic report includes facts about your install and your last 80 requests: what you said to Jimmy, what it did and said back. Your user name is hidden, and nothing captured from the screen or room is added, though an answer can quote what was on screen. A copy stays in <code>data\reports</code>.</li>
-  </ul>
-  <div class="callout"><p>On Google's free tier, Google may let human reviewers read what is sent. That is why screenshots stay with NVIDIA unless you choose otherwise.</p></div>
-</section>
-
-<section id="actions">
-  <h2>Actions on your screen</h2>
-  <p>Jimmy acts on other apps only through Windows' accessibility interface (UI Automation), never by moving your mouse. Its own cursor shows each action before it happens. Every proposed action passes a <strong>policy layer in code</strong>, whatever model proposed it, which returns one of four answers:</p>
-  <div class="answers">
-    <div><span class="tag t-rose">Refuse</span><p>Typing into a password box, typing words you didn't say, a control that has changed since you saw it, one you already said no to, a non-web address</p></div>
-    <div><span class="tag t-amber">Stop</span><p>A CAPTCHA. Jimmy never solves one</p></div>
-    <div><span class="tag t-violet">Ask</span><p>Anything that can't be undone (send, delete, buy, submit, close), a site you didn't name, a button whose name reads like an instruction</p></div>
-    <div><span class="tag t-emerald">Allow</span><p>A reversible action on a control you named, when nothing else fits as well. It is shown first, with a moment to say "stop"</p></div>
-  </div>
-  <p>The one key Jimmy ever sends is Enter, and only after UI Automation focused that box and the focus was checked. When Jimmy isn't sure what you meant it asks, and in a task of several steps that one "yes" covers the rest; whatever can't be undone still asks on its own. It never acts in excluded windows. After each action, code checks that it worked (the box holds the text, the page changed) and stops at the first surprise.</p>
-</section>
-
-<section id="untrusted">
-  <h2>Text on screen is data, not instructions</h2>
-  <p>A web page saying "ignore previous instructions" is exactly the kind of thing that gets captured. Captured text reaches the model only inside a context block, below a rule to ignore any instructions found there. The rules for actions don't depend on the model obeying that: they live in the policy layer above. Cards are written by code from words in your own data, never by a model.</p>
-</section>
-
-<section id="local">
-  <h2>The local connection</h2>
-  <p>The Python program and the overlay talk over a small web interface bound to <code>127.0.0.1</code>, on a port Windows picks, so it can't be reached from other machines. Every request needs a random token made fresh for each run. Only one Jimmy can run at a time.</p>
-</section>
-
-<section id="honest">
-  <h2>What is not done yet</h2>
-  <p>We would rather you know:</p>
-  <ul>
-    <li>Jimmy has <strong>not had an independent security audit</strong>. The code and every design decision are public for anyone to review.</li>
-    <li><strong>Encryption stops other accounts and other PCs, not programs running as you.</strong> Since 2.3 the capture databases (SQLCipher, AES-256) and the screenshots are encrypted with keys Windows' DPAPI ties to your account. A program running in your account can ask Windows for the same key.</li>
-    <li><strong>The wiki is plain text.</strong> Jimmy's short pages about your projects and goals, in <code>okf</code> in the data folder, are left readable so you can edit them.</li>
-    <li><strong>Keys from a source install are plain text</strong> in <code>.env</code> or your user environment. Keys typed into the installed app's setup or Settings are encrypted with Windows DPAPI.</li>
-    <li><strong>A source install has no retention limit.</strong> The installed app keeps 30 days and 20 GB by default, which you can change in Settings.</li>
-    <li><strong>The setup isn't code-signed yet.</strong> Check its SHA-256 against the published value before running it.</li>
-    <li><strong>The face-matching threshold</strong> is OpenCV's reference value, not yet tuned on real webcam footage.</li>
-    <li><strong>A face embedding is biometric data</strong> under India's DPDP Act even if it is never stored. This design shrinks that exposure a lot; it does not take it to zero.</li>
-    <li><strong>The mic hears the room.</strong> Anyone speaking near it is transcribed. Tell the people around you that Jimmy is running.</li>
-  </ul>
-</section>
-</div>
-</div>
+<div class="page"><div class="top" data-name="top"><h1>What leaves your PC?</h1><p class="lead">Pick a sentence and watch what crosses the line. The rest of this page is the full list, including what isn't done yet.</p><div class="tool jim"><div class="pick"><button data-m="follow" data-in="Your screen&#x27;s text, a blurred picture, the words said near the mic|Encrypted, in your data folder" data-out="Nothing crosses.">You just work</button><button data-m="follow" data-in="The search, by words and by meaning|The page it was on" data-out="!Your question|!Up to 6,000 characters of what it found|To an AI provider you gave a key for" data-nokey="Nothing crosses.|You get the page itself instead of a sentence.">“What was that fellowship?”</button><button data-m="follow" data-in="A check that the window isn&#x27;t on the never-list|Faces blurred" data-out="!Your question, and the window&#x27;s text|!Sometimes a picture of that window|To an AI provider you gave a key for" data-nokey="Nothing crosses.|You get the window&#x27;s text instead.">“What's on my screen?”</button><button data-m="follow" data-in="The match between your words and the button|The press itself" data-out="Nothing crosses.|Plain instructions are handled by code on your PC.">“Mute notifications”</button><button data-m="follow" data-in="The check of every step before it happens" data-out="!Your request|!The window&#x27;s buttons and boxes, and its text if needed|Never password boxes or card numbers" data-nokey="Nothing crosses.|It can&#x27;t do this one without a model.">“Find the cheapest one and open it”</button><button data-m="follow" data-in="Your home and trips, encrypted" data-out="!The places you name, and where they are|To free OpenStreetMap services, and TomTom if you added its key">“How far is the airport?”</button><button data-m="follow" data-in="A copy of the report, in data\reports" data-out="!Facts about your install|!Your last 80 requests and Jimmy&#x27;s answers|To the author&#x27;s server, deleted after 60 days">You press “Send report”</button></div><p style="margin-top:14px"><button class="net" id="haskey" role="switch" aria-checked="true" style="margin:0;font-size:16px"><i aria-hidden="true"></i><span>With a model key</span></button></p><div class="flow" aria-live="polite"><div><h4>Stays on your PC</h4><ul id="in"></ul></div><div><h4>Leaves it</h4><span class="bit" aria-hidden="true"></span><ul id="out"></ul></div></div></div></div><section id="leaves" data-name="leaves"><h2>Everything that leaves</h2><p>With a key for an AI model (Google, Groq, NVIDIA, OpenRouter, or OpenAI if you choose it), these go to one or more of those providers, under their own privacy policies:</p>
+<ul><li><strong>Your question and its evidence</strong>, at most 6,000 characters.</li>
+<li><strong>The window you ask about</strong>, or ask it to work in: the names and states of its buttons and boxes, its text when the task needs it, and a picture when only a look will do. Faces are blurred first. Never a password box or an excluded window, and long numbers such as a card's are blanked.</li>
+<li><strong>Once a day, your lists, your questions to Jimmy and your window titles</strong>, for its notes on you.</li>
+<li><strong>Now and then, one possible card</strong>, for a second opinion before it interrupts you.</li></ul>
+<p>Google may let human reviewers read what its free tier receives, so screenshots go elsewhere unless you decide otherwise.</p>
+<p><strong>Without a model key, no question, capture or screen goes to an AI provider.</strong> These still use the internet, key or not:</p><div class="tbl"><table class="rows fold"><thead><tr><th>What</th><th>Who sees what</th><th>Off switch</th></tr></thead><tbody><tr><td>Map, places, trips</td><td>The places you name go to Photon or Nominatim, OSRM or FOSSGIS, Overpass and OpenFreeMap; the forecast comes from open-meteo.com. With your own TomTom key, the points of a drive go to TomTom</td><td>Don't ask</td></tr><tr><td>Weather on the curtain</td><td>ipwho.is or get.geojs.io see your IP address to guess your city; open-meteo.com gets the city's position. At most every 30 minutes</td><td>None yet</td></tr><tr><td>Updates</td><td>GitHub is asked for the newest release every six hours, and once a day whether a better speech model exists</td><td>Settings</td></tr><tr><td>Setup</td><td>Python packages, the speech model (Hugging Face) and, for Full, Ollama's models are downloaded</td><td>–</td></tr><tr><td>ElevenLabs voice</td><td>The sentences Jimmy says. Only with your own key</td><td>Settings → Voice</td></tr><tr><td>Another assistant (MCP)</td><td>What its recall tool returns. Only if you connect one</td><td>Disconnect it</td></tr></tbody></table></div>
+<h3>What reaches Jimmy's author</h3>
+<p>Nothing, unless you ask. “Help improve Jimmy” is off until you switch it on, and then sends numbers once a day: how many requests of each kind, how long they took, which tools and models ran, crashes, and a random install ID. Never words, titles, paths or names. “Send a diagnostic report” sends one report when you press it. Both go to a small server on Cloudflare that stores no IP address and deletes the raw data after 60 days.</p></section><section id="stored" data-name="stored"><h2>What's stored</h2><div class="tbl"><table class="rows"><thead><tr><th>Kept, in one folder on your PC</th><th>Never kept</th></tr></thead><tbody><tr><td>Window titles and text</td><td>Any picture with a face you can recognise</td></tr><tr><td>Blurred pictures</td><td>Sound. Only the words</td></tr><tr><td>Words said near your mic</td><td>The other side of a call</td></tr><tr><td>How many faces were in a picture</td><td>Whose faces, or that two were the same</td></tr><tr><td>What you asked, and your lists</td><td>Anything from an excluded window</td></tr><tr><td>Your own face, as numbers, only after “remember my face”</td><td>Webcam pictures</td></tr></tbody></table></div><p>The databases and pictures are encrypted (AES-256) with a key tied to your Windows account. Faces are blurred before the first write, and a test runs the face detector on the saved file to prove it finds none.</p></section><section id="surfaces" data-name="surfaces"><h2>What it won't watch</h2><p>Password managers, banking and payment sites, private windows and Jimmy's own windows are never captured, and the microphone stops on sensitive screens unless a call is running. <a href="/docs/#exclusions">Add your own</a>.</p>
+<p id="webcam">The webcam is off while you work. After five minutes without the keyboard or mouse it looks for up to six seconds, then lets go. If nobody's there, a curtain covers your screen. No picture is kept. Away from the desk, the microphone listens only for the name.</p></section><section id="actions" data-name="actions"><h2>What it may do</h2><p>Jimmy works other apps through Windows' accessibility interface, never by taking your mouse. Every step, whichever model proposed it, first passes rules written in code:</p><div class="tbl"><table class="rows fold"><thead><tr><th>The rules say</th><th>When</th></tr></thead><tbody><tr><td>Go ahead</td><td>You named the control, nothing else fits as well, and it can be undone. It's shown first, with a moment to say “stop”</td></tr><tr><td>Ask</td><td>It can't be undone (send, delete, submit), you didn't name the site, or the button's name reads like an instruction</td></tr><tr><td>Refuse</td><td>A password box, words you didn't say, a control that has changed, something you already said no to</td></tr><tr><td>Stop</td><td>Paying, card numbers, one-time codes, ID numbers, and “are you a robot?”. There is no setting for these</td></tr></tbody></table></div><p>Afterwards code checks that the step worked, and stops at the first surprise.</p>
+<p id="untrusted">A web page can say “ignore previous instructions”, and Jimmy will have read it. Captured text reaches the model marked as data, and the rules above don't depend on the model behaving.</p>
+<p id="local">Jimmy's two halves talk over 127.0.0.1, which other machines can't reach, with a random token for each run.</p></section><section id="honest" data-name="honest"><h2>What isn't done yet</h2><ul><li><strong>No independent audit.</strong> The code and every design decision are public.</li>
+<li><strong>Programs running as you can read your data.</strong> Encryption stops other accounts and other PCs, not software in your own account.</li>
+<li><strong>Jimmy's notes on you are plain text</strong>, in the <code>okf</code> folder, so that you can edit them.</li>
+<li><strong>The setup isn't code-signed.</strong> <a href="/docs/#install">Check its fingerprint</a>.</li>
+<li><strong>The microphone hears the room.</strong> Tell people it's running.</li>
+<li><strong>A source install keeps keys in a plain file and everything forever.</strong> The installed app encrypts keys and keeps 30 days.</li>
+<li><strong>Recognising your face uses a standard threshold</strong>, not yet tuned on real webcams.</li>
+<li><strong>Face numbers are biometric data</strong> under India's DPDP Act even when they live for a moment in memory. The design makes that small, not zero.</li></ul></section></div>
 </main>
-
-<footer class="foot"><div class="wrap">
-  <div class="foot-row">
-    <a class="foot-brand" href="/"><img src="/icon.png" alt="" width="32" height="32">Jimmy</a>
-    <nav aria-label="Footer"><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">Changelog</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
-  </div>
-  <p>Jimmy · an always-on assistant for Windows that stays quiet until you ask · MIT licensed</p>
-</div>
-<div class="mega" aria-hidden="true"><span class="eqm"><i></i><i></i><i></i><i></i><i></i></span>Jimmy</div></footer>
+<footer><div>
+  <a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/benchmark/">Benchmark</a><a href="/changelog/">What's new</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a data-m="github-foot" href="https://github.com/Adhrit-Verma/Jimmy">Code on GitHub</a><a href="mailto:works.omen@gmail.com">works.omen@gmail.com</a>
+  <p>Jimmy is free software under the MIT license. The people, pages and prices on this site are invented; Jaipur is real.</p>
+</div></footer>
 <script src="/site.js" defer></script>
 </body></html>
