@@ -151,7 +151,7 @@ export default function Atlas() {
   const [form, setForm] = useState("find");
   const [f, setF] = useState({ query: "", near: "", from: "", to: "", by: "car", where: "", days: 2, likes: "", start: "" });
   const [view, setView] = useState(null);
-  const [saved, setSaved] = useState({ home: null, trips: [] });
+  const [saved, setSaved] = useState({ home: null, own: {}, trips: [] });
   const [day, setDay] = useState(0);
   const [on, setOn] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -161,7 +161,7 @@ export default function Atlas() {
   const show = useCallback((v) => { setView(v); setDay(0); setOn(null); setNote(""); }, []);
   const load = useCallback(() => bridge?.get("map").then((r) => {
     if (!r) return;
-    setSaved({ home: r.home, trips: r.trips || [] });
+    setSaved({ home: r.home, own: r.own || {}, trips: r.trips || [] });
     if (r.now) { show(r.now); setForm({ places: "find", route: "way", trip: "trip" }[r.now.kind] || "find"); }
   }), [show]);
   useEffect(() => {
@@ -186,7 +186,7 @@ export default function Atlas() {
     if (form === "way" && f.to.trim()) go("directions", { to: f.to, from: f.from, by: f.by });
     if (form === "trip" && f.where.trim()) go("plan_trip", { where: f.where, days: f.days, likes: f.likes, start: f.start });
   };
-  const change = (b) => bridge?.api("settings_map", b).then((r) => r && setSaved({ home: r.home, trips: r.trips || [] }));
+  const change = (b) => bridge?.api("settings_map", b).then((r) => r && setSaved({ home: r.home, own: r.own || {}, trips: r.trips || [] }));
 
   const { pins, line, frame } = useMemo(() => {
     if (!view) return { pins: [], line: null, frame: null };
@@ -279,6 +279,12 @@ export default function Atlas() {
                   <p className="mt-3 flex items-center gap-2 text-[12px] text-neutral-500"><Home size={12} /> Home: {saved.home.name}
                     <button type="button" className="underline decoration-white/20 underline-offset-2 hover:text-neutral-200" onClick={() => change({ forget_home: true })}>forget</button></p>
                 ) : <p className="mt-3 text-[12px] leading-relaxed text-neutral-500">Say &ldquo;my home is &hellip;&rdquo; with your area and city, and distances start from there. It stays on this PC.</p>}
+                {/* D96: "my office is …", "save this as the gym" */}
+                {Object.entries(saved.own).filter(([name]) => name !== "home").map(([name, place]) => (
+                  <p key={name} className="mt-1.5 flex items-center gap-2 text-[12px] text-neutral-500"><MapPin size={12} className="shrink-0" />
+                    <span className="truncate" title={place}><span className="capitalize">{name}</span>: {place}</span>
+                    <button type="button" className="underline decoration-white/20 underline-offset-2 hover:text-neutral-200" onClick={() => change({ forget: name })}>forget</button></p>
+                ))}
               </div>
             )}
           </motion.div>
@@ -290,7 +296,7 @@ export default function Atlas() {
         <button type="button" aria-label="Further" title="Further" onClick={() => map.current?.zoom(-1)} className="p-2 text-neutral-300 hover:bg-white/10"><Minus size={15} /></button>
       </div>
       <p className="absolute bottom-2 right-3 text-[10.5px] text-neutral-500">
-        {[["OpenFreeMap", "https://openfreemap.org"], ["© OpenMapTiles", "https://www.openmaptiles.org/"], ["Data from OpenStreetMap", "https://www.openstreetmap.org/copyright"]].map(([t, u], i) => (
+        {[["OpenFreeMap", "https://openfreemap.org"], ["© OpenMapTiles", "https://www.openmaptiles.org/"], ["Data from OpenStreetMap", "https://www.openstreetmap.org/copyright"], ["Overture Maps", "https://docs.overturemaps.org/attribution/"]].map(([t, u], i) => (
           <button key={t} type="button" onClick={() => bridge?.openUrl(u)} className={`hover:text-neutral-200 ${i ? "ml-2" : ""}`}>{t}</button>
         ))}
       </p>

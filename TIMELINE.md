@@ -474,4 +474,7 @@ stricter deadlines, a simpler pill. 34 of 34 suites; 25 of 26 live tool picks.
 **2026-12-30 (D93, D94):** 2.9.0 released with the map, live traffic (own key) and an animated What's new. The website rebuilt, with a
 one-click download and anonymous visit counts in the Worker.
 
+**2026-12-30 (D96):** 2.9.1: context and the second brain, places by the user's own words, traffic through Google Maps, results and
+questions on the pill. 35 of 35 suites; live scores in D96.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

@@ -13,12 +13,31 @@ const path = require("path");
 
 // 1.0.9: an error nobody caught used to show Electron's "A JavaScript error occurred in the
 // main process" box. Log it to <data>\logs\crash.log (the report and the stats count it) and go on.
+// D96: the pipe to Python closing (EPIPE) made console.log itself the next uncaught error, for ever: one
+// night's crash.log was 660 MB. Nothing printed to a closed pipe is a crash; a repeat is written once; 1 MB is the most.
+const CRASH_MAX = 1_000_000;
+let lastCrash = "";
+for (const s of [process.stdout, process.stderr]) s.on("error", () => {});
 function logCrash(kind, e) {
-  const line = `${new Date().toISOString()} [electron ${kind}] ${(e && e.stack) || e}\n`;
-  console.log(line.trim());
+  if (e && (e.code === "EPIPE" || e.code === "ERR_STREAM_DESTROYED")) return;
+  const what = `[electron ${kind}] ${(e && e.stack) || e}`;
+  if (what === lastCrash) return;
+  lastCrash = what;
+  const line = `${new Date().toISOString()} ${what}\n`;
+  try { console.log(line.trim()); } catch { /* no console */ }
   try {
     const data = require("./updater.cjs").dataDir();
-    if (data) { fs.mkdirSync(path.join(data, "logs"), { recursive: true }); fs.appendFileSync(path.join(data, "logs", "crash.log"), line); }
+    if (data) {
+      const f = path.join(data, "logs", "crash.log");
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      if (fs.existsSync(f) && fs.statSync(f).size > CRASH_MAX) {        // keep the newest part
+        const fd = fs.openSync(f, "r"), tail = Buffer.alloc(200_000);
+        fs.readSync(fd, tail, 0, tail.length, fs.statSync(f).size - tail.length);
+        fs.closeSync(fd);
+        fs.writeFileSync(f, tail);
+      }
+      fs.appendFileSync(f, line);
+    }
   } catch { /* nowhere to write: the console has it */ }
   if (process.argv.includes("--snapshot")) process.exit(1);   // a test run fails instead of hanging
 }
@@ -519,9 +538,15 @@ function demoUi(name) {
     return;
   }
   send({ type: "state", paused: false, paused_until: 0, cards: true, timers: [] });
-  if (name === "slow") {          // 1.0.7: the slow toast (B sends it 8 s into a request)
+  if (name === "model") {         // D96: who is asked, the switch to another, and who answered
     send({ type: "thinking" });
-    setTimeout(() => send({ type: "toast", icon: "slow", text: "Still working: gemini-3.8-flash is slow…" }), 1000);
+    send({ type: "model", name: "Gemini 3.5 Flash Lite", by: "Google" });
+    setTimeout(() => send({ type: "model", name: "Qwen4 35B", by: "NVIDIA" }), 1000);
+    if (process.argv.includes("--snap-end")) setTimeout(() => send({ type: "toast", icon: "say", text: "Church Street is 4.2 km away, about 18 min by car.", model: "Qwen4 35B" }), 2000);
+    return;
+  }
+  if (name === "question") {      // D96: a question lives on the pill
+    send({ type: "confirm", text: "Empty the Recycle Bin? 14 items, 1.2 GB.", yes: true });
     return;
   }
   if (name === "menu") {          // 1.0.7: the pill's hover menu and its "Try saying" row

@@ -6,12 +6,12 @@ map services answered (jimmy/maps.py): no model writes a distance, a time or an 
 from __future__ import annotations
 
 import re
+import time
 from typing import Callable
 
 from jimmy import maps
 
-from .desk import _norm
-
+READ_S, READ_EVERY_S = 12.0, 1.0            # how long Google Maps gets to show its times
 BY = {"car": "by car", "bike": "by bicycle", "walk": "on foot"}
 _FILL = re.compile(r"\b(?:the|a|an|some|any|good|best|nearest|closest|nearby|near|me|here|around|by|in|at|to|find|show|places?|"
                    r"shops?|stores?|pumps?|stations?|stands?|spots?|centers?|centres?|for|please|my|open|now)\b", re.I)
@@ -33,11 +33,17 @@ def _places(q: str, origin: dict) -> list[dict]:
     name = _own_name(q, kind)
     if kind and not name:
         return maps.nearby(kind, origin)
-    rows = maps.search(q, origin)
-    for r in rows:
-        r["km"] = round(maps.km(origin, r), 1)
-    mine = [r for r in rows if _norm(name) and _norm(name) in _norm(r["name"])]      # one name, several branches: the nearest
-    return sorted(mine, key=lambda r: r["km"]) + [r for r in rows if r not in mine] or (maps.nearby(kind, origin) if kind else [])
+    try:
+        rows = maps.matches(q, origin)
+    except maps.MapError:
+        if kind and (rows := maps.nearby(kind, origin)):
+            return rows
+        raise
+    rows = [{**r, "km": round(maps.km(origin, r), 1)} for r in rows]
+    if rows[0].get("kind") in ("city", "town", "state", "country", "village", "district", "administrative"):
+        return rows
+    same = [r for r in rows if r["name"].lower() == rows[0]["name"].lower() or r.get("score", 0) >= rows[0].get("score", 0)]     # several branches: the nearest
+    return sorted(same, key=lambda r: r["km"]) + [r for r in rows if r not in same]
 
 
 def find_place(a: dict) -> tuple[str, dict]:
@@ -60,18 +66,20 @@ def _slow(now: dict) -> str:
 def directions(a: dict) -> tuple[str, dict]:
     start = maps.place(str(a.get("from") or ""))
     to = str(a.get("to") or "").strip()
-    rows = _places(to, start) if not re.fullmatch(r"(?:my )?home", to, re.I) else [maps.here()]
+    rows = _places(to, start)
     if not rows:
         raise maps.MapError(f"I couldn't find {to} on the map.")
     end, mode = rows[0], maps.mode_of(str(a.get("by") or ""))
+    if maps.km(start, end) < 0.05:
+        raise maps.MapError(f"You're at {end.get('called') or end['name']} already." if start["name"] == "you" else "Those are the same place.")
     r = maps.route([start, end], mode)
     now = maps.traffic([start, end]) if mode == "car" else None
     r["now"] = now
     said = (f"{end['name']} is {r['km']} km from {start['name']}, about {maps.span((now or r)['min'])} {BY[mode]}"
             + (f", by {r['via'].split(',')[0]}" if r["via"] and not (now and abs(now["km"] - r["km"]) > r["km"] * 0.15) else "")
             + (_slow(now) if now else ", without traffic." if mode == "car" else "."))
-    if a.get("traffic") and mode == "car" and not now:
-        said += " For live traffic, add a free TomTom key in Settings, Map; or press Google Maps on the way."
+    if end.get("left_out"):
+        said += f" That's {end['name']}: I couldn't find {end['left_out']} itself."
     return said + _rough(start), {"kind": "route", "title": f"{start['name']} to {end['name']}", "from": start, "to": end, "route": r,
                                   "link": maps.google_link([start, end], mode)}
 
@@ -97,13 +105,26 @@ def weather(a: dict) -> tuple[str, None]:
 
 
 def set_home(a: dict) -> tuple[str, dict]:
-    p = maps.place(str(a.get("place") or ""), area=True)
-    if p.get("source"):
-        raise maps.MapError("Which area and city is your home in?")
-    p["name"] = re.sub(r"\b[a-z]", lambda m: m[0].upper(), str(a["place"]).split(",")[0].strip())      # their words for it, not the map's
-    maps.set_home(p)
-    return f"Home is {p['name']}. Kept on this PC.", \
-        {"kind": "places", "title": "Home", "origin": p, "places": [{**p, "km": 0}]}
+    """Keep the user's home, or their office, gym...: only the place they said. When the map knows its
+    area but not the building, it says so; another building is never taken instead (D96)."""
+    said, what = str(a.get("place") or ""), maps.key_of(str(a.get("name") or "home")) or "home"
+    p = dict(maps.place(said, area=True))
+    if p.get("source") in ("ip", "home", "own"):
+        raise maps.MapError(f"Which area and city is your {what} in?")
+    if p.get("source") == "gps":
+        p["name"] = what.capitalize()
+    maps.set_own(what, p)
+    if p.get("kind") == "point" and re.match(r"-?\d", p["name"]):
+        p["name"] = what.capitalize()
+    where = ", ".join(x for x in (p["name"], str(p.get("label") or "").split(",")[0]) if x)
+    line = f"Saved as your {what}: " + ("where you are now." if p.get("source") == "gps" else f"{where}.")
+    if p.get("left_out"):
+        line += f" The map doesn't have {p['left_out']}, so distances start from there."
+    return line, {"kind": "places", "title": what.capitalize(), "origin": p, "places": [{**p, "km": 0}]}
+
+
+_COPIED = re.compile(r"\b(?:copied|clipboard|pasted?)\b", re.I)
+_SHOWN = re.compile(r"^(?:this|that|it|this one|(?:the |this |that )?(?:place|address|location|page|pin|one)(?: (?:here|on|in) (?:the |my )?(?:screen|map|page|google maps))?)$", re.I)
 
 
 TOOLS: dict[str, Callable[[dict], tuple[str, dict | None]]] = {
@@ -115,9 +136,39 @@ _NEEDS = {"find_place": ("query", "What place are you looking for?"), "direction
 class Atlas:
     """The map's state: what's on it now, for the page and the agent."""
 
-    def __init__(self, show: Callable[[], None], open_url: Callable[[str], str]):
+    def __init__(self, show: Callable[[], None], open_url: Callable[[str], str], clip: Callable[[], str] = lambda: "",
+                 page: Callable[[], str] = lambda: "", read: Callable[[], str] = lambda: ""):
+        """clip: the copied text; page: the address of the web page in front; read: the words of the window in front."""
         self.now: dict | None = None
-        self.show, self.open_url = show, open_url
+        self.show, self.open_url, self.clip, self.page, self.read = show, open_url, clip, page, read
+
+    def _meant(self, words: str) -> str:
+        """"The address I copied" -> the copied text; "this place" -> the map page in front (D96)."""
+        w = " ".join(words.split())
+        if len(w) < 60 and _COPIED.search(w):
+            text = ", ".join(x.strip(" ,") for x in self.clip().splitlines() if x.strip(" ,"))
+            if not text:
+                raise maps.MapError("There's no text copied.")
+            if len(text) > 300:
+                raise maps.MapError("What you copied is longer than an address.")
+            return text
+        if _SHOWN.match(w):
+            url = self.page()
+            if not maps._LINK.search(url or ""):
+                raise maps.MapError("Which place? Open it in Google Maps, or say its area and city.")
+            return url
+        return words
+
+    def _google(self, view: dict) -> str:
+        """D96: live traffic without an account: Google Maps' own page, in the user's browser, read once it's there."""
+        self.open_url(view["link"])
+        end = time.monotonic() + READ_S
+        while time.monotonic() < end:
+            time.sleep(READ_EVERY_S)
+            if got := maps.read_google(self.read()):
+                return (f"{maps.span(got['min'])} to {view['to']['name']} with traffic now, {got['km']} km" + (f" via {got['via']}" if got["via"] else "")
+                        + (f". {got['note'].capitalize()}." if got["note"] else ".") + " From Google Maps.")
+        return "The live traffic is open in Google Maps."
 
     def tool(self, name: str, args: dict) -> str:
         """For the agent: do it, show it on the map, say it. A question back ends in "?"."""
@@ -127,7 +178,11 @@ class Atlas:
             need = _NEEDS.get(name)
             if need and not str(args.get(need[0]) or "").strip():
                 return need[1]
+            args = {**args, **{k: self._meant(str(args[k])) for k in ("place", "to", "from", "near", "where") if args.get(k)}}
             said, view = TOOLS[name](args)
+            if name == "directions" and args.get("traffic") and view["route"]["mode"] == "car" and not view["route"]["now"]:
+                self.now = {**view, "said": said}
+                return self._google(view)
         except maps.MapError as exc:
             return str(exc)
         except (ValueError, KeyError, TypeError) as exc:
@@ -150,7 +205,7 @@ class Atlas:
 
     # --- the Map tab ---
     def get(self, p: dict) -> dict:
-        return {"now": self.now, "home": maps.home(), "trips": maps.trips()}
+        return {"now": self.now, "home": maps.home(), "own": {k: v["name"] for k, v in maps.own_places().items()}, "trips": maps.trips()}
 
     def do(self, p: dict) -> dict:
         """The tab's own search box and buttons: the same tools, without speech or a new window."""
@@ -170,4 +225,6 @@ class Atlas:
             maps.drop(int(b["drop"]))
         if b.get("forget_home"):
             maps.set_home(None)
+        if b.get("forget"):
+            maps.set_own(str(b["forget"]), None)
         return self.get({})

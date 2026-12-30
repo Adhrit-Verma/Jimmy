@@ -309,7 +309,7 @@ def test_asker_asks_back_and_waits():
     a.last_evidence = [{"id": 1}, {"id": 2}]
     a.turns[-1:] = [{"q": "x", "a": "y", "mode": "recall", "query": "mckinsey", "ts": clock[0]}]
     ev = turn(lambda: a.hear(0, "mic", "Jimmy, open the second one"))
-    assert ev == [{"type": "open_evidence", "index": 1}] and spoken[-1] == "Here it is."
+    assert ev == [{"type": "open_evidence", "index": 1}], "D96: the picture is the answer"
     print("ok  asker: asks back, waits, resolves by voice or button, shows evidence")
 
 

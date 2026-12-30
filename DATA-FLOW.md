@@ -384,6 +384,17 @@ same functions (`GET /map_do`). Tiles: page → `ipcMain "tile"` → tiles.openf
 
 Out: place names, coordinates and tile numbers. In the captures database: nothing.
 
+**D96.** Where you are: Windows' location (all its switches on; rounded, ten minutes in RAM) → home → the IP address's city. A name: the
+user's own places → a link, coordinates or plus code → the services → Overture's file; every answer is scored against the words
+and one below `GOOD` is only offered. "The address I copied" / "this place": the clipboard or the Google Maps address in front, read
+then and only then. Traffic: Google Maps opens in the user's browser; its words are read by UI Automation, matched in memory, dropped.
+
+## What a request brings with it (D96)
+
+`Agent.context`: wiki index, lists, status, windows, screen, then what this request points at: `<page>` (the browser's address),
+`<clipboard>` (only when copying is mentioned), `<memory>` (`brain.recall`), `<conversation>` (the last five requests of 15 minutes with
+what was done and what came back, RAM only), `<now>`. All of it goes to the model that answers, as data.
+
 ## Pointing at a line (D92)
 
 Card or line → `GET /find?id=&text=` → the saved screenshot is decrypted, read by Windows' OCR in memory, matched to the

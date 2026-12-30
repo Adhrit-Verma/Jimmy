@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import said  # noqa: E402  (tests/said.py: what was said or shown)
 import ambient.ask as ask_mod  # noqa: E402
 from ambient import insights  # noqa: E402
 from ambient.db import Store  # noqa: E402
@@ -90,9 +91,10 @@ class FakeJimmy:
 
 
 def asker(reply, **acts):
-    events, spoken = [], []
+    events = []
+    publish, add, spoken = said.log(events)
     ask_mod.now_ms = lambda: NOW
-    a = ask_mod.Asker(Store(":memory:"), events.append, speak=spoken.append, jimmy=FakeJimmy(reply),
+    a = ask_mod.Asker(Store(":memory:"), publish, speak=add, jimmy=FakeJimmy(reply),
                       actions={"state": lambda: {}, **acts})
 
     def turn(fn):

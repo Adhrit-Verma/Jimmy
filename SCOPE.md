@@ -333,6 +333,9 @@ file, the turn detector, Kokoro, int8 vectors, small thumbnails.
 ## Possible future changes
 
 - **Version 3 is the phone app** (the owner, 2026-12-30): commanding Jimmy, and some of its features, from a phone. Until then features raise the middle number.
+- **D96's open ends**: the famous place against a nearer namesake ("Eiffel Tower" finds a closer replica); the Google Maps reading breaks if
+  its page changes; a shared traffic key on our Worker (would send routes through our server: the owner's call); a local
+  meaning search for the second brain, if recall by words and sound proves too thin.
 - **D92's open ends**: a real timetable for trains and buses (no free source found); live traffic (built in D93, untried with a real TomTom key); reading a booking page's
   results back; offline map tiles; pointing at a line that had scrolled away (keep where each line was when it's captured).
 - **D88's open ends**: measure Groq and OpenRouter with a key; remove the old backup path from `llm.py`; a second

@@ -26,6 +26,7 @@ def run(path: Path) -> tuple[str, int, str]:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")        # a failing suite may print anything
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(run, SUITES))
     for name, code, tail in results:

@@ -269,6 +269,22 @@ def find_files(what: str, folders: list[Path] | None = None, most: int = 6, budg
     return [p for _, _, p in sorted(hits, key=lambda h: (-round(h[0], 1), -h[1]))[:most]]
 
 
+class _Bin(ctypes.Structure):
+    _fields_ = [("size", ctypes.c_uint32), ("bytes", ctypes.c_int64), ("items", ctypes.c_int64)]
+
+
+def bin_size() -> tuple[int, int]:
+    """(items, bytes) in the Recycle Bin, all drives."""
+    b = _Bin(size=ctypes.sizeof(_Bin))
+    ctypes.windll.shell32.SHQueryRecycleBinW(None, ctypes.byref(b))
+    return b.items, b.bytes
+
+
+def empty_bin() -> bool:
+    """After the user's yes (D96): Windows' own call, without its dialog, progress window or sound."""
+    return ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 1 | 2 | 4) == 0
+
+
 def open_path(p: Path, start=None, show=None) -> str:
     """Open a file to read, or its folder with it selected when it's a program."""
     start = start or getattr(os, "startfile", None)

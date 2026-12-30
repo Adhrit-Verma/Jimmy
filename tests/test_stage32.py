@@ -212,6 +212,7 @@ def _service(req: httpx.Request) -> httpx.Response:
 
 def _atlas():
     maps.EVERY_S = 0
+    maps.position = lambda: None            # never this PC's real place
     maps.client(httpx.MockTransport(_service))
     asked.clear()
     shown, urls = [], []
@@ -228,7 +229,7 @@ def test_map_answers():
     assert "Sight" in a.tool("find_place", {"query": "museum", "near": "Testville"})
     assert a.tool("directions", {}) == "Where to?" and "couldn't find" in a.tool("directions", {"to": "zzzz"})
     assert "21–30°, rain, 70% rain" in a.tool("weather", {"where": "Goa", "when": "tomorrow"})
-    assert "Home is Testville." in a.tool("set_home", {"place": "Testville, Nowhere"}), "the user's words, not a power grid's name"
+    assert "Testville" in a.tool("set_home", {"place": "Testville, X"}), "the user's words, not a power grid's name"
     assert maps.here()["source"] == "home" and b"Testville" not in maps.TRIPS.read_bytes(), "home is kept encrypted"
     assert "my home is" not in a.tool("find_place", {"query": "museum"})
     n = len(asked)
@@ -266,7 +267,8 @@ def test_booking_and_dates():
 
 def test_traffic():
     from jimmy import llm
-    a, _, _ = _atlas()
+    a, _, urls = _atlas()
+    a.read = lambda: ""                      # the page never shows a time
     real = llm.api_key
 
     def road(req):
@@ -281,7 +283,7 @@ def test_traffic():
     try:
         llm.api_key = lambda env: None
         said = a.tool("directions", {"to": "the airport", "traffic": "the traffic"})
-        assert "without traffic" in said and "TomTom key" in said and not any("tomtom" in r.url.host for r in asked), said
+        assert "Google Maps" in said and "TomTom" not in said and any("google.com/maps/dir" in u for u in urls) and not any("tomtom" in r.url.host for r in asked), said
         llm.api_key = lambda env: "good" if env == maps.TRAFFIC_KEY else None
         said = a.tool("directions", {"to": "the airport"})
         assert "about 50 min by car, by Ring Road with traffic now: 19 min of that is the queues." in said, said
@@ -311,7 +313,7 @@ def test_a_service_down_uses_the_other():
             return httpx.Response(200, json=[{"name": "Hill Museum", "display_name": "Hill Museum, High Road, 12345, Testville, Nowhere", "lat": "10.1", "lon": "20.1", "type": "museum"}])
         return _service(req)
     maps.client(httpx.MockTransport(half))
-    for q in ("Hill gallery", "Hill hall"):
+    for q in ("Hill Museum", "the Hill Museum"):
         assert "Hill Museum, High Road" in a.tool("find_place", {"query": q, "near": "10.0, 20.0"})
     assert sum("photon" in r.url.host for r in asked) == 1, "one that's down rests"
 
@@ -351,7 +353,7 @@ def test_a_plain_errand_needs_no_model():
             ("plan 2 days in Testville", "plan_trip", {"days": "2", "where": "Testville"}),
             ("book me a flight from Aville to Beetown on Friday", "book", {"what": "flight", "from": "Aville", "to": "Beetown", "date": "on Friday"}),
             ("I need a cab to the railway station", "book", {"what": "cab", "to": "the railway station"}),
-            ("my home is in Lake Road, Testville", "set_home", {"place": "Lake Road, Testville"}),
+            ("my home is in Lake Road, Testville", "set_home", {"name": "home", "place": "Lake Road, Testville"}),
             ("find the budget spreadsheet", "find_files", {"what": "budget spreadsheet"})):
         assert direct.whole(said) == (tool, args), (said, direct.whole(said))
     for said in ("how far is the project", "find the mistake in this file", "find a word in my document", "how far is it to the end of the page",

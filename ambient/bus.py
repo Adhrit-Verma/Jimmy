@@ -705,6 +705,17 @@ class ContextBus:
         screen.user32.GetWindowRect(aw.hwnd, byref(r))
         return self._app_label(aw.app, aw.title), aw.title, (r.left, r.top, r.right, r.bottom)
 
+    def page_url(self) -> str:
+        """The address of the web page in front, as captured; "" for an excluded window or no page."""
+        now = self.screen_now()
+        return str((now or {}).get("frame", {}).get("url") or "")
+
+    def _page_words(self) -> str:
+        """The page in front and its buttons' names: Google Maps puts its times in those (D96)."""
+        if "google maps" not in self.agent_aw().title.lower():
+            return ""
+        return self.read_window_text() + "\n" + "\n".join(t.name for t in self.agent_controls())
+
     def read_window_text(self) -> str:
         """D76: what the window in front says, for the agent's read_window. Never an excluded one."""
         from . import act
@@ -1017,7 +1028,7 @@ class ContextBus:
             self._asker.make_offer("act", {"hwnd": aw.hwnd, "target": t, "text": text}, bare=True)
         warn = " Careful: that can't be undone." if act.RISKY.search(f"{t.name} {phrase}") else ""
         what = f"Type “{text[:40]}” into “{t.name}”" if text is not None else f"Press “{t.name}”"
-        return f"{what}?{warn} Say yes."
+        return f"{what}?{warn}"
 
     def perform(self, data: dict) -> str:
         """Your yes: do it through the control's own pattern (act.perform)."""
@@ -1603,7 +1614,8 @@ class ContextBus:
         elif not (root / "dist" / "index.html").exists() or not exe.exists():
             print("[overlay] not built: cd overlay && npm install && npm run build")
             return
-        from jimmy import wiki
+        from jimmy import brain, maps, wiki
+        from . import desk
 
         from .act import open_app
         from .act import press_twin as act_twin
@@ -1627,7 +1639,8 @@ class ContextBus:
             self._voice.muted = mem.setting("voice_muted") == "1"
             self._set_voice()
         from .atlas import Atlas
-        self.atlas = Atlas(lambda: self._api.publish({"type": "open_view", "view": "map"}), self.open_url)     # D92
+        self.atlas = Atlas(lambda: self._api.publish({"type": "open_view", "view": "map"}), self.open_url,     # D92, D96
+                           screen.clipboard_text, self.page_url, self._page_words)
         self._api = OverlayAPI({"get_map": self.atlas.get, "get_map_do": self.atlas.do, "post_settings_map": self.atlas.change,
                                 "state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
                                 "resume": self.resume, "dismiss": self.dismiss,   # (minutes|by): api.py names the source
@@ -1704,6 +1717,12 @@ class ContextBus:
                                      "status": lambda: self.status_text(mem), "look": self.look,
                                      "open_url_any": self.open_url, "close_app": self.close_window,
                                      "closing": self.closing, "desk": self.desk,                    # D92
+                                     # D96: what a request may point at, and the bin
+                                     "clipboard": screen.clipboard_text, "page": self.page_url,
+                                     "recall": lambda q: brain.recall(q, brain.notes(mem, maps.own_places(), "\n".join(
+                                         pg["body"] for pg in wiki.pages()))),
+                                     "learn": lambda words, means: brain.teach(mem, words, means),
+                                     "bin_size": desk.bin_size, "empty_bin": desk.empty_bin,
                                      "perform_target": self.agent_perform,                 # D78: arrive, then press or type
                                      "submit_target": self.agent_submit,
                                      "set_control": self.agent_set,       # D76

@@ -14,6 +14,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import said  # noqa: E402  (tests/said.py: what was said or shown)
 import ambient.ask as ask_mod  # noqa: E402
 from ambient import act  # noqa: E402
 from ambient.db import Store  # noqa: E402
@@ -44,7 +45,8 @@ class FakeJimmy:
 
 def wired(mem: Memory, *replies, **extra):
     """An Asker with the same memory actions the bus gives it."""
-    events, spoken = [], []
+    events = []
+    publish, add, spoken = said.log(events)
     ask_mod.now_ms = lambda: NOW
     acts = {"state": lambda: {}, "remind": lambda w, d, a: mem.add_reminder(w, d, a), "reminders": mem.reminders,
             "unremind": lambda: mem.set_reminder_state(None, "cancelled"),
@@ -52,7 +54,7 @@ def wired(mem: Memory, *replies, **extra):
             "update_reminder": mem.update_reminder, "goals": lambda: mem.goals("active"), "add_goal": mem.add_goal,
             "update_goal": mem.update_goal, "memories": mem.memories, "remember": mem.remember,
             "update_memory": mem.update_memory, "forget_memory": mem.forget, **extra}
-    a = ask_mod.Asker(Store(":memory:"), events.append, speak=spoken.append, jimmy=FakeJimmy(*replies), actions=acts)
+    a = ask_mod.Asker(Store(":memory:"), publish, speak=add, jimmy=FakeJimmy(*replies), actions=acts)
 
     def say(text):
         events.clear()
@@ -79,7 +81,7 @@ def test_reminders_goals_memories_by_voice():
     assert spoken[-1] == "Which reminder? I couldn't tell." and len(mem.reminders()) == 2, "an id not in the list: no guess"
     a, say, spoken, _ = wired(mem, '{"tool": "reminder_delete", "args": {"all": true}}')
     say("Jimmy, get rid of every reminder")
-    assert "Say yes" in spoken[-1] and len(mem.reminders()) == 2, "all of them waits for a yes"
+    assert spoken[-1].endswith("?") and len(mem.reminders()) == 2, "all of them waits for a yes"
     say("yes")
     assert not mem.reminders(), "...and a yes does it"
 
@@ -170,10 +172,10 @@ def test_virtual_cursor_and_apps():
 
     mem, did = Memory(":memory:"), []
     pointed = lambda target, text: did.append(("point", target, text)) or (a.make_offer("act", {"t": target}, bare=True)
-                                                                           or f"Press \u201c{target}\u201d? Say yes.")
+                                                                           or f"Press \u201c{target}\u201d?")
     a, say, spoken, events = wired(mem, point=pointed, perform=lambda d: did.append(("do", d)) or "Done.")
     say("Jimmy, click the sign in button")
-    assert did == [("point", "sign in button", None)] and spoken[-1].endswith("Say yes.")
+    assert did == [("point", "sign in button", None)] and "Press" in spoken[-1]
     say("yes")
     assert did[-1] == ("do", {"t": "sign in button"}) and spoken[-1] == "Done.", "only after the yes"
     say("Jimmy, type hello world into the search box")

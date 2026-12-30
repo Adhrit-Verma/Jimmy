@@ -215,6 +215,7 @@ def test_d54_pacific_midnight():
 # --- D55: ask only when unsure; D57: steps played back --------------------------------------
 import types  # noqa: E402
 
+import said  # noqa: E402  (tests/said.py: what was said or shown)
 import ambient.agent as agent_mod  # noqa: E402
 from ambient import act, policy  # noqa: E402
 from ambient import config as acfg  # noqa: E402
@@ -293,7 +294,7 @@ def test_d55_a_sure_action_runs_without_a_yes():
     assert any(d[0] == "doing" and "Images" in d[1] and "stop" in d[1] for d in did), "said first, with a way to stop"
     did = []
     out = Agent(Script(call("click", id=5, name="Delete history")), env(did)).start("click delete history")
-    assert out.kind == "await" and "Say yes" in out.say and not any(d[0] == "perform" for d in did), "risky: asks"
+    assert out.kind == "await" and out.say.rstrip(".").endswith(("?", "undone")) and not any(d[0] == "perform" for d in did), "risky: asks"
     acfg.AUTONOMY = "always"
     did = []
     out = Agent(Script(call("click", id=3, name="Images")), env(did)).start("click on images")
@@ -382,10 +383,11 @@ class FakeJimmy:
 
 
 def _asker(*steps, screen=SCREEN):
-    events, spoken = [], []
+    events = []
+    publish, add, spoken = said.log(events)
     ask_mod.now_ms = lambda: NOW
     did = []
-    a = ask_mod.Asker(Store(":memory:"), events.append, speak=spoken.append, jimmy=FakeJimmy(*steps),
+    a = ask_mod.Asker(Store(":memory:"), publish, speak=add, jimmy=FakeJimmy(*steps),
                       actions={"state": lambda: {}, "trace": lambda t: None, "agent_controls": lambda: list(screen),
                                "agent_window": lambda: ("Chrome", "Google", (0, 0, 1000, 600)),
                                "perform_target": lambda t, text: did.append(("perform", t.name, text)) or f"Done: {t.name}.",
@@ -418,8 +420,9 @@ def test_d56_cards_through_the_asker():
         assert ("perform", "Search", None) in did, did
 
         a, say, spoken, did = _asker(call("click", id=5, name="Delete history"))
-        card = _cards(say("Jimmy, click delete history"))[-1]
-        assert card["template"] == "confirm" and card["data"]["yes"] == "Do it", card
+        ev = say("Jimmy, click delete history")                 # D96: a yes or no is asked on the pill, no card
+        q = [e for e in ev if e["type"] == "confirm"][-1]
+        assert q["yes"] and "Delete history" in q["text"] and not _cards(ev), ev
 
         table = {"template": "table", "data": {"columns": ["Train", "Leaves"], "rows": [["Deccan Queen", "17:10"]]}}
         a, say, spoken, did = _asker(call("reply", text="The Deccan Queen leaves at 17:10.", ui=table))
@@ -435,7 +438,7 @@ def test_d56_cards_through_the_asker():
         ev = say("Jimmy, type carryminati in the search box and press enter")   # ("search for X" is the timeline's)
         live = [e["ui"]["data"]["state"] for e in ev if e["type"] == "steps"]
         assert live[0] == "running" and live[-1] == "done", live
-        assert _cards(ev)[-1]["data"]["state"] == "done", "the answer carries the finished plan"
+        assert not _cards(ev), "D96: the plan itself showed it; no second card"
         assert spoken[-1] == "Searched." and ("submit", "Search") in did
     finally:
         ask_mod.now_ms = real_now

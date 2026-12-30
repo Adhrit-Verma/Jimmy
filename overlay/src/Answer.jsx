@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  BarChart3, CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, CornerDownRight, ExternalLink, Globe, HelpCircle,
-  History, Maximize2, MessageCircle, Mic, MonitorSmartphone, PenLine, Search, Sparkles, Volume2, VolumeX, X,
+  BarChart3, CalendarPlus, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Globe, HelpCircle,
+  History, Maximize2, MessageCircle, Mic, MonitorSmartphone, PenLine, Search, X,
 } from "lucide-react";
 import { useThumb } from "./Timeline.jsx";
 import { AppBars, Axis, CountUp, Ribbon, colorOf, short } from "./Insights.jsx";
 import Template from "./Templates.jsx";
 
-// D25/D27/D31: a question answered where you are. Four shapes:
-//   chat   — just the reply;
-//   screen — "On your screen now", large, beside the reply;
-//   recall — the moments the answer rests on (best match focused; click to open
-//            big) beside the reply;
-//   stats  — where the time went, drawn, beside a one-line answer.
+// D25/D27/D31, D96: an answer, in one narrow column on the side the mouse isn't on:
+//   the reply; for a memory, its best moment and a button for the others;
+//   for "how was my day?", where the time went, drawn under it.
 const bridge = window.jimmy;
 const surface = "glass";   // 1.0.7: index.css
 const spring = { type: "spring", stiffness: 380, damping: 34 };
@@ -66,9 +63,9 @@ function Evidence({ answer, onOpen }) {
   }, [items]);
   return (
     <motion.aside
-      initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
+      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
       transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 flex max-h-[calc(100%-5rem)] w-[360px] flex-col overflow-hidden rounded-2xl ${surface}`}
+      className={`pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-2xl ${surface}`}
     >
       <div className="flex items-center gap-2 px-4 pb-2 pt-3.5 text-[11px] uppercase tracking-wider text-neutral-500">
         <Search size={12} />
@@ -133,35 +130,6 @@ function Evidence({ answer, onOpen }) {
   );
 }
 
-function ScreenNow({ answer, onOpen }) {
-  const e = answer.evidence?.[0];
-  return (
-    <motion.aside
-      initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
-      transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 max-h-[calc(100%-5rem)] w-[min(640px,48vw)] overflow-hidden rounded-2xl p-3 ${surface}`}
-    >
-      <div className="mb-2 flex items-center gap-2 px-1 text-[11px] uppercase tracking-wider text-neutral-500">
-        <MonitorSmartphone size={12} />
-        {answer.mode === "draft" ? "Writing from" : answer.mode === "event" ? "Found on" : "On your screen now"}
-      </div>
-      {answer.status === "searching" && <div className="aspect-video animate-pulse rounded-xl bg-white/[0.05]" />}
-      {e && (
-        <>
-          <Shot path={e.thumb} id={e.ref} onClick={() => onOpen(0)} className="aspect-video w-full rounded-xl ring-1 ring-white/10" />
-          <div className="mt-2 px-1">
-            <div className="truncate text-[14px] font-medium text-neutral-100">{e.title}</div>
-            <div className="text-[12px] text-neutral-500">{e.app}</div>
-          </div>
-        </>
-      )}
-      {!e && answer.status !== "searching" && (
-        <p className="px-1 py-6 text-[13px] text-neutral-500">I can't see a window I'm allowed to read right now.</p>
-      )}
-    </motion.aside>
-  );
-}
-
 // D31: "how was my day?" / "how long was I on Chrome?" — the numbers, drawn.
 function StatsPanel({ answer }) {
   const s = answer.stats;
@@ -170,9 +138,9 @@ function StatsPanel({ answer }) {
   const runs = m?.ms && !dim ? m.spans.map(([start, end]) => ({ app: m.name, start, end })) : s?.runs || [];
   return (
     <motion.aside
-      initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
+      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
       transition={spring}
-      className={`pointer-events-auto absolute left-4 top-14 w-[360px] overflow-hidden rounded-2xl p-4 ${surface}`}
+      className={`pointer-events-auto shrink-0 overflow-hidden rounded-2xl p-4 ${surface}`}
     >
       <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-neutral-500">
         <BarChart3 size={12} /> Your time {s?.label ? `· ${s.label}` : ""}
@@ -255,19 +223,13 @@ function FootButton({ onClick, children, title }) {
   );
 }
 
-function Reply({ answer, onClose, onFollowUp, onCopied }) {
+function Reply({ answer, onClose, onCopied, more, setMore, onOpen }) {
   const busy = answer.status === "searching" || answer.status === "answering";
   const [copied, setCopied] = useState(false);
   const n = answer.evidence?.length || 0;
-  const [ModeIcon, modeLabel] = MODES[answer.mode] || MODES.recall;
-  const foot = answer.mode === "clarify" ? "Just say it, or pick one"
-    : answer.mode === "ask" ? (answer.ui ? "Say it, or tap" : "Just say it")
-    : answer.mode === "draft" ? (answer.status === "done" ? "Copied to your clipboard; nothing was sent" : "")
-    : answer.mode === "event" ? (answer.event ? "Say yes, or use the button" : "")
-    : answer.mode === "stats" ? "Estimated from captures"
-    : answer.mode === "screen" ? (n ? "From the window you're on" : "")
-    : answer.mode === "recall" ? (n ? `${n} moment${n === 1 ? "" : "s"} on the left` : busy ? "" : "No matching moments")
-    : "";
+  const best = answer.mode === "recall" && n > 0 ? answer.evidence[0] : null;
+  const [ModeIcon] = MODES[answer.mode] || MODES.recall;
+  const foot = answer.mode === "draft" && answer.status === "done" ? "Copied; nothing was sent" : answer.mode === "stats" ? "Estimated from captures" : answer.model || "";
   const copy = () => {
     bridge?.copy(answer.text);
     setCopied(true);
@@ -276,90 +238,60 @@ function Reply({ answer, onClose, onFollowUp, onCopied }) {
   };
   return (
     <motion.section
-      initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}
+      initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
       transition={spring}
-      className={`pointer-events-auto absolute right-4 top-14 flex max-h-[72vh] w-[390px] flex-col overflow-hidden rounded-2xl ${surface}`}
+      className={`pointer-events-auto flex min-h-[72px] shrink-0 flex-col overflow-hidden rounded-2xl ${surface}`}
     >
       {/* Working: an indeterminate line along the top, transform-only. */}
-      <div className="h-[2px] overflow-hidden">
+      <div className="h-[2px] shrink-0 overflow-hidden">
         {busy && <div className="indet h-full w-1/4 rounded-full bg-gradient-to-r from-transparent via-sky-400 to-transparent" />}
       </div>
-      <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 [scrollbar-width:thin]">
-        {answer.history?.map((t, i) => (
-          <div key={i} className="mb-3 rounded-xl bg-white/[0.03] px-3 py-2 opacity-70">
-            <div className="text-[12.5px] text-neutral-400">{t.q}</div>
-            <div className="mt-0.5 line-clamp-2 text-[13px] text-neutral-300">{t.a}</div>
-          </div>
-        ))}
-        <div className="flex items-start gap-2">
-          <span className="disc mt-0.5 size-7 bg-sky-400/12 text-sky-300">
-            {answer.source === "voice" ? <Mic size={13} /> : <Sparkles size={13} />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-neutral-500">
-              <ModeIcon size={11} /> {modeLabel}
-            </div>
-            <div className="text-[14px] text-neutral-200">{answer.question}</div>
-          </div>
-          <button onClick={onClose} aria-label="Close" title="Close" className="flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100">
-            <X size={13} />
-          </button>
-        </div>
-        <div className="pb-3 pt-3">
-          {answer.status === "searching" && !answer.text && (
-            <div className="space-y-2 pt-1">
-              <div className="h-3.5 w-11/12 animate-pulse rounded bg-white/[0.07]" />
-              <div className="h-3.5 w-3/5 animate-pulse rounded bg-white/[0.05]" />
-            </div>
-          )}
-          {answer.error && <p className="text-[14px] text-amber-300">Couldn't answer: {answer.error}</p>}
-          {answer.text && (
-            <motion.p initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-              className="whitespace-pre-line text-[15.5px] leading-relaxed text-neutral-50 select-text">
-              {answer.text}
-              {answer.status === "answering" && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-neutral-300" />}
-            </motion.p>
-          )}
-          {answer.event && answer.status === "done" && <EventCard ev={answer.event} />}
-          {answer.ui && answer.status !== "searching" && <Template ui={answer.ui} />}
-          {answer.mode === "clarify" && answer.status === "done" && (
-            // D28: Jimmy asked back. Answer by voice, or pick one.
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-              className="mt-3 flex flex-wrap gap-2">
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => bridge?.api("clarify", { choice: "now" })}
-                className="btn px-3 py-1.5 text-[13px]">
-                <MonitorSmartphone size={13} /> On my screen now
-              </motion.button>
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => bridge?.api("clarify", { choice: "earlier" })}
-                className="btn px-3 py-1.5 text-[13px]">
-                <History size={13} /> Something from earlier
-              </motion.button>
-            </motion.div>
-          )}
-        </div>
+      <div className="flex items-center gap-2 px-3.5 pt-2.5 text-[12px] text-neutral-400">
+        <ModeIcon size={12} className="shrink-0 text-sky-300" />
+        <span className="min-w-0 flex-1 truncate" title={answer.question}>{answer.question}</span>
+        <button onClick={onClose} aria-label="Close" title="Close" className="-mr-1 flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/10 hover:text-neutral-100">
+          <X size={13} />
+        </button>
       </div>
-      <div className="flex items-center gap-1 bg-white/[0.025] px-3 py-2 text-[11.5px] text-neutral-500">
-        <span className="mr-auto truncate pl-1">{foot}</span>
-        {answer.source === "voice" && busy && <Volume2 size={12} className="mr-1 animate-pulse" />}
-        {answer.source === "voice" && !busy && (
-          <FootButton onClick={() => bridge?.api("stop-voice")} title="Stop reading aloud"><VolumeX size={12} /></FootButton>
+      <div data-scroll className="max-h-[52vh] min-h-0 overflow-y-auto px-3.5 pb-2.5 pt-1 [scrollbar-width:thin]">
+        {answer.status === "searching" && !answer.text && <div className="mt-1 h-3.5 w-3/5 animate-pulse rounded bg-white/[0.06]" />}
+        {answer.error && <p className="text-[14px] text-amber-300">Couldn't answer: {answer.error}</p>}
+        {answer.text && (
+          <motion.p initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+            className="whitespace-pre-line text-[14.5px] leading-relaxed text-neutral-50 select-text">
+            {answer.text}
+            {answer.status === "answering" && <span className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-neutral-300" />}
+          </motion.p>
         )}
-        {answer.text && !busy && (
-          <FootButton onClick={copy} title="Copy the answer">
-            {copied ? <Check size={12} className="text-emerald-300" /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}
-          </FootButton>
+        {best?.thumb && !more && (
+          <Shot path={best.thumb} id={best.ref} w={640} onClick={() => onOpen(0)} className="mt-2 aspect-[16/7] w-full rounded-lg" />
         )}
-        {answer.mode === "recall" && n > 0 && (
-          <FootButton onClick={() => bridge?.openTimeline("timeline", { ts: answer.evidence[0].ts })} title="Open the best match in the timeline">
-            <History size={12} /> Timeline
-          </FootButton>
-        )}
-        {!busy && answer.mode !== "clarify" && answer.mode !== "ask" && (
-          <FootButton onClick={onFollowUp} title="Ask a follow-up (it remembers this conversation)">
-            <CornerDownRight size={12} /> Follow up
-          </FootButton>
+        {answer.event && answer.status === "done" && <EventCard ev={answer.event} />}
+        {answer.ui && answer.status !== "searching" && <Template ui={answer.ui} />}
+        {answer.mode === "clarify" && answer.status === "done" && (
+          // D28: Jimmy asked back. Answer by voice, or pick one.
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
+            className="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" onClick={() => bridge?.api("clarify", { choice: "now" })} className="btn px-3 py-1.5 text-[12.5px]">
+              <MonitorSmartphone size={13} /> On my screen now
+            </button>
+            <button type="button" onClick={() => bridge?.api("clarify", { choice: "earlier" })} className="btn px-3 py-1.5 text-[12.5px]">
+              <History size={13} /> Something from earlier
+            </button>
+          </motion.div>
         )}
       </div>
+      {answer.text && !busy && !["clarify", "ask"].includes(answer.mode) && (
+        <div className="flex shrink-0 items-center gap-1 px-2.5 pb-2 text-[11px] text-neutral-500">
+          <span className="mr-auto truncate pl-1" title={answer.model ? `Answered by ${answer.model}` : undefined}>{foot}</span>
+          {answer.mode === "recall" && n > 0 && (
+            <FootButton onClick={() => setMore(!more)} title="What this answer rests on">
+              <Search size={12} /> {more ? "Hide" : `${n} moment${n === 1 ? "" : "s"}`}
+            </FootButton>
+          )}
+          <FootButton onClick={copy} title="Copy the answer">{copied ? <Check size={12} className="text-emerald-300" /> : <Copy size={12} />}</FootButton>
+        </div>
+      )}
     </motion.section>
   );
 }
@@ -433,22 +365,22 @@ function Lightbox({ items, index, setIndex, onClose }) {
   );
 }
 
-export default function Answer({ answer, onClose, openIndex, setOpenIndex, onFollowUp, onCopied }) {
+export default function Answer({ answer, onClose, openIndex, setOpenIndex, onCopied, side }) {
   // The open screenshot is App's state: "Jimmy, show me the best match", "next",
   // "close" (D33) and clicks all move the same index.
   const open = answer.evidence?.[openIndex] ? openIndex : null;
-  const setOpen = setOpenIndex;
   const close = () => setOpenIndex(null);
+  const [more, setMore] = useState(false);
   return (
     <>
-      {["screen", "draft", "event"].includes(answer.mode) && answer.evidence?.length > 0 && <ScreenNow answer={answer} onOpen={setOpen} />}
-      {answer.mode === "screen" && !answer.evidence?.length && <ScreenNow answer={answer} onOpen={setOpen} />}
-      {answer.mode === "recall" && <Evidence answer={answer} onOpen={setOpen} />}
-      {answer.mode === "stats" && <StatsPanel answer={answer} />}
-      <Reply answer={answer} onClose={onClose} onFollowUp={onFollowUp} onCopied={onCopied} />
+      <div className={`pointer-events-none absolute top-14 flex max-h-[calc(100%-5rem)] w-[340px] flex-col gap-2 ${side === "left" ? "left-4" : "right-4"}`}>
+        <Reply answer={answer} onClose={onClose} onCopied={onCopied} more={more} setMore={setMore} onOpen={setOpenIndex} />
+        {answer.mode === "stats" && <StatsPanel answer={answer} />}
+        {answer.mode === "recall" && more && <Evidence answer={answer} onOpen={setOpenIndex} />}
+      </div>
       <AnimatePresence>
         {open != null && answer.evidence?.length > 0 && (
-          <Lightbox key="lb" items={answer.evidence} index={open} setIndex={setOpen} onClose={close} />
+          <Lightbox key="lb" items={answer.evidence} index={open} setIndex={setOpenIndex} onClose={close} />
         )}
       </AnimatePresence>
     </>

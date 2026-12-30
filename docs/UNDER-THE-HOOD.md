@@ -200,7 +200,8 @@ These are **absent code paths**, not settings that happen to be off.
 - **And to other services:** with an ElevenLabs voice, the sentences Jimmy says. When you use the map or ask about places,
   trips or weather: the places you name and their coordinates, to free OpenStreetMap services (Photon or Nominatim, OSRM or
   FOSSGIS, Overpass, OpenFreeMap for the picture of the map, open-meteo). Without a home set, your city is looked up from your
-  IP address (ipwho.is or geojs.io). With your own TomTom key (Settings → Map), the points of a drive go to TomTom for its traffic. Your home and trips are kept encrypted on this PC. A booking page gets only the trip you said. While the curtain is
+  IP address (ipwho.is or geojs.io), unless Windows' location is on for desktop apps: then it is used, rounded to about 100 m, for ten minutes in memory. Businesses come from
+  Overture Maps' public places file, read piece by piece, so its host sees which area. "With traffic" opens Google Maps in your browser with the start and end. With your own TomTom key (Settings → Map), the points of a drive go to TomTom for its traffic. Your home and trips are kept encrypted on this PC. A booking page gets only the trip you said. While the curtain is
   down, at most every 30 minutes, a weather lookup (ipwho.is or geojs.io, then open-meteo.com), which
   sees your IP address and nothing Jimmy captured; there's no switch for it yet. GitHub, for updates.
   Usage numbers only if you turn them on.
@@ -369,7 +370,7 @@ says what to measure before you leave it on.
 | 2.6 · Your voice | Voice setup and a profile per microphone; the name by its sound | ✅ |
 | 2.7 · Its own choice of model | Finds, times and rests models by itself; local last; Spotify and windows without a model | ✅ |
 | 2.8 · A calmer curtain | You pick when it comes; your input lifts it at once; Pause and Resume in one place | ✅ |
-| 2.9 · Out and about | Jimmy's own map: places, routes, trips by day, booking pages filled in (you pay); close, volume, player and files without hunting on screen; a timeline that lights up the line it means | ✅ |
+| 2.9 · Out and about | Jimmy's own map: places, routes, trips by day, booking pages filled in (you pay); close, volume, player and files without hunting on screen; a timeline that lights up the line it means. 2.9.1: context before every answer, your own words and places, results on the pill | ✅ |
 
 Each release is written up in the [changelog](https://jimmy-r80u.onrender.com/changelog/). Still open:
 the setup isn't code-signed, the curtain's weather has no off switch, Jimmy can't yet carry text it read

@@ -14,15 +14,17 @@ from __future__ import annotations
 import json
 import math
 import re
+import struct
+import subprocess
 import threading
 import time
 from collections import OrderedDict
 from datetime import date, datetime, timedelta
-from urllib.parse import quote, quote_plus, urlencode, urlsplit
+from urllib.parse import quote, quote_plus, unquote_plus, urlencode, urlsplit
 
 import httpx
 
-from . import config, vault
+from . import config, overture, vault
 
 PHOTON, NOMINATIM = "https://photon.komoot.io/api/", "https://nominatim.openstreetmap.org/search"
 OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")    # the second when the first is busy
@@ -49,9 +51,10 @@ def client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
     global _http
     if _http is None or transport is not None:
         _http = httpx.Client(transport=transport, timeout=httpx.Timeout(14, connect=5), follow_redirects=True,
-                             headers={"User-Agent": "Jimmy-desktop-assistant/3 (open source; only on a user's request)"})
+                             headers={"User-Agent": "Jimmy-desktop-assistant/2.9 (open source; only on a user's request)"})
         _cache.clear()
         _down.clear()
+        overture.reset()
     return _http
 
 
@@ -105,8 +108,53 @@ def km(a: dict, b: dict) -> float:
     return 12742 * math.asin(math.sqrt(h))
 
 
+_PS_HERE = r"""
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$G=[Windows.Devices.Geolocation.Geolocator,Windows.Devices.Geolocation,ContentType=WindowsRuntime]
+$P=[Windows.Devices.Geolocation.Geoposition,Windows.Devices.Geolocation,ContentType=WindowsRuntime]
+$as=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0]
+$g=New-Object $G
+$k=$as.MakeGenericMethod($P).Invoke($null,@($g.GetGeopositionAsync([TimeSpan]::FromMinutes(15),[TimeSpan]::FromSeconds(6))))
+if($k.Wait(7000)){$c=$k.Result.Coordinate; $i=[Globalization.CultureInfo]::InvariantCulture
+ [string]::Format($i,'{0} {1} {2}',$c.Point.Position.Latitude,$c.Point.Position.Longitude,$c.Accuracy)}
+"""
+_here: tuple[float, dict | None] = (-1e9, None)
+
+
+def _may_locate() -> bool:
+    """Windows' own switches (Settings, Privacy, Location) are on. Never asked for: no prompt pops up."""
+    base = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location"
+    try:
+        import winreg
+        return all(winreg.QueryValueEx(winreg.OpenKey(root, base + sub), "Value")[0] == "Allow" for root, sub in (
+            (winreg.HKEY_LOCAL_MACHINE, ""), (winreg.HKEY_CURRENT_USER, ""), (winreg.HKEY_CURRENT_USER, r"\NonPackaged")))
+    except (OSError, ImportError):
+        return False
+
+
+def position() -> dict | None:
+    """Where this PC is, from Windows (Wi-Fi: about 100 m), kept ten minutes in memory only. None: switched
+    off in Windows, or too vague to use."""
+    global _here
+    if time.monotonic() - _here[0] < 600:
+        return _here[1]
+    got = None
+    try:
+        if _may_locate():
+            out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_HERE], capture_output=True, text=True, timeout=12)
+            la, lo, acc = (float(v) for v in out.stdout.split())
+            # 3 decimals, about 100 m: as good as the reading, and no finer than needed in what goes out
+            got = {"name": "you", "label": "", "lat": round(la, 3), "lon": round(lo, 3), "source": "gps"} if acc <= 3000 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    _here = (time.monotonic(), got)
+    return got
+
+
 def here() -> dict:
-    """Where "here" is: the home the user set, else the city their internet connection is in."""
+    """Where the user is now: Windows' location, else the home they set, else the city their internet connection is in."""
+    if now := position():
+        return dict(now)
     if mine := home():
         return {**mine, "source": "home"}
     for url, la, lo in (("https://ipwho.is/", "latitude", "longitude"), ("https://get.geojs.io/v1/ip/geo.json", "latitude", "longitude")):
@@ -118,22 +166,194 @@ def here() -> dict:
     raise MapError("I don't know where you are. Say \u201cmy home is \u2026\u201d with your area and city.")
 
 
-_HERE = re.compile(r"^(?:here|me|my (?:place|location)|home|my home|current location|near me|nearby|around here|)$", re.I)
+_HERE = re.compile(r"^(?:from )?(?:right )?(?:here|me|(?:my |the )?(?:current |present |exact )?(?:location|position|spot)|where i am(?: now)?|"
+                   r"near me|near ?by|around here|)$", re.I)
+_MINE = re.compile(r"^(home|house|ghar|office|work|workplace|gym|college|school|university|shop|hostel|pg|flat|studio|clinic)(?: place| address| location)?$", re.I)
+_SAME = {"house": "home", "ghar": "home", "flat": "home", "place": "home", "workplace": "office", "work": "office", "university": "college"}
+
+
+def key_of(words: str) -> str:
+    """The word a place of the user's own is kept under: "my house" -> "home"."""
+    w = re.sub(r"^(?:my|our)\s+", "", " ".join((words or "").lower().split()).strip(" .?"))
+    m = _MINE.match(w)
+    w = m[1].lower() if m else w
+    return _SAME.get(w, w)
+
+
+def point_in(text: str) -> dict | None:
+    """The exact point in a pasted Google Maps or OpenStreetMap link, or in bare coordinates."""
+    num = r"(-?\d{1,3}\.\d{3,})"
+    m = (re.search(rf"!3d{num}!4d{num}", text) or re.search(rf"[?&](?:q|query|ll|destination|daddr|sll)=(?:loc:)?{num}(?:,|%2C)\s*\+?{num}", text)
+         or re.search(rf"@{num},{num}", text) or re.search(rf"#map=[\d.]+/{num}/{num}", text)
+         or re.fullmatch(r"\(?(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\)?", text.strip()))
+    if not m or abs(float(m[1])) > 90 or abs(float(m[2])) > 180:
+        return None
+    name = re.search(r"/(?:place|search)/([^/@?]+)", text)
+    name = unquote_plus(name[1]).split(",")[0].strip() if name else ""
+    return {"name": name or f"{float(m[1]):.4f}, {float(m[2]):.4f}", "label": "", "lat": float(m[1]), "lon": float(m[2]), "kind": "point"}
+
+
+_LINK = re.compile(r"https://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.)?google\.(?:com|co\.[a-z]{2}|[a-z]{2})/maps|maps\.google\.(?:com|co\.[a-z]{2}|[a-z]{2})|"
+                   r"maps\.apple\.com|www\.openstreetmap\.org)(?=[/?#])\S*", re.I)
+
+
+def from_link(text: str) -> dict | None:
+    """The place behind a map link. A short one is opened to see where it leads; a search is searched."""
+    m = _LINK.search(text)
+    if not m:
+        return None
+    url = m[0]
+    if "goo.gl" in url:
+        try:
+            url = str(client().get(url).url)
+        except httpx.HTTPError:
+            raise MapError("I couldn't open that map link.") from None
+    if p := point_in(url):
+        return p
+    q = re.search(r"/(?:place|search)/([^/@?]+)|[?&](?:q|query|daddr|destination)=([^&]+)", url)
+    if not q:
+        raise MapError("That link doesn't say which place it is. Open the place, then share its link.")
+    return place(unquote_plus(q[1] or q[2]))
+
+
+_ABC = "23456789CFGHJMPQRVWX"
+_CODE = re.compile(rf"(?<![\w+])([{_ABC}]{{4}}|[{_ABC}]{{6}}|[{_ABC}]{{8}})\+([{_ABC}]{{2,3}})(?!\w)", re.I)
+
+
+def plus_code(text: str, near: dict | None = None) -> dict | None:
+    """"V75V+8Q Paris": the point a Google "plus code" stands for. A short one needs its town, or `near`."""
+    m = _CODE.search(text)
+    if not m:
+        return None
+    head, tail = m[1].upper(), m[2].upper()[:2]
+    if len(head) == 8:
+        return {"name": m[0].upper(), "label": "", "kind": "point", **_plus(head + tail)}
+    town = (text[:m.start()] + text[m.end():]).strip(" ,")
+    ref = place(town, area=True) if town else near or here()
+    la, lo, size, start = ref["lat"] + 90, ref["lon"] + 180, 400.0, ""
+    for _ in range((8 - len(head)) // 2):                           # the first pairs, taken from the town
+        size /= 20
+        start += _ABC[int(la / size) % 20] + _ABC[int(lo / size) % 20]
+    p = _plus(start + head + tail)
+    for k, at in (("lat", ref["lat"]), ("lon", ref["lon"])):       # over the edge of its cell: the nearer one is meant
+        p[k] += size if at - p[k] > size / 2 else -size if p[k] - at > size / 2 else 0
+    return {"name": m[0].upper(), "label": town, "kind": "point", **p}
+
+
+def _plus(code: str) -> dict:
+    la, lo, size = -90.0, -180.0, 400.0
+    for i in range(0, 10, 2):
+        size /= 20
+        la, lo = la + _ABC.index(code[i]) * size, lo + _ABC.index(code[i + 1]) * size
+    return {"lat": round(la + size / 2, 6), "lon": round(lo + size / 2, 6)}
+
+
+# --- Overture's open places: what OpenStreetMap doesn't have (jimmy/overture.py) ------------------------------
+STAC, OVERTURE = "https://stac.overturemaps.org/catalog.json", "https://tiles.overturemaps.org/{}/places.pmtiles"
+_UNREAD = (ValueError, KeyError, IndexError, TypeError, OSError, EOFError, struct.error)
+
+
+def _bytes(offset: int, length: int) -> bytes:
+    url = OVERTURE.format(_get(STAC)["latest"])
+    try:
+        r = client().get(url, headers={"Range": f"bytes={offset}-{offset + length - 1}"})
+    except httpx.HTTPError:
+        raise MapError("I can't reach the map service: is the internet on?") from None
+    if r.status_code != 206:
+        raise MapError("The places file isn't answering.")
+    return r.content
+
+
+def businesses(name: str, near: dict) -> list[dict]:
+    """Places called this around a point, sound and spelling forgiven; [] when that file can't be read."""
+    try:
+        got = [{**r, "score": min(r["score"], _fits(name, r))} for r in overture.named(name, near, _bytes)]
+        return sorted(got, key=lambda r: -r["score"])
+    except (MapError, *_UNREAD) as exc:
+        print(f"[map] places file: {type(exc).__name__}")
+        return []
+
+
+# --- what was meant --------------------------------------------------------------------------------------------
+GOOD = 0.72                     # below this a match is offered, never taken
+_BUILDING = re.compile(r"\b(?:flat|floor|block|wing|tower|door|plot|shop|apt|apartments?|unit|room|level|h\.? ?no|no)\b|#|^\W*[\w/-]{0,6}\d[\w/-]*\W*$", re.I)
+
+
+_NOW_CALLED = {"bangalore": "bengaluru", "bombay": "mumbai", "calcutta": "kolkata", "madras": "chennai", "gurgaon": "gurugram", "poona": "pune",
+               "mysore": "mysuru", "trivandrum": "thiruvananthapuram", "cochin": "kochi", "pondicherry": "puducherry", "allahabad": "prayagraj",
+               "banaras": "varanasi", "benares": "varanasi", "baroda": "vadodara", "vizag": "visakhapatnam", "simla": "shimla", "mangalore": "mangaluru"}
+_OLD_NAME = re.compile(rf"\b(?:{'|'.join(_NOW_CALLED)})\b", re.I)
+
+
+def _fits(q: str, r: dict) -> float:
+    """How well a result answers the words, 0..1: what was asked for is its name, the rest says where."""
+    if not re.search(r"[a-z0-9]", q, re.I):
+        return GOOD                                                       # Hindi script against English names: the service matched it
+    new = lambda s: _OLD_NAME.sub(lambda m: _NOW_CALLED[m[0].lower()], s)  # noqa: E731
+    q, name = new(q), new(r["name"])
+    head, everything = q.split(",")[0], overture.alike(q, new(f"{name} {r.get('label', '')} {r.get('post', '')}"))
+    if re.fullmatch(r"\d{5,6}", q):
+        return 1.0 if q in (r.get("post"), name) else 0.0                 # a PIN code
+    named = max(overture.alike(head, name), overture.alike(name, head))   # "Marine Drive Mumbai" and "Marine Drive"
+    fit = min(named, everything + 0.1)
+    first = next((w for w in overture.words(head) if len(w) > 2 and not w.isdigit()), "")
+    if first and not overture.alike(first, f"{name} {r.get('label', '')}"):
+        fit = min(fit, 0.6)                                               # "Hava Mahal" isn't Jal Mahal: the first word names it
+    return round(fit, 3)
+
+
+def find(text: str, near: dict | None = None, area: bool = False) -> list[dict]:
+    """Places these words may mean, best first, each with `score` (0..1). An address the map doesn't have
+    is tried without its flat, then its building, down to its area: `left_out` says what was dropped."""
+    q = " ".join((text or "").split()).strip(" .?,")
+    out = [{**r, "score": _fits(q, r)} for r in (search(q, near, area=True) if area else [])]
+    if not any(r["score"] >= GOOD for r in out):
+        out += [{**r, "score": _fits(q, r)} for r in search(q, near)]
+    if any(r["score"] >= GOOD for r in out):
+        return sorted(out, key=lambda r: -r["score"])
+    if "," not in q and (m := re.match(r"(.{3,}?)\s+(?:in|near|at|around|opposite|opp|behind|beside|next to)\s+(.{3,})$", q, re.I)):
+        q = f"{m[1]}, {m[2]}"                                             # "Blue Tokai in Bani Park"
+    parts = [x.strip() for x in q.split(",") if x.strip()]
+    for i in range(1, min(len(parts), 8)):
+        if _BUILDING.search(parts[i]) and i < len(parts) - 1:
+            continue
+        tail = ", ".join(parts[i:])
+        spot = next((r for r in search(tail, near, area=True) or search(tail, near) if _fits(tail, r) >= GOOD), None)
+        if not spot:
+            continue
+        for name in (x for x in parts[:i] if len(x) > 3 and not re.fullmatch(r"[\W\d]*", x)):          # its shop or building, around that area
+            if close := [b for b in businesses(name, spot) if b["score"] >= GOOD]:
+                return close + out
+        out.insert(0, {**spot, "score": 0.8, "left_out": ", ".join(parts[:i])})
+        break
+    if len(parts) == 1 and not area:                                     # a shop or a building, somewhere around
+        out += businesses(q, near or here())
+    return sorted(out, key=lambda r: -r["score"])
 
 
 def place(text: str, near: dict | None = None, area: bool = False) -> dict:
-    """The place these words mean: {name, label, lat, lon, kind}. "home", "here" and "" are `here()`.
-    `area`: a neighbourhood, street or town, not a school or shop named after it."""
+    return matches(text, near, area)[0]
+
+
+def matches(text: str, near: dict | None = None, area: bool = False) -> list[dict]:
+    """The place these words mean, first: {name, label, lat, lon, kind}. "here" and "" are `here()`; "home" and
+    the user's other places are what they said. Never something that only resembles it: then the closest are
+    named in the error, for the user to pick. `area`: a neighbourhood or street, not a shop named after it."""
     q = " ".join((text or "").split()).strip(" .?")
     if _HERE.match(q):
-        return here()
-    m = re.fullmatch(r"(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)", q)
-    if m:
-        return {"name": q, "label": q, "lat": float(m[1]), "lon": float(m[2]), "kind": "point"}
-    got = (search(q, near, area=True) if area else []) or search(q, near)
-    if not got:
-        raise MapError(f"I couldn't find {q} on the map.")
-    return got[0]
+        return [here()]
+    if mine := own(q):
+        return [mine]
+    if _MINE.match(re.sub(r"^(?:my|our) ", "", q, flags=re.I)) or q.lower() == "my place":
+        w = key_of(q)
+        raise MapError(f"I don't know where your {w} is yet. Say \u201cmy {w} is \u2026\u201d, or open it in Google Maps and say \u201cthis is my {w}\u201d.")
+    if p := point_in(q) or from_link(q) or plus_code(q, near):
+        return [p]
+    got = find(q, near, area)
+    if good := [r for r in got if r["score"] >= GOOD]:
+        return good
+    close = list(dict.fromkeys(r["name"] + (f" ({r['label'].split(',')[0]})" if r.get("label") else "") for r in got if r["score"] >= 0.45))[:3]
+    raise MapError(f"I couldn't find {q[:80]} on the map." + (f" The closest I have: {'; '.join(close)}." if close else ""))
 
 
 def search(q: str, near: dict | None = None, most: int = 6, area: bool = False) -> list[dict]:
@@ -145,6 +365,11 @@ def search(q: str, near: dict | None = None, most: int = 6, area: bool = False) 
     if area:
         p["layer"], n["layer"] = ["street", "locality", "district", "city"], "address"
     got = _first((PHOTON, p, None), (NOMINATIM, n, None))
+    if isinstance(got, dict) and not got.get("features") and _down.get(urlsplit(NOMINATIM).netloc, 0) <= time.monotonic():
+        try:
+            got = _get(NOMINATIM, n)                                      # nothing there: the other reads addresses its own way
+        except MapError:
+            pass
     out = []
     if isinstance(got, list):                                             # Nominatim's shape
         for r in got:
@@ -158,7 +383,7 @@ def search(q: str, near: dict | None = None, most: int = 6, area: bool = False) 
         name = a.get("name") or " ".join(x for x in (a.get("street"), a.get("housenumber")) if x) or a.get("city") or q
         parts = [a.get(k) for k in ("street", "district", "city", "state", "country")]
         out.append({"name": name, "label": ", ".join(dict.fromkeys(x for x in parts if x and x != name)), "lat": lat, "lon": lon,
-                    "kind": str(a.get("osm_value") or "").replace("_", " ")})
+                    "kind": str(a.get("osm_value") or "").replace("_", " "), "post": str(a.get("postcode") or "")})
     return out
 
 
@@ -178,6 +403,14 @@ KINDS = {"airport": '["aeroway"="aerodrome"]["iata"]',       # with a code: flig
          "bus stop": "highway=bus_stop", "bus station": "amenity=bus_station", "metro": "station=subway", "train station": "railway=station",
          "railway": "railway=station", "salon": "shop~hairdresser|beauty", "bakery": "shop=bakery",
          "attraction": "tourism~attraction|museum|viewpoint", "sight": "tourism~attraction|museum|viewpoint", "beach": "natural=beach"}
+
+
+_ALSO = {"cafe": "cafe|coffee shop", "coffee": "cafe|coffee shop", "restaurant": "restaurant|.* restaurant", "food": "restaurant|.* restaurant",
+         "eat": "restaurant|.* restaurant", "fast food": "fast food restaurant", "bar": "bar|pub", "pub": "bar|pub", "clinic": "clinic|doctor|medical clinic",
+         "doctor": "doctor|clinic|medical clinic", "pharmacy": "pharmacy", "medical": "pharmacy", "chemist": "pharmacy", "atm": "atm", "bank": "bank.*",
+         "petrol": "gas station", "fuel": "gas station", "gas station": "gas station", "charging": "ev charging station", "hotel": "hotel|lodging", "stay": "hotel|lodging",
+         "gym": "gym.*|fitness.*", "salon": ".*salon", "bakery": "bakery", "supermarket": "supermarket|grocery store|convenience store",
+         "grocery": "supermarket|grocery store|convenience store", "cinema": "movie theater", "movie": "movie theater", "hospital": "hospital"}
 
 
 def kind_of(text: str) -> str | None:
@@ -225,6 +458,14 @@ def nearby(kind: str, origin: dict, most: int = 12) -> list[dict]:
         if (c["name"], c["km"]) not in seen:
             seen.add((c["name"], c["km"]))
             out.append(c)
+    if len(out) < 6 and kind in _ALSO:                                    # D96: OpenStreetMap knows few shops in many towns
+        try:
+            want = re.compile(rf"(?:{_ALSO[kind]})")
+            more = [{**r, "km": round(km(origin, r), 1), "hours": ""} for rows in overture.around(origin, _bytes) for r in rows if want.fullmatch(r["kind"])]
+        except (MapError, *_UNREAD):
+            more = []
+        out += [r for r in more if not any(km(r, o) < 0.15 and overture.alike(r["name"], o["name"]) > 0.8 for o in out)]
+        out.sort(key=lambda c: c["km"])
     return out[:most]
 
 
@@ -484,6 +725,34 @@ def booking(what: str, to: str = "", start: str = "", day: str = "", until: str 
     return "Google Maps", "https://www.google.com/maps/search/?api=1&query=" + quote_plus(say(what, to)), say(what, to)
 
 
+# --- traffic without a key: what Google Maps says in the user's own browser -------------------------------------
+_NOTE = re.compile(r"(?:much heavier|heavier|lighter|the usual|usual|light|heavy) traffic(?: than usual| as usual)?|slowdown on [^\n|.]{3,40}", re.I)
+
+
+def read_google(text: str) -> dict | None:
+    """{min, km, via, note} from the words of a Google Maps directions page: its fastest way by car."""
+    best = None
+    for m in re.finditer(r"(?:(\d+)\s*(?:hr|hour)s?\s*)?(?:(\d+)\s*min\b)?", text):
+        if not (m[1] or m[2]):
+            continue
+        rest = text[m.end():m.end() + 260]
+        d = re.match(r"[\s|,]*([\d.,]*\d)\s*(km|miles|mi|m)\b", rest)
+        if not d:
+            continue
+        rest = re.split(r"\n\s*\n|\d+ (?:hr|min)\b", rest)[0]           # not the next way's words
+        via = re.search(r"\bvia ([^\n|]{2,60}?)(?=\s+(?:Fastest|Best|Much|Heav|Light|Usual|Avoid|The usual|Despite|This|Your|Typical|Shortest|Details)|[\n|]|$)", rest)
+        note = _NOTE.search(rest)
+        row = {"min": int(m[1] or 0) * 60 + int(m[2] or 0), "km": round(float(d[1].replace(",", "")) * {"km": 1, "m": 0.001}.get(d[2], 1.609), 1),
+               "via": via[1].strip() if via else "", "note": note[0].lower() if note else ""}
+        if best is None or row["min"] < best["min"]:
+            best = row
+    return best
+
+
+def google_search(q: str) -> str:
+    return "https://www.google.com/maps/search/?" + urlencode({"api": 1, "query": q[:200]}, quote_via=quote)
+
+
 def google_link(points: list[dict], mode: str = "car") -> str:
     """The same way in Google Maps, for the phone or live traffic."""
     at = [f"{p['lat']:.5f},{p['lon']:.5f}" for p in points]
@@ -511,7 +780,31 @@ def home() -> dict | None:
 
 
 def set_home(p: dict | None) -> None:
-    _keep(home={k: p[k] for k in ("name", "label", "lat", "lon")} if p else None)
+    _keep(home={k: p.get(k, "") for k in ("name", "label", "lat", "lon")} if p else None)
+
+
+def own_places() -> dict[str, dict]:
+    """The user's places by the word they use: {"home": ..., "gym": ...}."""
+    k = _kept()
+    return {**({"home": k["home"]} if k.get("home") else {}), **(k.get("own") or {})}
+
+
+def own(words: str) -> dict | None:
+    """The place the user calls this, by its sound ("jim" is their "gym")."""
+    mine, w = own_places(), key_of(re.sub(r"^the (?!place)", "", words or "", flags=re.I))
+    hit = w if w in mine else next((k for k in mine if len(k) > 2 and overture.sound(k) == overture.sound(w)), None)
+    return {**mine[hit], "source": "home" if hit == "home" else "own", "called": hit} if hit else None
+
+
+def set_own(words: str, p: dict | None) -> str:
+    """Keep (None: forget) a place of the user's under their word for it; returns that word."""
+    w = key_of(words) or "home"
+    if w == "home":
+        set_home(p)
+    else:
+        rest = {k: v for k, v in (_kept().get("own") or {}).items() if k != w}
+        _keep(own={**rest, **({w: {k: p.get(k, "") for k in ("name", "label", "lat", "lon")}} if p else {})})
+    return w
 
 
 def trips() -> list[dict]:

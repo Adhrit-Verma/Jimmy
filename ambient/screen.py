@@ -180,6 +180,35 @@ def clean_url(raw: str) -> str | None:
     return f"{u.scheme}://{u.netloc}{u.path}"[:500]
 
 
+def clipboard_text(most: int = 2000) -> str:
+    """The text the user copied, read only when they talk about it (D96). "" for anything a password
+    manager marked as not to be read."""
+    k32 = ctypes.windll.kernel32
+    k32.GlobalLock.restype, k32.GlobalLock.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+    k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    user32.GetClipboardData.restype = ctypes.c_void_p
+    for mark in ("ExcludeClipboardContentFromMonitorProcessing", "Clipboard Viewer Ignore"):
+        if user32.IsClipboardFormatAvailable(user32.RegisterClipboardFormatW(mark)):
+            return ""
+    for _ in range(5):                                   # another app may be holding it for a moment
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.03)
+    else:
+        return ""
+    try:
+        h = user32.GetClipboardData(13)                  # CF_UNICODETEXT
+        p = k32.GlobalLock(h) if h else None
+        if not p:
+            return ""
+        try:
+            return ctypes.wstring_at(p)[:most].strip()
+        finally:
+            k32.GlobalUnlock(h)
+    finally:
+        user32.CloseClipboard()
+
+
 # --- UI Automation text ---------------------------------------------------
 
 # Buttons and menu items are left out: in the first real hour they were the bulk

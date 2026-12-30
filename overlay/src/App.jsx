@@ -1,7 +1,7 @@
 import { Component, useEffect, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AppWindow, ArrowRight, BarChart3, Bell, Brain, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, Map as MapIcon, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
+  Activity, AppWindow, ArrowRight, BarChart3, Bell, Brain, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Keyboard, Lightbulb, Loader2, Map as MapIcon, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
 } from "lucide-react";
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
@@ -12,8 +12,8 @@ import { VirtualCursor } from "./Cursor.jsx";   // D78
 import { KINDS, TRY } from "./Help.jsx";   // 1.0.7: each card kind in words, with its own colour
 
 const CARD_MS = 12_000;      // a card fades on its own; × is the only real dismissal
-const ANSWER_MS = 30_000;    // D35: an answer fades after 30 s unless hovered (was a minute: clutter)
-const FLASH_MS = 2600;       // D31: how long the pill shows "Paused", "Copied", …
+// D96: as long as it takes to read, no longer. An answer: 8 to 25 s; a line on the pill: 2 to 7 s.
+const reading = (text, least, most) => Math.max(least, Math.min(most, 1400 + (text || "").split(/\s+/).length * 330));
 const MAX_CARDS = 2;          // D35: fewer things on screen at once
 const bridge = window.jimmy; // from preload.cjs: events in, actions out
 
@@ -24,6 +24,7 @@ const surface = "glass";     // 1.0.7: index.css, near-black with a lit edge
 // What typing offers before you've typed anything (D31). Filtered as you type.
 const SUGGEST = [
   { label: "How was my day?", icon: BarChart3 },
+  { label: "Show status", icon: Activity },
   { label: "What's on my screen?", icon: MonitorSmartphone },
   { label: "What was I doing an hour ago?", icon: History },
   { label: "Focus on…", fill: "focus on ", icon: Target },
@@ -40,9 +41,9 @@ const FLASH_ICON = {
   reminder_update: Bell, reminder_delete: Bell, goal_add: Target, list_goals: Target, goal_done: Target,
   goal_update: Target, goal_delete: Target, remember: Brain, list_memories: Brain, memory_update: Brain,
   memory_delete: Brain,
-  slow: Hourglass,                            // 1.0.7: "Still working: <model> is slow…"
+  bin: Trash2, say: MessageCircle,
 };
-const FLASH_WARN = new Set(["slow", "skip"]);
+const FLASH_WARN = new Set(["skip"]);
 
 // "today 15:02", "yesterday 09:10", "Tue 15:02", "12 Nov": when the card's evidence is from.
 function whenSeen(ts) {
@@ -60,6 +61,21 @@ function Shine({ text }) {
   return (
     <span className="shine" aria-label={text}>
       {[...text].map((c, i) => <span key={i} aria-hidden style={{ animationDelay: `${i * 0.06}s` }}>{c}</span>)}
+    </span>
+  );
+}
+
+// D96: which model is being asked, the moment it is. Asking another flips the name over, so a slow
+// one is seen, not explained.
+function ModelChip({ model }) {
+  return (
+    <span className="relative inline-flex h-5 items-center overflow-hidden rounded-full bg-white/[0.07] px-2 text-[11px] text-neutral-300" title={`Asking ${model.name}, ${model.by}`}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span key={model.name} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }}
+          transition={{ duration: 0.22, ease: [0.165, 0.84, 0.44, 1] }} className="flex items-center gap-1">
+          <Sparkles size={10} className="text-sky-300" /> {model.name}
+        </motion.span>
+      </AnimatePresence>
     </span>
   );
 }
@@ -154,7 +170,7 @@ function Timers({ timers }) {
   });
 }
 
-function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, answerOpen, enrolOpen, watched, curtain, contact, quiet }) {
+function Pill({ state, mood, prompt, typing, setTyping, flash, model, question, onReply, recent, onAsk, answerOpen, enrolOpen, watched, curtain, contact, quiet }) {
   const [open, setOpen] = useState(false);
   const [pointerInside, setPointerInside] = useState(false);
   // 1.0.10: the pill opens after the pointer rests on it, not as one passes over it (a game's
@@ -277,14 +293,14 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
   const status = curtain ? <span className="text-neutral-300">Curtain down</span>
     : paused ? <span className="text-amber-300/90">Paused · {pausedFor(state.paused_until, (t) => `${t} left`)}</span>
     : mood === "listening" ? <span className="text-sky-200">{prompt || "Listening… ask away"}</span>
-    : mood === "thinking" ? <Shine text="Thinking…" />
+    : mood === "thinking" ? <span className="flex items-center gap-2"><Shine text="Thinking…" />{model && <ModelChip model={model} />}</span>
     : mood === "answering" ? <Shine text="Answering…" />
     : <span className="text-neutral-400">Listening</span>;
   const dot = curtain ? "bg-neutral-500" : paused ? "bg-amber-400" : mood ? "bg-sky-400" : "bg-emerald-400";
   // D35: idle, the pill is just a dot, so it doesn't sit on other apps' tab bars and
   // title bars. Anything happening (or your pointer) brings the whole pill back.
   const timers = (state.timers || []).filter((t) => t.due - Date.now() > -5000);
-  const compact = !open && !dock && !typing && !flash && !mood && !watched && !answerOpen && !timers.length;
+  const compact = !open && !dock && !typing && !flash && !question && !mood && !watched && !answerOpen && !timers.length;
   // 1.0.10: a game or a full-screen video in front: no pill until something happens (you say
   // "Jimmy", a reminder or a timer rings); Windows keeps its own notifications back the same way.
   shape.current = { typing, compact, menu: open || dock };
@@ -373,13 +389,22 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           )}
           {!compact && !typing && (
             <motion.span
-              key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
+              key={question ? `q${question.id}` : flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
               initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}
               className="flex items-center gap-1.5 whitespace-nowrap"
             >
-              {flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
-                <span className="text-neutral-50">{flash.text}</span></> : paused ? status : (
+              {question ? <>
+                {/* D96: Jimmy's question, here instead of on a card over your work. Say it, or press it. */}
+                <span className="max-w-[62vw] truncate text-neutral-50" title={question.text}>{question.text}</span>
+                {question.yes ? <>
+                  <button type="button" onClick={() => onReply("yes")} className="btn btn-primary px-3 py-[3px] text-[12px]">Yes</button>
+                  <button type="button" onClick={() => onReply("no")} className="btn px-3 py-[3px] text-[12px]">No</button>
+                </> : <button type="button" onClick={() => startTyping()} aria-label="Answer by typing" title="Say it, or type it"
+                  className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-sky-200 hover:bg-white/10"><Equalizer /><Keyboard size={12} /></button>}
+              </> : flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
+                <span className="max-w-[72vw] truncate text-neutral-50" title={flash.text}>{flash.text}</span>
+                {flash.model && <span className="text-[11px] text-neutral-500" title="The model that answered">{flash.model}</span>}</> : paused ? status : (
                 <button type="button" aria-label="Ask by typing (Ctrl+Alt+Space)" title="Type instead (Ctrl+Alt+Space)" onClick={() => startTyping()}
                   className="-mx-1.5 flex cursor-text items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors duration-150 hover:bg-white/10">
                   {status}{(open || dock) && !mood && <Keyboard size={12} className="text-neutral-500" aria-hidden />}
@@ -392,7 +417,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           <form onSubmit={submit} className="flex min-w-0 flex-1 items-center">
             <input
               ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onBlur={done}
-              placeholder={answerOpen ? "Follow up…" : 'Ask anything… (Ctrl+Alt+Space)'}
+              placeholder={question && !question.yes ? question.text : "Ask anything… (Ctrl+Alt+Space)"}
               className="min-w-0 flex-1 bg-transparent text-[12.5px] text-neutral-100 outline-none placeholder:text-neutral-500"
             />
           </form>
@@ -403,7 +428,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
           </span>
         )}
         {!typing && <Timers timers={timers} />}
-        {state.focus && !typing && !flash && !curtain && !watched && !compact && (
+        {state.focus && !typing && !flash && !question && !curtain && !watched && !compact && (
           <span title={`Focus: ${state.focus.text}`}
             className="flex max-w-[220px] items-center gap-1 rounded-full bg-violet-400/10 px-2 py-0.5 text-[11.5px] text-violet-200">
             <Target size={11} className="shrink-0" />
@@ -440,6 +465,9 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               </PillButton>
               <PillButton label="Map: places, the way there, trips" onClick={() => bridge?.openTimeline("map")}>
                 <MapIcon size={12} /> Map
+              </PillButton>
+              <PillButton label="What Jimmy is doing: listening, camera, model, load, updates" active={dock} onClick={() => setDock((d) => !d)}>
+                <Activity size={12} /> Status
               </PillButton>
               <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden />
               {state.focus ? (
@@ -578,7 +606,7 @@ function Card({ card, onGone, onDismiss, away }) {
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onMouseMove={spot}
-      className={`spot group pointer-events-auto relative w-[320px] overflow-hidden rounded-2xl p-4 ${surface}`}
+      className={`spot group pointer-events-auto relative w-[290px] overflow-hidden rounded-2xl p-3 ${surface}`}
     >
       {/* The kind's colour, as a soft glow from the corner: which card this is, before reading it. */}
       <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 size-56 rounded-full opacity-[0.16] blur-2xl"
@@ -599,10 +627,11 @@ function Card({ card, onGone, onDismiss, away }) {
           <X size={13} />
         </button>
       </div>
-      <p className="relative mt-3 text-[15.5px] font-semibold leading-snug tracking-[-0.005em] text-neutral-50">{card.line}</p>
-      {detail && <p className="relative mt-1 line-clamp-2 text-[12.5px] leading-snug text-neutral-400" title={detail}>{detail}</p>}
-      {act && (
-        <div className="relative mt-3.5 flex items-center">
+      <p className="relative mt-2 text-[14px] font-semibold leading-snug tracking-[-0.005em] text-neutral-50">{card.line}</p>
+      {/* D96: one line on arrival; why, and what to do about it, when you point at it. */}
+      {hover && detail && <p className="relative mt-1 line-clamp-2 text-[12.5px] leading-snug text-neutral-400" title={detail}>{detail}</p>}
+      {act && hover && (
+        <div className="relative mt-3 flex items-center">
           <button type="button" onClick={used(act[2])} className="btn btn-primary px-3 py-[5px] text-[12px]">
 <ActIcon size={12} /> {act[1]}
           </button>
@@ -709,6 +738,17 @@ export default function App() {
   const [openIndex, setOpenIndex] = useState(null);
   const [typing, setTyping] = useState(false);
   const [flash, setFlash] = useState(null);    // D31: a moment of feedback in the pill
+  const [model, setModel] = useState(null);    // D96: who is being asked right now
+  const [question, setQuestion] = useState(null);   // D96: Jimmy's question, on the pill: {id, text, yes}
+  const questionTimer = useRef(null);
+  // D96: panels open on the side the mouse isn't on, and stay there while they're open.
+  const [side, setSide] = useState("right");
+  const mouseX = useRef(0);
+  useEffect(() => {
+    const at = (e) => { mouseX.current = e.clientX; };
+    window.addEventListener("mousemove", at, { passive: true });
+    return () => { window.removeEventListener("mousemove", at); };
+  }, []);
   const [recent, setRecent] = useState([]);    // this session's typed questions; never saved
   const [presence, setPresence] = useState({ state: "off", curtain: false });   // D34
   const [curtainMedia, setCurtainMedia] = useState(null);
@@ -771,10 +811,14 @@ export default function App() {
     }
   };
 
-  const say = (text, icon) => {
+  const say = (text, icon, by) => {
     clearTimeout(flashTimer.current);
-    setFlash({ id: ++flashN.current, text, icon });
-    flashTimer.current = setTimeout(() => setFlash(null), FLASH_MS);
+    setFlash({ id: ++flashN.current, text, icon, model: by });
+    flashTimer.current = setTimeout(() => setFlash(null), reading(text, 2200, 7000));
+  };
+  const pickSide = () => {
+    const { answer: a, cards: cs } = live.current;
+    if (!a && !cs.length) setSide(mouseX.current > window.innerWidth / 2 ? "left" : "right");
   };
   const unthink = () => setMood((m) => (m === "thinking" ? null : m));
 
@@ -788,7 +832,7 @@ export default function App() {
     setMood("thinking");                       // react now; the answer follows
     waiting.current = Date.now();
     setTimeout(() => { if (waiting.current && Date.now() - waiting.current >= 4000) { waiting.current = 0; unthink(); } }, 4000);
-    setRecent((r) => [q, ...r.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 3));
+    if (!/^(yes|no)$/i.test(q)) setRecent((r) => [q, ...r.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 3));
     bridge?.api("ask", { q });
   };
 
@@ -803,9 +847,21 @@ export default function App() {
         setState(ev);
       }
       if (ev.type === "toast") {
-        if (ev.icon !== "slow") { waiting.current = 0; unthink(); }   // "still working" isn't the end of the request
-        say(ev.text, ev.icon);
+        waiting.current = 0;
+        unthink();
+        if (ev.icon !== "thinking") setQuestion(null);
+        say(ev.text, ev.icon, ev.model);
       }
+      if (ev.type === "model") setModel({ name: ev.name, by: ev.by });
+      if (ev.type === "confirm") {
+        waiting.current = 0;
+        setMood(null);
+        setFlash(null);
+        clearTimeout(questionTimer.current);
+        setQuestion({ id: ++flashN.current, text: ev.text, yes: !!ev.yes });
+        questionTimer.current = setTimeout(() => setQuestion(null), ev.yes ? 30_000 : 45_000);
+      }
+      if (["thinking", "answer_start", "answer_close", "close_all"].includes(ev.type)) { setQuestion(null); if (ev.type === "thinking") setModel(null); }
       if (ev.type === "ui") onUi(ev);
       if (ev.type === "copy") say(ev.label || "Copied", "copy");
       if (ev.type === "close_all") { setOpenIndex(null); closeAnswer(); setCards([]); }   // "Jimmy, close your UI"
@@ -853,8 +909,10 @@ export default function App() {
       if (ev.type === "answer_close") closeAnswer();
       if (ev.type === "vitals" && (ev.quiet || "") !== quietRef.current) { quietRef.current = ev.quiet || ""; setQuiet(quietRef.current); }
       // 1.0.10: in a game, only what you asked to be told (reminders, deadlines) interrupts
-      if (ev.type === "card" && (!quietRef.current || ["REMIND", "DEADLINE"].includes(ev.kind)))
+      if (ev.type === "card" && (!quietRef.current || ["REMIND", "DEADLINE"].includes(ev.kind))) {
+        pickSide();
         setCards((cs) => [ev, ...cs.filter((c) => c.id !== ev.id)].slice(0, MAX_CARDS));
+      }
       if (ev.type === "focus-ask") setTyping(true);
       if (ev.type === "listening") {
         setMood("listening");
@@ -866,6 +924,7 @@ export default function App() {
       if (ev.type === "answer_start") {
         waiting.current = 0;
         clearTimeout(hideTimer.current);
+        pickSide();
         setMood("thinking");
         setOpenIndex(null);
         setAnswer({ id: ev.id, question: ev.question, source: ev.source, mode: ev.mode || "recall",
@@ -892,9 +951,9 @@ export default function App() {
       }
       if (ev.type === "answer_end" || ev.type === "answer_error") {
         if (!ev.awaiting) setMood(null);   // a question back keeps the pill listening
-        same((a) => ({ ...a, status: ev.type === "answer_end" ? "done" : "error", error: ev.error }));
+        same((a) => ({ ...a, status: ev.type === "answer_end" ? "done" : "error", error: ev.error, model: ev.model }));
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS);
+        hideTimer.current = setTimeout(() => setAnswer(null), ev.awaiting ? 45_000 : reading(ev.text, 8000, 25_000));
       }
     });
   }, []);
@@ -938,24 +997,23 @@ export default function App() {
       <AnimatePresence>{enrol && !presence.curtain && <EnrolPanel key="enrol" e={enrol} />}</AnimatePresence>
       <div className="relative z-[110]">
         <Pill quiet={quiet} state={state} mood={mood} prompt={prompt} typing={typing} setTyping={setTyping}
-          flash={flash} recent={recent} onAsk={ask} answerOpen={!!answer} enrolOpen={!!enrol} watched={watched} curtain={presence.curtain}
-          contact={!!presence.contact} />
+          flash={flash} model={model} question={question} recent={recent} onAsk={ask} answerOpen={!!answer} enrolOpen={!!enrol} watched={watched} curtain={presence.curtain}
+          contact={!!presence.contact} onReply={(word) => { setQuestion(null); ask(word); }} />
       </div>
       {!watched && !presence.curtain && <>
       <div
         onMouseEnter={() => clearTimeout(hideTimer.current)}
-        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => setAnswer(null), ANSWER_MS); }}
+        onMouseLeave={() => { if (answer?.status === "done") hideTimer.current = setTimeout(() => setAnswer(null), 6000); }}
       >
         <Guard resetKey={answer?.id}>
-          <AnimatePresence>{answer && <Answer key={answer.id} answer={answer} onClose={closeAnswer}
+          <AnimatePresence>{answer && <Answer key={answer.id} answer={answer} onClose={closeAnswer} side={side}
             openIndex={openIndex} setOpenIndex={setOpenIndex}
-            onFollowUp={() => { setTyping(true); bridge?.focusAsk(); }}
             onCopied={() => say("Copied", "copy")} />}</AnimatePresence>
         </Guard>
       </div>
       {!answer && (
         <Guard resetKey={cards[0]?.id}>
-        <div className="pointer-events-none absolute right-4 top-12 flex flex-col items-end gap-2.5">
+        <div className={`pointer-events-none absolute top-12 flex flex-col gap-2.5 ${side === "left" ? "left-4 items-start" : "right-4 items-end"}`}>
           <StepsFloat ui={steps} />
           <AnimatePresence initial={false}>
             {cards.map((c) => (

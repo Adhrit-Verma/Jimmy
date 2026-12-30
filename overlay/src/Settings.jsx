@@ -346,7 +346,7 @@ export default function Settings({ open = "", onNews }) {
   }[ph] || ph;
   const now = {
     start: login === null ? `v${upd?.version || "?"}` : login ? "With Windows" : "By hand",
-    brain: thinking ? (best.provider === "local" ? "On this PC" : brainName(best.provider)) : "No key", voice: cloudVoice ? voiceName : "Windows", map: keys.tomtom ? "With traffic" : "No traffic",
+    brain: thinking ? (best.provider === "local" ? "On this PC" : brainName(best.provider)) : "No key", voice: cloudVoice ? voiceName : "Windows", map: keys.tomtom ? "With TomTom" : "No key needed",
     hearing: st.mic_device ? st.mic_device.replace(/\s*\(.*/, "") : "Windows' microphone", camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
     power: (PROFILES.find(([k]) => k === st.profile) || PROFILES[1])[1], share: st.share_stats ? "Numbers" : "Nothing",
   };
@@ -407,9 +407,9 @@ export default function Settings({ open = "", onNews }) {
       </>)}
     </>),
     map: () => (<>
-      <Hero tint={tint} sub="Places, routes and trips need no key. Traffic does: TomTom has a free allowance, and your own key keeps it yours. I ask only when you want a route by car.">
-        {keys.tomtom ? <>My routes know the <b>traffic</b>.</> : <>My routes don&rsquo;t know the <b>traffic</b> yet.</>}</Hero>
-      <KeyRow id="tomtom" name="TomTom" hint="Your own account. With it, times by car include the queues now, and trips the usual ones at that hour."
+      <Hero tint={tint} sub="Nothing here needs an account. Ask &ldquo;how long with traffic&rdquo; and I open Google Maps in your browser and read you its time.">
+        {keys.tomtom ? <>My routes know the <b>traffic</b>.</> : <>I read the <b>traffic</b> from Google Maps.</>}</Hero>
+      <KeyRow id="tomtom" name="TomTom" hint="Optional, your own free account. With it, no browser opens: times by car include the queues now, and trips the usual ones at that hour."
         url="https://developer.tomtom.com/user/register" where={keys.tomtom} onSave={saveKey} />
       <Row label="Where home is" hint="Say “my home is …” with your area and city. Encrypted, on this PC.">
         <button type="button" className="btn px-3 py-1.5 text-[12.5px]" onClick={() => bridge?.openTimeline("map")}>Open the map</button>

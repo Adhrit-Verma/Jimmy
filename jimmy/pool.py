@@ -28,7 +28,7 @@ MAX_ORDER = 6                  # models one request may go through before the lo
 
 # Not for chat: skipped so no request is spent on them. What's left is judged by its trial.
 _OTHER = re.compile(r"embed|rerank|guard|safety|parse|reward|whisper|tts|orpheus|image|live|audio|transcri|translat|robot|"
-                    r"omni|computer|banana|detector|ocr|veo|imagen|lyria|aqa|compound|latest|preview|decision|vision|-vl", re.I)
+                    r"starcoder|codestral|-base\b|\bbase-|deplot|fuyu|kosmos|omni|computer|banana|detector|ocr|veo|imagen|lyria|aqa|compound|latest|preview|decision|vision|-vl", re.I)
 _QUICK = re.compile(r"flash|lite|lightning|bolt|instant|mini|small|nano|\b[2-9]b\b|20b|2\db|3\db", re.I)
 # A Google key may have billing on, and then every model costs money. Only the ones Google's price
 # page calls free of charge (2026-12-24) are ever picked without being asked for.
@@ -51,6 +51,26 @@ def right(msg: dict) -> bool:
         return f["name"] == "window_state" and "notepad" in a["name"].lower() and a["state"].lower().startswith("minimi")
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):
         return False
+
+
+# D96: who is being asked, and who answered, for the thread that waits: the pill shows it. Set by the
+# request's own thread, so a trial or a nightly job in another one never shows.
+watch = threading.local()
+
+
+def _tell(mid: str, answered: bool) -> None:
+    if fn := getattr(watch, "fn", None):
+        fn(mid, answered)
+
+
+_BY = {"gemini": "Google", "nvidia": "NVIDIA", "openai": "OpenAI", "groq": "Groq", "openrouter": "OpenRouter", "local": "this PC"}
+
+
+def label(mid: str) -> tuple[str, str]:
+    """"gemini:gemini-3.5-flash-lite" -> ("Gemini 3.5 Flash Lite", "Google")."""
+    provider, _, name = mid.partition(":")
+    parts = [w for w in re.split(r"[-_:]", name.split("/")[-1]) if not re.fullmatch(r"a\d+b|instruct|it|free|latest|\d{4,}|8k", w, re.I)]
+    return " ".join(w.upper() if re.fullmatch(r"\d+b|gpt|oss|glm", w, re.I) else w[:1].upper() + w[1:] for w in parts), _BY.get(provider, provider)
 
 
 class Pool:
@@ -229,6 +249,7 @@ class Pool:
 
     def one(self, mid: str, call: Callable):
         """One model, one try, remembered either way."""
+        _tell(mid, False)
         t = time.monotonic()
         try:
             out = call(self.client(mid))
@@ -236,6 +257,7 @@ class Pool:
             self.fail(mid, exc)
             raise
         self.ok(mid, time.monotonic() - t)
+        _tell(mid, True)
         return out
 
     def first(self, call: Callable):
@@ -253,11 +275,13 @@ class Pool:
         last: Exception | None = None
         for mid in self.order():
             t, said = time.monotonic(), False
+            _tell(mid, False)
             try:
                 for piece in call(self.client(mid)):
                     if not said:
                         said = True
                         self.ok(mid, time.monotonic() - t)
+                        _tell(mid, True)
                     yield piece
                 if said:
                     return

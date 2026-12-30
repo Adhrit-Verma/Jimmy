@@ -3607,3 +3607,33 @@ don't make sense", "other pages also too many text no animation", "add metrics t
   on the site's blue with a flat white window, so Jimmy is the one dark, round thing there too.
 - **Headless Edge stops drawing** after a few navigations in one tab, and whenever it thinks nothing moves: half-faded cards. A
   fresh tab per picture and one unseen moving pixel fixed it.
+
+---
+
+## D96 — Context before storage: the second brain, places by your words, a quiet pill (2026-12-30, 2.9.1)
+
+**The owner's words:** the agent "is not understanding the context"; build "a second brain system … instead of normal SQL"; the map is "not even
+trying to understand my word"; cards are useless and cover the screen; the "is slow" message is weird; status is hard to find;
+no one will make an account for traffic.
+
+- **The decision log said it wasn't the storage.** Requests failed because of what the model was given: the map's tools weren't
+  offered for some phrasings, the copied text and the open page weren't in the context, the conversation held only words from three
+  minutes, and nothing stopped it asking the same question of the same screen 25 times. So SQLite (encrypted, searchable) stays and what
+  is *brought to* a request changed: `<page>`, `<clipboard>` (only when copying is mentioned), `<memory>`, `<conversation>` with what was done, `<now>`.
+- **The second brain is a recall layer** (`jimmy/brain.py`, ~100 lines, no new store or service). Ideas from the open projects, none
+  installed: Graphiti/Zep (a new fact replaces the old one), Mem0 (short facts, not transcripts), Letta (memory placed in the
+  prompt, not left to be asked for). Rare words and sound pick the notes, then one step along what they share. No model call, no
+  embedding: it runs on every request. Rejected: a graph database or a vector server (a second store to encrypt, back up and forget from).
+- **A loop guard** (`_again`): the second identical look is told so, the third ends the request and says what couldn't be found.
+- **Places are scored against the words** and only a good match is taken; before, an address the map lacked became some other building.
+  Now: own places by name and sound, links, coordinates, plus codes, old city names, a shorter address with what was dropped said aloud, and
+  Overture Maps' open places read by HTTP range (4.4 MB for a city, cached in RAM). `tests/eval_maps.py`: 25 of 26 famous places.
+- **Traffic without an account:** "with traffic" opens Google Maps in the user's own browser and reads the time off the page, once, as a person
+  would. Rejected: scraping Google from code; a shared key on our Worker (routes would pass our server; the owner can still choose it).
+- **The pill says it.** A result is a line on the pill, not read aloud if it only repeats what you saw; a question has Yes and No there. The
+  panel is for long answers, 340 px, on the side the mouse isn't on, gone when it has been read. Follow up and mute are gone.
+- **Who is asked** shows at once (`pool.watch`), flips when another is asked, and the one that answered is named in grey.
+- **Crash log:** a closed pipe made `console.log` throw inside the crash handler, for ever: 660 MB. EPIPE is ignored, repeats are written once, 1 MB is the most.
+
+**Measured (Gemini 3.5 Flash-Lite, live):** tool picks 23 of 26 (two tool descriptions made clearer after that: two of the three misses
+then right, the third looks at the window list first); whole tasks 8 of 8 in 68 s; the map 25 of 26 in about 50 s.

@@ -182,7 +182,7 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
 <tr>
   <td><b>Places and trips</b></td>
   <td><i>"my home is in Indiranagar, Bengaluru"</i> · <i>"how far is the airport?"</i> · <i>"how's the traffic to the office?"</i> · <i>"find a pharmacy near me"</i> · <i>"plan 2 days in Jaipur, I like history"</i> · <i>"will it rain tomorrow?"</i></td>
-  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them. Times are without traffic until you add your own free TomTom key in Settings → <b>Map</b>.</td>
+  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them. "With traffic" opens Google Maps in your browser and reads you its time; with your own free TomTom key (Settings → <b>Map</b>) no browser is needed. Save more places the same way: <i>"my gym is in Bani Park, Jaipur"</i>, <i>"use the address I copied as my office"</i>, <i>"this is my college"</i> with it open in Google Maps.</td>
 </tr>
 <tr>
   <td><b>Booking</b></td>
@@ -232,7 +232,9 @@ or says plainly that it can't. Say *"stop"* to end a task that's running; if the
 | Privacy curtain | Draws itself when you walk away. By hand: **Ctrl + Alt + L** |
 | Set or clear a focus | Hover the pill → **Focus** / **Unfocus**, or say *"Jimmy, focus on …"* |
 | Let the curtain know you | *"Jimmy, remember my face"*, then follow the on-screen guide (~20 s) |
-| Copy or follow up an answer | **Copy** / **Follow up** under the answer |
+| Copy an answer | The copy button under it. To follow up, just say it |
+| Is it listening, which model, how busy? | Hover the pill → **Status**, or "show status" |
+| Teach it your words | *"the studio means my office"* |
 | Silence an answer | The speaker button on the answer panel |
 | Dismiss a card | Hover it and click **×**. Jimmy then stays quiet for 30 minutes |
 | Quit cleanly | Hover the pill → **Quit**, or **Ctrl + C** in the terminal |

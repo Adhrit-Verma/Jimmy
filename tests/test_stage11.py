@@ -77,7 +77,7 @@ def test_single_actions_ask_each_time_and_risky_always():
     llm = Script(call("click", id=3), call("done", summary="Pressed."))
     ag = Agent(llm, env(did))
     out = ag.start("press search")
-    assert out.kind == "await" and out.say == "Press “Search”? Say yes." and ("cursor", "click", "Search") in did
+    assert out.kind == "await" and out.say == "Press “Search”?" and ("cursor", "click", "Search") in did
     assert not [d for d in did if d[0] == "perform"], "nothing pressed before the yes"
     out = ag.answer(True)
     # D45: a lone action ends with what it did; the model gets no further turn
@@ -86,7 +86,7 @@ def test_single_actions_ask_each_time_and_risky_always():
     ag = Agent(Script(call("plan", steps=["delete the account"]), call("click", id=4)), env(did))
     ag.start("delete my account")
     out = ag.answer(True)                                    # the plan is approved...
-    assert out.kind == "await" and "Careful" in out.say, "...but 'Delete account' still asks on its own"
+    assert out.kind == "await" and "can't be undone" in out.say, "...but 'Delete account' still asks on its own"
     assert ag.answer(False).say == "Okay, I won't." and not [d for d in did if d[0] == "perform"]
     print("ok  without a plan each action asks; anything risky asks even inside an approved plan")
 

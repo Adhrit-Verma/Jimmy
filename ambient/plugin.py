@@ -84,6 +84,8 @@ def clock_range(q: str) -> tuple[int, int, str] | None:
 
 
 def _named_day(q: str, now: datetime, midnight: datetime) -> tuple[datetime, datetime, str] | None:
+    if re.search(r"\bday before yesterday\b", q):
+        return midnight - timedelta(days=2), midnight - timedelta(days=1), "the day before yesterday"
     if "yesterday" in q:
         return midnight - timedelta(days=1), midnight, "yesterday"
     if "this morning" in q:

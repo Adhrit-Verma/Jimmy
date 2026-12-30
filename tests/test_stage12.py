@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import said  # noqa: E402  (tests/said.py: what was said or shown)
 import ambient.agent as agent_mod  # noqa: E402
 import ambient.ask as ask_mod  # noqa: E402
 from ambient import act  # noqa: E402
@@ -81,10 +82,11 @@ class FakeJimmy:
 
 
 def asker(llm=None, clock=None, **acts):
-    events, spoken, traces = [], [], []
+    events, traces = [], []
+    publish, add, spoken = said.log(events)
     clock = clock or [NOW]
     ask_mod.now_ms = lambda: clock[0]
-    a = ask_mod.Asker(Store(":memory:"), events.append, speak=spoken.append, jimmy=FakeJimmy(llm or Script()),
+    a = ask_mod.Asker(Store(":memory:"), publish, speak=add, jimmy=FakeJimmy(llm or Script()),
                       actions={"state": lambda: {}, "trace": traces.append, **acts})
 
     def say(text, ts_start=None, ts_end=None):
@@ -187,13 +189,14 @@ def test_p0_3_a_slow_model_is_said_and_the_fallback_tried():
     try:
         slow, steps = [], []
         llm = Slow(5, 0.05)                              # the primary hangs; the fallback is quick
-        ag = Agent(llm, env([], slow=lambda: slow.append(1), step=steps.append))
+        ag = Agent(llm, env([], model=lambda m, used: slow.append((m, used)), step=steps.append))
         out = ag.start("what's on this page")
-        assert out.say == "from backup-model" and llm.calls == [None, "backup-model"] and not slow
+        assert out.say == "from backup-model" and llm.calls == [None, "backup-model"]
+        assert slow[-1] == ("backup-model", True) and [m for m, used in slow if not used][-1] == "backup-model", slow   # D96: who is asked, who answered
         llm = Slow(0.7, 5)                               # both slow; the primary answers at last
-        ag = Agent(llm, env([], slow=lambda: slow.append(1)))
+        ag = Agent(llm, env([]))
         out = ag.start("what's on this page")
-        assert out.say == "from primary" and slow == [1], "past both limits the user hears it's slow"
+        assert out.say == "from primary", "both are slow: the first to answer wins"
         llm = Slow(5, 5)                                 # nothing answers: the step gives up, with words
         agent_mod.SLOW_GIVE_UP_S = 0.6
         try:
@@ -262,7 +265,7 @@ def test_p1_1_a_feature_inside_a_plan_goes_on():
     # ...and through the real Asker, the feature is the same code a spoken scroll runs
     a, say, events, spoken, traces = asker()
     assert a._feature("scroll", {"dir": "down"}) == "Scrolling down"
-    assert {"type": "ui", "action": "scroll", "dir": "down"} in events and not spoken
+    assert {"type": "ui", "action": "scroll", "dir": "down"} in events
     assert a._feature("draft", {}) is None, "a draft needs the answer flow: the plan hands back"
     print("ok  P1-1: Jimmy's own feature inside an approved plan runs, and the plan goes on")
 
@@ -357,7 +360,7 @@ def test_p1_6_windows_minimize_never_closes():
     llm = Script(call("window_state", name="VS Code", state="minimize"), call("done", summary="Minimized."))
     ag = Agent(llm, env(did, window_state=lambda n, s: did.append(("state", n, s)) or f"{s.capitalize()}d {n}."))
     out = ag.start("minimize the vs code")
-    assert out.kind == "await" and out.say == "Minimize VS Code? Say yes.", out.say
+    assert out.kind == "await" and out.say == "Minimize VS Code?", out.say
     out = ag.answer(True)
     assert ("state", "VS Code", "minimize") in did and not [d for d in did if d[0] == "close_app"]
     assert out.say == "Minimized VS Code.", "a lone action ends with what it did"

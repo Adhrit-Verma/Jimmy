@@ -47,7 +47,7 @@ evidence panel and a spoken answer, with no typing needed. Stage 3 (trigger gate
 list, blind-judged (D19–D22). Stage 4 is the Electron overlay (D23). Stage 5 is hybrid
 keyword + meaning recall and a timeline window (D24). Remaining work lives in
 `SCOPE.md` → Possible future changes. **D92: direct tools (close, volume, player,
-files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line.** The Jimmy core
+files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line. D96 (2.9.1): the context a request brings with it, the second brain, places by the user's words, results on the pill.** The Jimmy core
 (the one LLM client, memory, the plugin seam) lives in `jimmy/`, and the ambient
 layer is its first plugin (D14, D16). See `TIMELINE.md`.
 
@@ -136,7 +136,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage20.py  # 4 checks: D70 the camera given away, patch updates
 .\.venv\Scripts\python.exe tests\test_stage21.py  # 3 checks: D71 idle-only camera, live webcam switch
 .\.venv\Scripts\python.exe tests\test_stage22.py  # 6 checks: D71 own windows, desktop, no eye contact before calibration, jumbled lines, camera/help by voice, LLM.health, card detail, takeaway
-.\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|slow
+.\node_modules\electron\dist\electron.exe . --demo --timeline --insights|--settings|--helpview [--snap-end] --snapshot x.png   # D71: tabs on invented data; --demo-ui dock-error|menu|model|question
 .\.venv\Scripts\python.exe tests\test_stage23.py  # 4 checks: D72 opt-in stats carry no text, start-with-Windows both ways, main-process errors logged
 .\.venv\Scripts\python.exe tests\test_stage24.py  # 6 checks: D73 startup entry name, name-only while curtained, quiet in games, Send now, report, Jim/Gym
 .\.venv\Scripts\python.exe tests\test_stage25.py  # 12 checks: D76 control state, several-part requests, `done` checked; D77 no-model path, playing checked, newest needs evidence, bot check, local last
@@ -147,6 +147,8 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
 .\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
 .\.venv\Scripts\python.exe tests\test_stage32.py  # 18 checks: D92 direct tools, D93 traffic, the map on mocks, never pays, deadlines, readable lines, pointing
+.\.venv\Scripts\python.exe tests\test_stage33.py  # 11 checks: D96 the loop guard, context, the second brain, places by your words, traffic page, quiet pill, crash log
+.\.venv\Scripts\python.exe -u tests\eval_maps.py  # D96, live: 26 famous places as people say them (~1 min)
 .\.venv\Scripts\python.exe -u tests\eval_picks.py # D92, live: 26 requests, which tool first (~1 min; most need no model)
 .\node_modules\electron\dist\electron.exe . --demo --timeline --map[=directions|find_place|plan_trip] | --find --snapshot x.png   # D92 on invented data
 node tests\hover.cjs   # D90: hovering and pressing the pill, every frame (after `npx vite build` in overlay)
@@ -248,6 +250,9 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/desk.py` | D92: errands with a direct way in Windows: close windows, an app's volume, the player, find and open files. |
 | `jimmy/maps.py` | D92: the map services (places, routes, sights, weather, booking links; a backup each), home and trips encrypted in `trips.bin`. The only other HTTP user beside `llm.py` and `tts.py`. |
 | `overlay/src/NewsArt.jsx` | D93: the scenes What's new plays; an item in `whatsnew.json` names one with `art`. |
+| `jimmy/brain.py` | D96: the second brain: which kept notes a request needs (rare words, sound, one step along what they share), and `teach` for the user's own words. No model, no new store. |
+| `jimmy/overture.py` | D96: places by name and sound from Overture's public PMTiles file; the bytes come from `maps._bytes`. |
+| `tests/test_stage33.py`, `tests/eval_maps.py`, `tests/said.py` | D96 checks, offline and live; `said.log` collects what Jimmy said *or* showed. |
 | `ambient/atlas.py` | D92: what the agent and the Map tab ask of the map, and the sentences about it, written in code. |
 | `overlay/src/Map.jsx`, `MapCanvas.jsx`, `mvt.js` | D92: the Map tab, the canvas map, the vector tile decoder. Tiles come through `main.cjs` (`tile`). |
 | `tests/test_stage32.py`, `tests/eval_picks.py` | D92 checks: offline, and the live tool picks. `tests/eval/demo_map.json` + `demo_page.png` are the demo's invented data. |
@@ -709,6 +714,11 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **`direct.whole` patterns match whole sentences** (D92): a new one needs its negatives in stage 32. A lazy place group swallows
   "for two nights" and "and then…"; the word check after the match is what stops it.
 - **TomTom's key is in the address** (D93): never print a request or an httpx error from `maps.py`; `traffic()` returns None instead.
+- **A quiet result isn't spoken** (D96): it's a `toast` on the pill, a question a `confirm`. Tests collect both with `tests/said.py`; `answer_start` only for long text, cards and choices.
+- **`maps.position()` is this PC's real place** (D96): every map test sets `maps.position = lambda: None`. Never put a real address, home or request of the user's in a test or a live eval.
+- **Context blocks go after `<screen>`** (D96), and `<clipboard>` only when the request mentions copying: it goes to the model that answers.
+- **Take only matches scored ≥ `maps.GOOD`** (D96); anything lower is offered by name. The first word must match: Jal Mahal isn't "Hava Mahal".
+- **Never `console.log` unguarded in a crash handler** (D96): a closed pipe looped to a 660 MB crash.log.
 - **Free map services go down** (D92, Photon on 2026-12-30): call them through `maps._first`, never `_get` alone.
 - **`desk.find_windows` must not return Jimmy's own windows**, and closing the desktop (Progman) asks to shut the PC down.
 - **AnimatePresence `popLayout` anchors the leaving element left**: in the pill use `anchorX="right"`, or its Quit slides under the mouse.

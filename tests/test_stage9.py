@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import said  # noqa: E402  (tests/said.py: what was said or shown)
 from ambient import config  # noqa: E402
 from ambient.presence import Follow, Gaze, Presence, Tracker, irises, mouth_of  # noqa: E402
 from test_face import row  # noqa: E402
@@ -259,9 +260,10 @@ class _Jim:
 
 
 def asker(**acts):
-    events, spoken, clock = [], [], [NOW]
+    events, clock = [], [NOW]
+    publish, add, spoken = said.log(events)
     ask_mod.now_ms = lambda: clock[0]
-    a = ask_mod.Asker(Store(":memory:"), events.append, speak=spoken.append, jimmy=_Jim(),
+    a = ask_mod.Asker(Store(":memory:"), publish, speak=add, jimmy=_Jim(),
                       actions={"state": lambda: {}, **acts})
 
     def hear(text, t0=None):

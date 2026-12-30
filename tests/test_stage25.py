@@ -151,7 +151,7 @@ def test_d77_plain_requests_need_no_model():
         assert w.did == [("Dark mode", "on")] and "Done so far" in llm.seen[0][-1]["content"], "the rest goes to the model"
         w = world(c)
         out = Agent(Script(), w.env).start("press delete all")
-        assert out.kind == "await" and "Careful" in out.say and not w.did, "code's own calls pass the same policy"
+        assert out.kind == "await" and "can't be undone" in out.say and not w.did, "code's own calls pass the same policy"
         w = world(c)
         out = Agent(Script(call("reply", text="No app.")), w.env).start("open a result for me")
         assert out.say == "No app." and not w.did, "only an app's exact name opens one"
@@ -235,7 +235,7 @@ def test_d78_one_question_per_task_the_working_twin_and_real_typing():
     ag = Agent(Script(*[call("click", id=i + 1, name=n) for i, n in enumerate(("Three", "Plus", "Four", "Equals"))],
                       *[call("done", summary="7")] * 2), w.env)
     out = ag.start("open the calculator window, work out the sum, then tell me")
-    assert out.kind == "await" and "do the rest on my own" in out.say and not w.did, out
+    assert out.kind == "await" and "the rest after it" in out.say and not w.did, out
     out = ag.answer(True)
     assert [d[0] for d in w.did] == ["Three", "Plus", "Four", "Equals"] and out.kind == "done", ("one yes, four keys", w.did, out)
     w = world([T("Video", "TextControl"), T("Other", y=50)])

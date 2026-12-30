@@ -109,9 +109,18 @@ _BY = r"(?:\s+(?:by|on)\s+(?P<by>car|bike|bicycle|cycle|foot|walking))?"
 _HERE = r"(?:near\s?by|near (?:me|here|my (?:home|place|house))|around(?: here| me)?|close by|close to me|here)"
 _NOT_A_PLACE = re.compile(r"\b(?:my|this|that|these|it|file|folder|page|tab|window|screen|document|email|chat|video|code|project|deadline|"
                           r"meeting|week|month|year|christmas|days?|timeline|history|memory|settings)\b", re.I)
+_PLACE_OF_MINE = r"(?P<name>home|house|office|work|workplace|gym|college|school|hostel|shop)(?: address| location| place)?"
+_POINTED = re.compile(r"^(?:copied|clipboard|this|here|(?:my |the )?(?:current )?location)$", re.I)       # the map knows what these are (atlas._meant)
 _WHOLE = tuple((tool, re.compile(rx + r"$", re.I)) for tool, rx in (
+    # D96: "paste the text I copied in the clipboard and use it as my home"
+    ("set_home", r"(?:[\w' ]+ )?(?P<place>copied|clipboard)\b[\w' ,]*? (?:as|to be|for) (?:my|the) " + _PLACE_OF_MINE),
+    ("set_home", r"(?:set|save|change|make|update|use) my " + _PLACE_OF_MINE + r" (?:to|as|from|with|using) (?:[\w' ]+ )?(?P<place>copied|clipboard)\b[\w' ]*"),
+    ("set_home", r"(?:set|save|use|keep|make|mark) (?P<place>this|here|(?:my |the )?(?:current )?location)(?: (?:place|page|address))? (?:as|to be) my " + _PLACE_OF_MINE),
+    ("set_home", r"(?P<place>this|here)(?: (?:place|page|address))? is my " + _PLACE_OF_MINE),
+    ("directions", r"from (?P<from>.+?) (?:to|till|until) (?P<to>.+?),? how (?:long|far|much time|many (?:minutes|hours|kilometers|km))(?: (?:is it|does it take|will it take|would it take|to (?:go|get|reach)|it takes))?(?: (?P<traffic>(?:with|in) (?:the )?(?:live |current )?traffic))?" + _BY),
+    ("directions", r"how (?:long|far)(?: (?:is it|does it take|will it take|would it take|is))? (?:to )?(?!(?:to|get|go|drive|walk|cycle|bike|reach|travel|does|will|would) )(?P<to>.+?)(?: from (?P<from>.+?))? (?P<traffic>(?:with|in) (?:the )?(?:live |current )?traffic)(?: (?:right )?now)?"),
     ("directions", r"how far(?: away)? is (?:it to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
-    ("directions", r"how long (?:does|would|will|to) (?:it )?(?:take )?(?:me )?to (?P<go>get|go|drive|walk|cycle|bike|reach|travel) (?:to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
+    ("directions", r"how long (?:does|would|will|to) (?:it )?(?:take )?(?:me )?to (?P<go>get|go|drive|walk|cycle|bike|reach|travel) (?:to )?(?P<to>.+?)(?: from (?P<from>.+?))?(?: (?P<traffic>(?:with|in) (?:the )?(?:live |current )?traffic))?" + _BY),
     ("directions", r"(?:how (?:do|can|should) i (?:get|go) to|(?:show me |get me |give me )?(?:the )?(?:directions?|route|way) to) (?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
     ("directions", r"(?:how(?:'s| is)|what(?:'s| is)|check|show me|is there(?: any| much| a lot of)?) (?P<traffic>(?:the )?traffic)(?: like)? (?:to|on the way to|going to|towards) (?P<to>.+?)(?: from (?P<from>.+?))?(?: (?:right )?now)?"),
     ("find_place", r"(?:find|show|look for|search for|is there|are there|where(?:'s| is| are))(?: me)? (?:(?:a|an|any|some|the)\s+)?(?:(?:good|nice|nearest|closest|best|cheap)\s+)*"
@@ -124,30 +133,33 @@ _WHOLE = tuple((tool, re.compile(rx + r"$", re.I)) for tool, rx in (
     ("plan_trip", r"(?:plan|make|create)(?: me)? (?:a |my )?(?:trip|tour|itinerary) (?:to|in|for) (?P<where>[a-z' .-]{3,40}?) for (?P<days>\d|one|two|three|four|five|six|seven) days?(?: (?:from|starting) (?P<start>" + _DAY + r"))?"),
     ("book", r"(?:book|reserve|get|find|i (?:need|want))(?: me)? (?:a |an |some )?(?P<what>flight|hotel|hotel room|bus|train|cab|taxi|uber)(?: tickets?)?s?"
              r"(?: from (?P<from>[a-z' .-]{3,40}?))?(?: (?:to|in|at|near) (?P<to>[a-z' ,.-]{3,40}?))?(?: (?P<date>" + _DAY + r"))?"),
-    ("set_home", r"(?:my home is|set my home to|my house is|i live)(?: in| at)? (?P<place>.+)"),
+    ("set_home", r"(?:my (?P<name>home|house) is|(?:set|save|change) my " + _PLACE_OF_MINE.replace("<name>", "<name2>") + r" (?:to|as|is))(?: in| at)? (?P<place>.+)"),
+    ("set_home", r"my " + _PLACE_OF_MINE + r" is (?:in|at|on) (?P<place>.+)"),
+    ("set_home", r"i live(?: in| at)? (?P<place>.+)"),
     ("find_files", r"(?:find|where(?:'s| is)|look for|search for)(?: me)? (?:my|the) (?P<what>[\w' -]{2,40}? (?:file|document|pdf|spreadsheet|presentation|folder))"),
 ))
 
 
 def whole(request: str) -> tuple[str, dict] | None:
     """(tool, arguments) for a request that is one plain question or errand of this kind."""
+    from jimmy import maps
     text = re.sub(r"^(?:(?:please|also|now|hey|ok|okay|so|jimmy|can you|could you|will you)[\s,]+)+", "", request.strip(), flags=re.I)
     text = re.sub(r"[\s,]*(?:please|for me)?[\s.?!]*$", "", text, flags=re.I)
     for tool, rx in _WHOLE:
         if not (m := rx.match(text)):
             continue
-        a = {k: v.strip(" ,.") for k, v in m.groupdict().items() if v}
+        a = {k.rstrip("2"): v.strip(" ,.") for k, v in m.groupdict().items() if v}
         by = {"walk": "walk", "walking": "walk", "foot": "walk", "cycle": "bicycle", "bike": "bicycle", "bicycle": "bicycle"}
         if tool == "directions":
             a["by"] = by.get((a.get("by") or a.pop("go", "")).lower(), "car")
             a.pop("go", None)
-            if re.fullmatch(r"(?:here|home|my (?:home|house|place))", a.get("from", ""), re.I):
-                a.pop("from")
+            if maps._HERE.match(a.get("from", "")):
+                a.pop("from", None)
         if tool == "find_place" and a.pop("here", "here").lower() == "here":
-            from jimmy import maps
             if not maps.kind_of(a["query"]):                  # "is there a problem here": only kinds of place, unless "near me"
                 return None
-        if any(_NOT_A_PLACE.search(a.get(k, "")) or re.search(r"\b(?:and|then|for|from|with|nights?)\b", a.get(k, ""), re.I)
+        known = lambda v: _POINTED.match(v) or maps._MINE.match(re.sub(r"^my ", "", v, flags=re.I))  # noqa: E731
+        if any(not known(a.get(k, "")) and _NOT_A_PLACE.search(a.get(k, "")) or re.search(r"\b(?:and|then|for|from|with|nights?)\b", a.get(k, ""), re.I)
                for k in ("to", "from", "query", "near", "where", "place")):
             return None                                      # more was said than this pattern holds
         if "days" in a:

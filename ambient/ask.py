@@ -21,6 +21,7 @@ import queue
 import re
 import threading
 import time
+from collections import deque
 from concurrent.futures import CancelledError, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Callable
@@ -87,7 +88,16 @@ def for_jimmy(text: str) -> bool:
 # D71: a line taken without the name that rambles or repeats itself is the room (a video,
 # a call through the speakers, Whisper looping), not a request to Jimmy.
 UNNAMED_MAX_WORDS = 25
-SLOW_TOAST_S = 8.0          # D71: a request still running this long shows "Still working: <model> is slow…"
+# D96: what you can see happen needs no voice: the pill says it, for a moment. Failures and questions are spoken.
+SILENT = {"open", "close_ui", "resume", "focus", "unfocus", "curtain", "uncurtain", "copy_screen", "open_app", "open_url", "help", "no", "yes",
+          "volume", "camera_use", "timer", "untimer", "bin", "show_status"}
+_TROUBLE = re.compile(r"\?|\b(?:can'?t|couldn'?t|don'?t|didn'?t|nothing|isn'?t|no|not|only)\b", re.I)
+RECENT_MIN = 15             # how long a request stays something "it" and "again" can mean
+PILL_CHARS = 110            # the longest line the pill holds; anything longer opens the answer
+_INFO = re.compile(r"^(?:what|how|which|who|whom|when|where|why|is|are|am|was|were|do|does|did|will|would|should|has|have)\b|"
+                   r"\b(?:tell me|find out|let me know|read (?:it|me|out))\b", re.I)
+_ON = re.compile(r"^(?:and|also|then|but|what about|how about|instead|actually|the other|another|not (?:that|this)|no,|i mean|i meant|make it|same|"
+                 r"aur|phir|nahi)\b", re.I)
 
 
 def _jumbled(words: list[str]) -> bool:
@@ -195,8 +205,11 @@ _CMD = (
                            r"i'?m done (?:with|focusing on)\s+.+)\W*$", re.I)),
     ("focus", re.compile(r"^(?:(?:i (?:want|need) to|let me|let'?s|help me)\s+)?"
                          r"(?:focus on|set (?:my )?focus(?: to)?|my focus is)\s+(.{3,}?)\W*$", re.I)),
-    ("hush", re.compile(r"^(?:stop|stop talking|shush|hush|quiet|be quiet|shut up|enough|never ?mind|cancel|"
-                        r"that'?s all)\W*$", re.I)),
+    ("hush", re.compile(r"^(?:(?:just|please|oh|okay|ok|no|now)[\s,]+)*(?:stop|stop (?:talking|it|that)|shush|hush|quiet|be quiet|shut (?:up|it)|"
+                        r"enough|never ?mind|cancel|that'?s all|leave it|leave me alone)(?:[\s,]+(?:please|jimmy|now|already))*\W*$", re.I)),
+    # D96: straight through Windows, after one yes. Before "forget", which reads "delete ...".
+    ("bin", re.compile(r"^(?:empty|clear|clean|delete|remove|erase|wipe)(?: out| up)?\s+(?:(?:everything|all|all (?:the |my )?(?:files|items|things|stuff))\s+)?"
+                       r"(?:(?:in|from|inside|of)\s+)?(?:the\s+|my\s+)?(?:re-?\s?cycl\w*\s+bin|recycler|trash(?:\s?(?:can|bin))?|dust\s?bin|bin)\W*$", re.I)),
     # D32: reminders, and answers to what Jimmy offered ("Focus on the deck?").
     ("remind", re.compile(r"^(?:please\s+)?remind me\b.+|^(?:set|add|create|make|put)\s+(?:up\s+)?(?:a\s+|an\s+)?"
                           r"(?:new\s+)?reminder\b.*", re.I)),
@@ -1043,6 +1056,7 @@ class Asker:
         self._lock = threading.Lock()
         self.listen_until = 0
         self._n = 0
+        self.log: deque[dict] = deque(maxlen=8)        # D96: the last requests, what was done, what came back; in memory only
         self.turns: list[dict] = []        # this conversation: {q, a, mode, query, ts}
         self.session = ""
         self.pending: dict | None = None   # D28: a question Jimmy asked back, awaiting a reply
@@ -1078,10 +1092,12 @@ class Asker:
                 ev = {**ev, "text": text}
         elif kind in ("toast", "answer_end") and isinstance(ev.get("text"), str):
             ev = {**ev, "text": ev["text"].strip()}
-        if kind in ("toast", "answer_end") and ev.get("text"):
+            if by := getattr(self._tl, "by", None):
+                ev["model"] = by
+        if kind in ("toast", "answer_end", "confirm") and ev.get("text"):
             self._trace["said"] = str(ev["text"])[:300]
         capture = getattr(self._tl, "capture", None)
-        if capture is not None and kind in ("toast", "answer_end") and ev.get("text"):
+        if capture is not None and kind in ("toast", "answer_end", "confirm") and ev.get("text"):
             capture.append(ev["text"])
         self._publish_raw(ev)
 
@@ -1214,7 +1230,8 @@ class Asker:
         if _HINDI.search(text) and len(words) > 3 and not for_jimmy(text):
             return None, ("didn't sound like a request" if looking else None)
         # D40: a follow-up works on a call too: you were just talking to Jimmy.
-        if (self._open(self.followup_until, t0) and (len(words) >= 2 or command(text) or nav(text))
+        # D96: ...and it has to sound like one: with the window open, the room's talk became requests.
+        if (self._open(self.followup_until, t0) and (for_jimmy(text) or command(text) or nav(text) or (len(words) >= 2 and _ON.match(text)))
                 and act.get("facing", lambda a, b: None)(t0, t1) is not False):
             return "follow-up", None
         if not looking or not act.get("eyes_on", lambda: config.EYE_CONTACT_ASKS)():
@@ -1243,6 +1260,9 @@ class Asker:
             self.followup_until = self.armed_at = 0
             return
         self.armed_at = now_ms()
+        if self._tl.__dict__.pop("quiet", False):         # D96: done without a word: a short window, and no "go on…" on the pill
+            self.followup_until = now_ms() + config.FOLLOWUP_S * 600
+            return
         voice = self.actions.get("voice_on", lambda: bool(self.speak))()
         # Speaking: the window opens when the voice ends (an answer is <= ~15 s aloud).
         self.followup_until = now_ms() + int((config.FOLLOWUP_S + (30 if voice else 0)) * 1000)
@@ -1280,6 +1300,8 @@ class Asker:
                 self.actions["forget_memory"](m["id"])
             self._changed()
             return "Forgotten. I keep nothing you told me now."
+        if o["kind"] == "bin":                                               # D96
+            return "Recycle Bin emptied." if self.actions["empty_bin"]() else "Windows couldn't empty the Recycle Bin."
         if o["kind"] == "agent":                                             # D42: go on with the task
             q, src, aid = getattr(self, "_agent_ctx", ("", "voice", "agent"))
             self.publish({"type": "answer_close"})           # D78: answered: its card leaves the app it covered
@@ -1514,7 +1536,7 @@ class Asker:
             what = f"{n['frames']:,} screenshots" + (f" and {n['speech']:,} lines heard" if n["speech"] else "")
             self.make_offer("forget", (since, until, label), bare=True)
             when = "everything I've captured" if label == "everything" else label
-            return f"Delete {what} from {when}, {n['bytes'] / 1e6:,.0f} MB? It can't be undone. Say yes."
+            return f"Delete {what} from {when}, {n['bytes'] / 1e6:,.0f} MB? It can't be undone."
         if kind == "lastdid":
             # This request's own trace is written when it ends: the newest saved one is the last.
             past = [t for t in act.get("traces", lambda n: [])(3) if (t.get("heard") or "").strip()][:1]
@@ -1524,6 +1546,14 @@ class Asker:
             did = ", then ".join(st["tool"].replace("_", " ") for st in t.get("steps") or []) or t.get("route") or "?"
             return f"You said \u201c{t['heard']}\u201d. I took it as {did}" + \
                 (f", and said: {t['said']}" if t.get("said") else ".")
+        if kind == "bin":
+            if "bin_size" not in act:
+                return "I can't do that from here."
+            n, size = act["bin_size"]()
+            if not n:
+                return "The Recycle Bin is already empty."
+            self.make_offer("bin", None, bare=True)
+            return f"Empty the Recycle Bin? {n:,} item{'s' * (n != 1)}, {f'{size / 1e9:.1f} GB' if size >= 1e9 else f'{max(1, size // 10**6):,} MB'}."
         if kind == "calibrate":
             return act["calibrate"]() if "calibrate" in act else "The webcam is switched off in config (PRESENCE)."
         if kind == "notcall":
@@ -1705,7 +1735,10 @@ class Asker:
                 "screen_text": act.get("screen_text", lambda: ""),        # D51: OCR, no controls
                 "recipes": act.get("recipes", lambda app, q: ""),         # D51: what worked before
                 "learned": act.get("learned", lambda app, q, steps: None),
-                "step": self._agent_step, "slow": self._agent_slow, "feature": self._feature,
+                "step": self._agent_step, "feature": self._feature, "model": self._model,
+                # D96: what a request may point at: the copied text, the page, what the user told Jimmy
+                "clipboard": act.get("clipboard", lambda: ""), "page": act.get("page", lambda: ""),
+                "recall": act.get("recall", lambda q: []), "learn": act.get("learn", lambda w, m: ""),
                 "steps": self._agent_steps, "doing": self._agent_doing})        # D55, D57
         return self.agent
 
@@ -1726,12 +1759,14 @@ class Asker:
         if text:
             self.publish({"type": "toast", "text": text, "icon": "act"})
 
-    def _agent_slow(self) -> None:
-        line = "The model is slow right now. Still trying…"
-        print(f"[agent] {line}")
-        self.publish({"type": "toast", "text": line, "icon": "thinking"})
-        if self._trace.get("via") not in ("", "typed") and self.speak:
-            self.speak("The model is slow right now, still trying.")
+    def _model(self, mid: str, answered: bool) -> None:
+        """D96: who is asked (the pill shows it at once) and who answered (a hint beside the answer)."""
+        from jimmy.pool import label
+        name, by = label(mid)
+        if answered:
+            self._tl.by = name
+        else:
+            self._publish_raw({"type": "model", "name": name, "by": by})
 
     def _feature(self, action: str, args: dict) -> str | None:
         """D45: one of Jimmy's own features, run now for the agent inside a plan; returns
@@ -1772,15 +1807,21 @@ class Asker:
                 said = "I couldn't do that."
             self._say(said, question, source, aid)
             return None
-        self._say(out.say or "Okay.", question, source, aid, awaiting=out.kind == "await")
-        self._card(out, aid)
+        said, awaiting = out.say or "Okay.", out.kind == "await"
+        steps = [s["tool"] for s in self._trace["steps"] if s["tool"] not in ("done", "reply")]
+        did = out.kind == "done" and bool(steps) and not _INFO.search(polite(question)) and not _TROUBLE.search(said)
+        if out.data.get("choices") or out.data.get("ui") or (len(said) > PILL_CHARS and not awaiting and not did):
+            self._say(said, question, source, aid, awaiting=awaiting)
+            self._card(out, aid)
+        else:                                       # D96: the pill says it; no card over what you're doing
+            self._steps_card = getattr(self, "_steps_card", None) if awaiting else None
+            self._short(said, "done" if did else "say", question, source, quiet=did,
+                        ask="answer" if out.data.get("ask") else "yes" if awaiting else "")
         if out.kind == "await":
             if out.data.get("ask"):
                 self.listen_until = now_ms() + config.CLARIFY_WAIT_S * 1000
-                self.publish({"type": "listening", "prompt": "listening… your answer"})
             else:
                 self.make_offer("agent", None, bare=True, ttl_s=60)
-                self.publish({"type": "listening", "prompt": "say yes or no", "ms": 20_000})
         return None
 
     def _card(self, out, aid: str) -> None:
@@ -1795,7 +1836,7 @@ class Asker:
             elif out.data.get("plan"):
                 card = steps
             elif out.data.get("act"):
-                card = ui.confirm(out.say.replace(" Say yes.", ""), "")
+                card = ui.confirm(out.say, "")
         elif out.data.get("ui"):
             card = out.data["ui"]                          # validated in the agent (model=True)
         elif steps and steps["data"]["state"] in ("done", "failed", "stopped"):
@@ -1804,6 +1845,30 @@ class Asker:
             self._steps_card = None
         if card:
             self.publish({"type": "answer_ui", "id": aid, "ui": card})
+
+    def _short(self, said: str, icon: str, question: str, source: str, quiet: bool = False, ask: str = "") -> None:
+        """D96: one line on the pill, no card. Spoken unless it only repeats what you just saw happen.
+        `ask`: "yes" puts Yes and No beside it, "answer" waits for words."""
+        if ask:
+            self.publish({"type": "confirm", "text": said, "yes": ask == "yes"})
+        else:
+            self.publish({"type": "toast", "text": said if len(said) <= PILL_CHARS else said[:PILL_CHARS - 1].rsplit(" ", 1)[0] + "…", "icon": icon})
+            self._trace["said"] = said[:300]
+        self.turns.append({"q": question, "a": said, "mode": "chat", "query": question, "ts": now_ms()})
+        self._tl.quiet = quiet
+        if source == "voice" and self.speak and not quiet:
+            self.speak(said)
+
+    def _said(self, said: str, kind: str, source: str) -> None:
+        """What a command of Jimmy's own says: a question with Yes and No, or a line that is spoken only if it matters."""
+        asks = bool(self.offer and self.offer["bare"] and said.rstrip(".").count("?") and self.offer["until"] > now_ms())
+        if asks:
+            self.publish({"type": "confirm", "text": said, "yes": True})
+        else:
+            self.publish({"type": "toast", "text": said, "icon": kind})
+        self._tl.quiet = quiet = not asks and kind in SILENT and not _TROUBLE.search(said)
+        if source == "voice" and self.speak and kind != "hush" and not quiet:
+            self.speak(said)
 
     def _say(self, text: str, question: str, source: str, aid: str, awaiting: bool = False) -> None:
         """A short spoken line in the answer panel (the agent's replies, plans, questions)."""
@@ -1818,9 +1883,19 @@ class Asker:
             self.speak(text)
 
     def _convo_text(self) -> str:
-        now = now_ms()
-        return "\n".join(f"user: {t['q']}\njimmy: {str(t['a'])[:200]}" for t in self.turns[-3:]
-                         if now - t["ts"] < config.CONVO_S * 1000)
+        """D96: the last requests with what was done and what came back, so "use it", "no, the other one" and
+        "try again" have something to mean. It held only the words, and only for three minutes."""
+        now, out = now_ms(), []
+        for t in list(self.log)[-5:]:
+            ago = (now - t["ts"]) / 60_000
+            if ago > RECENT_MIN:
+                continue
+            out.append(f"user ({'just now' if ago < 1 else f'{ago:.0f} min ago'}): {t['q'][:200]}")
+            out += [f"  did {s['tool']}({', '.join(f'{k}={str(v)[:60]}' for k, v in (s.get('args') or {}).items())})"
+                    + (f" -> {' '.join(str(s.get('check') or s.get('result') or '').split())[:140]}" if s.get("check") or s.get("result") else "")
+                    for s in t["steps"][-4:] if s["tool"] not in ("done", "reply", "answer")]
+            out.append(f"jimmy: {t['said'][:200]}")
+        return "\n".join(out)
 
     def _search_text(self, query: str) -> str:
         items, label, _ = gather_evidence(self.store, query)
@@ -1850,7 +1925,7 @@ class Asker:
                 if not rs:
                     return "No reminders."
                 self.make_offer("unremind_all", None, bare=True)
-                return f"Delete all {len(rs)} reminders? Say yes."
+                return f"Delete all {len(rs)} reminders?"
             r = rs.get(rid)
             if not r:
                 return "Which reminder? I couldn't tell."
@@ -1902,7 +1977,7 @@ class Asker:
                 if not ms:
                     return "There's nothing to forget."
                 self.make_offer("forget_memories", None, bare=True)
-                return f"Forget all {len(ms)} things you told me? Say yes."
+                return f"Forget all {len(ms)} things you told me?"
             m = ms.get(rid)
             if not m:
                 return "Which one? I couldn't tell."
@@ -1945,12 +2020,10 @@ class Asker:
             said = (self.actions["point"](str(args.get("target") or ""), str(args["text"]) if tool == "type" else None)
                     if "point" in self.actions else "I can't do that from here.")
         if said is not None:
-            self.publish({"type": "toast", "text": said, "icon": tool})
+            self._said(said, tool, source)
             self.turns.append({"q": question, "a": said, "mode": "chat", "query": question, "ts": now_ms()})
-            if source == "voice" and self.speak:
-                self.speak(said)
             return True
-        cmd = {"close_ui": ("close_ui", None), "resume": ("resume", None), "unfocus": ("unfocus", None),
+        cmd = {"close_ui": ("close_ui", None), "empty_bin": ("bin", None), "resume": ("resume", None), "unfocus": ("unfocus", None),
                "copy_screen": ("copy_screen", None), "open_page": ("open_url", None),
                "remember_face": ("enrol", None), "forget_face": ("unenrol", None),
                "calibrate_eyes": ("calibrate", None),
@@ -1976,8 +2049,8 @@ class Asker:
         if tool == "focus" and not (cmd and cmd[1]):
             cmd = None
         if cmd:
-            said = self._do(cmd[0], cmd[1], question)
-            self.publish({"type": "toast", "text": said, "icon": cmd[0]})
+            self._said(self._do(cmd[0], cmd[1], question), cmd[0], source)
+            return True
         elif tool in ("scroll", "step", "close"):
             ev = ({"type": "ui", "action": "scroll", "dir": "up" if args.get("dir") == "up" else "down"}
                   if tool == "scroll" else {"type": "ui", "action": "close"} if tool == "close"
@@ -2067,7 +2140,7 @@ class Asker:
             else:
                 day = time.strftime("%a %d %b", time.strptime(ev["date"], "%Y-%m-%d"))
                 start = f" {ev['start']}" if ev["start"] else ""
-                text = f"Add \u201c{ev['title']}\u201d, {day}{start}? Say yes."
+                text = f"Add \u201c{ev['title']}\u201d, {day}{start}?"
                 self.make_offer("event", ev, bare=True)
                 self.publish({"type": "answer_evidence", "id": aid, "mode": mode, "evidence": items,
                               "window": "now", "terms": [], "days": [], "event": ev})
@@ -2087,6 +2160,8 @@ class Asker:
         self._trace = trace = {"ts": now_ms(), "heard": question, "via": via or source,
                                "route": "", "steps": [], "said": ""}
         t0 = time.monotonic()
+        from jimmy import pool
+        self._tl.by, self._tl.quiet, pool.watch.fn = None, False, self._model
         try:
             self._answer(question, source, force)
         except Exception as exc:
@@ -2102,6 +2177,8 @@ class Asker:
             except Exception:
                 pass
             self._tl.trace = None
+            self.log.append({"ts": now_ms(), "q": question, "said": trace["said"], "steps": trace["steps"]})
+            pool.watch.fn = None
             if source == "voice":
                 self._arm(question)             # D39: a conversation, not one question at a time
 
@@ -2109,21 +2186,10 @@ class Asker:
         with self._lock:                                # one answer at a time
             self._trace["_work_at"] = time.monotonic()
             self._running = (question, time.monotonic())
-            slow = threading.Timer(SLOW_TOAST_S, self._slow_toast)
-            slow.daemon = True
-            slow.start()
             try:
                 self._answer_locked(question, source, force)
             finally:
-                slow.cancel()
                 self._running = None
-
-    def _slow_toast(self) -> None:
-        """D71: a request still running after SLOW_TOAST_S says why, once: the model is slow."""
-        llm = getattr(self._jimmy, "llm", None)
-        model = getattr(llm, "tools_model", None) or getattr(llm, "model", None) or "the model"
-        # _publish_raw: this is the timer's thread, not the request's, so its trace stays as it is (D45).
-        self._publish_raw({"type": "toast", "icon": "slow", "text": f"Still working: {model.split('/')[-1]} is slow…"})
 
     def _answer_locked(self, question: str, source: str, force: tuple[str, str] | None) -> None:
         self._n += 1
@@ -2225,9 +2291,7 @@ class Asker:
             kind, arg = command(question)
             said = self._do(kind, arg, question)
             if said:
-                self.publish({"type": "toast", "text": said, "icon": kind})
-                if source == "voice" and self.speak and kind != "hush":
-                    self.speak(said)
+                self._said(said, kind, source)
             return
         if mode == "nav":
             # D33: move around what's on show. Silent and instant; the pill says what happened.
@@ -2248,11 +2312,8 @@ class Asker:
             else:
                 ev["ts"] = (since + until) // 2
             self.publish(ev)
-            said = f"Here's {label}."
-            self.publish({"type": "toast", "text": said, "icon": "open"})
+            self._said(f"Here's {label}.", "open", source)
             self.nav_until = now_ms() + config.NAV_WINDOW_S * 1000
-            if source == "voice" and self.speak:
-                self.speak(said)
             return
         if mode == "show":
             # "Show me the best match": open evidence already on screen, no new search.
@@ -2262,12 +2323,8 @@ class Asker:
             if 0 <= idx < len(self.last_evidence):
                 self.publish({"type": "open_evidence", "index": idx})
                 self.shown, self.nav_until = idx, now_ms() + config.NAV_WINDOW_S * 1000
-                said = "Here it is."
             else:
-                said = "There's no such match."
-                self.publish({"type": "toast", "text": said, "icon": "show"})
-            if source == "voice" and self.speak:
-                self.speak(said)
+                self._said("There's no such match.", "show", source)
             return
         # A new question drops a question Jimmy asked back; only a re-ask keeps its count.
         asked = (self.pending or {}).get("asked", 0) if force and force[0] == "clarify" else 0
