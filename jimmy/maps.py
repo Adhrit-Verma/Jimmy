@@ -29,6 +29,7 @@ OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.private
 _FOSSGIS = "https://routing.openstreetmap.de/"
 ROUTER = {"car": ("https://router.project-osrm.org/route/v1/driving/", _FOSSGIS + "routed-car/route/v1/driving/"),
           "bike": (_FOSSGIS + "routed-bike/route/v1/bike/",), "walk": (_FOSSGIS + "routed-foot/route/v1/foot/",)}
+TOMTOM, TRAFFIC_KEY = "https://api.tomtom.com/routing/1/calculateRoute/", "TOMTOM_API_KEY"
 METEO = "https://api.open-meteo.com/v1/forecast"
 TRIPS = config.DATA_DIR / "trips.bin"
 EVERY_S = 1.0
@@ -54,10 +55,10 @@ def client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
     return _http
 
 
-def _get(url: str, params: dict | None = None, data: dict | None = None):
+def _get(url: str, params: dict | None = None, data: dict | None = None, fresh: bool = False):
     key = (url, json.dumps(params or data or {}, sort_keys=True))
     with _lock:                                             # one at a time, a second apart per service, answers kept
-        if key in _cache:
+        if key in _cache and not fresh:
             return _cache[key]
         host = urlsplit(url).netloc
         wait = EVERY_S - (time.monotonic() - _last.get(host, -9.0))
@@ -259,6 +260,34 @@ def route(points: list[dict], mode: str = "car") -> dict:
             "steps": steps[:60], "via": next((x["summary"] for x in r["legs"] if x.get("summary")), "")}
 
 
+# --- traffic: with the user's own TomTom key ---------------------------------------------------------
+def traffic(points: list[dict], depart: datetime | None = None) -> dict | None:
+    """{min, delay, km, legs: [min]} by car with traffic: now, or what's usual at `depart` (local time there).
+    None without a key or an answer. Only numbers: the way on the map stays OpenStreetMap's."""
+    from .llm import api_key
+    key = api_key(TRAFFIC_KEY)
+    if not key:
+        return None
+    path = ":".join(f"{p['lat']:.5f},{p['lon']:.5f}" for p in points)
+    try:
+        s = _get(f"{TOMTOM}{path}/json", {"key": key, "traffic": "true", "travelMode": "car", "routeRepresentation": "summaryOnly",
+                                          "departAt": depart.strftime("%Y-%m-%dT%H:%M:%S") if depart else "now"}, fresh=not depart)["routes"][0]
+        t = s["summary"]
+        return {"min": max(1, round(t["travelTimeInSeconds"] / 60)), "delay": round(t.get("trafficDelayInSeconds", 0) / 60), "km": round(t["lengthInMeters"] / 1000, 1),
+                "legs": [max(1, round(x["summary"]["travelTimeInSeconds"] / 60)) for x in s["legs"]]}
+    except (MapError, KeyError, IndexError, TypeError):
+        return None
+
+
+def check_traffic(key: str) -> tuple[bool | None, str]:
+    """Settings: does TomTom take this key? As `llm.check_key`: (True, ""), (False, why) or (None, why)."""
+    try:
+        r = client().get(TOMTOM + "52.37,4.89:52.38,4.90/json", params={"key": key, "routeRepresentation": "summaryOnly"})
+    except httpx.HTTPError as exc:
+        return None, f"couldn't reach it ({type(exc).__name__})"
+    return (False, "it wasn't accepted") if r.status_code in (400, 401, 403) else (True, "") if r.status_code < 500 else (None, f"it answered HTTP {r.status_code}")
+
+
 def _thin(line: list, most: int = 1500) -> list:
     k = max(1, len(line) // most)
     return [[round(x, 5), round(y, 5)] for x, y in line[::k] + ([line[-1]] if k > 1 else [])]
@@ -340,7 +369,7 @@ def plan(where: str, days: int = 1, likes: str = "", start: str = "", mode: str 
         sky = weather(town, begin, days)
     except MapError:
         pass
-    out = []
+    out, busy = [], False
     for i, stops in enumerate(split_days(found, days, per)):
         day = begin + timedelta(days=i)
         stops = _order(stops, town)
@@ -350,6 +379,11 @@ def plan(where: str, days: int = 1, likes: str = "", start: str = "", mode: str 
             r = {"km": 0, "min": 0, "line": [], "legs": [{"km": round(km(a, b), 1), "min": max(5, round(km(a, b) * 3))}
                                                          for a, b in zip([town, *stops], stops)]}
         at, rows = datetime.combine(day, datetime.min.time()) + timedelta(hours=9, minutes=30), []
+        if mode == "car" and (usual := traffic([town, *stops], at)) and len(usual["legs"]) == len(r["legs"]):
+            r["min"] = usual["min"]
+            for leg, m in zip(r["legs"], usual["legs"]):
+                leg["min"] = m
+            busy = True
         lunch = False
         for s, leg in zip(stops, r["legs"]):
             at += timedelta(minutes=5 * math.ceil(leg["min"] / 5))
@@ -362,7 +396,7 @@ def plan(where: str, days: int = 1, likes: str = "", start: str = "", mode: str 
             at += timedelta(minutes=s["stay"])
         out.append({"date": day.isoformat(), "title": day.strftime("%a %d %b"), "stops": rows, "km": r["km"], "min": r["min"],
                     "line": r["line"], "sky": sky.get(day.isoformat(), "")})
-    return {"kind": "trip", "id": int(time.time() * 1000), "title": f"{town['name']}, {len(out)} day{'s' * (len(out) > 1)}", "town": town, "mode": mode, "days": out}
+    return {"kind": "trip", "id": int(time.time() * 1000), "title": f"{town['name']}, {len(out)} day{'s' * (len(out) > 1)}", "town": town, "mode": mode, "traffic": busy, "days": out}
 
 
 # --- weather and dates --------------------------------------------------------------------------------

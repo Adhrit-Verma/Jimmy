@@ -32,8 +32,16 @@ sits beside the moments it came from.
 <img src="docs/img/readme-task.svg" width="100%" alt="Asked to turn on dark mode, set the language to German and save, Jimmy's own cursor presses each control in a Settings window and ticks off each step">
 
 Jimmy has its own cursor, so yours stays where it is. It checks that each step worked and tells you when
-one didn't. Anything that can't be undone, like sending, deleting or buying, waits for your “yes”. Say
-“stop” and it stops.
+one didn't. Anything that can't be undone, like sending or deleting, waits for your “yes”. Say “stop” and
+it stops. It never pays for anything.
+
+## Ask it to plan the weekend
+
+<img src="docs/img/map.png" alt="Jimmy's own map: two days in Jaipur, with four timed stops for Thursday on the left and the route drawn between them">
+
+“Jimmy, plan 2 days in Jaipur.” It picks the sights, puts near ones on the same day, and draws the way on its
+own map with times and the forecast. “How far is the airport?” and “find a pharmacy near me” work too. For a
+flight, a hotel or a cab it opens the booking page, and stops there: choosing and paying are yours.
 
 ## Mostly, it says nothing
 
@@ -55,7 +63,8 @@ hour of silence after you dismiss one.
 
 **What does leave, mainly:** if you add a key for an AI model, your question and the evidence shown with its answer
 go to that model. So do a window's text and controls while Jimmy does a job there, and once a day
-the lists and window titles behind its notes on you. Without a key, it works offline and shows what it found.
+the lists and window titles behind its notes on you. Without a key, none of that is sent: it shows what it found instead. Places you
+ask about go to free map services.
 [The full list](docs/UNDER-THE-HOOD.md#privacy-by-construction).
 
 ## Things to say
@@ -65,6 +74,7 @@ the lists and window titles behind its notes on you. Without a key, it works off
 | **Find** | “What was I reading yesterday afternoon?” · “Show me the best match” |
 | **Look** | “What's on my screen?” · “What does this error mean?” |
 | **Do** | “Open Spotify and play something” · “Switch to Chrome” · “Mute the volume” |
+| **Go** | “How's the traffic to the airport?” · “Will it rain tomorrow?” · “Book a hotel in Jaipur” |
 | **Remember** | “Remind me at 5 to call Sam” · “…when I open Discord” · “Set a timer for 10 minutes” |
 | **Look back** | “How was my day?” · “How long was I on YouTube?” |
 | **Forget** | “Forget the last hour” · “Delete everything from September” |

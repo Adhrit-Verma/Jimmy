@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowDownUp, BedDouble, Bike, Bus, Car, CloudSun, CornerUpLeft, CornerUpRight, ExternalLink, Flag, Footprints, Home, Loader2, MapPin, Minus, Navigation,
-  Plane, Plus, RotateCw, Route as RouteIcon, Search, Trash2, TrainFront, Utensils, ArrowUp, X,
+  Plane, Plus, RotateCw, Route as RouteIcon, Search, Trash2, TrafficCone, TrainFront, Utensils, ArrowUp, X,
 } from "lucide-react";
 import MapCanvas from "./MapCanvas.jsx";
 import { ease } from "./Page.jsx";
@@ -55,13 +55,31 @@ function Places({ view, on, setOn, go }) {
   );
 }
 
+// How much of the drive is standing still: the green part is the road, the rest the queues.
+function Queues({ now }) {
+  const share = Math.min(0.9, now.delay / now.min), tone = share > 0.3 ? "#fb7185" : share > 0.12 ? "#fbbf24" : "#34d399";
+  return (
+    <div className="mt-3">
+      <div aria-hidden className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+        <motion.span className="rounded-full bg-emerald-400/80" initial={{ width: "100%" }} animate={{ width: `${100 - share * 100}%` }} transition={{ duration: 0.7, ease, delay: 0.15 }} />
+        <span className="flex-1 rounded-full" style={{ background: tone }} />
+      </div>
+      <p className="mt-1.5 text-[12.5px] text-neutral-300">{now.delay >= 3 ? `${span(now.delay)} of it in queues now` : "The roads are clear now"}<span className="text-neutral-500"> · Traffic: TomTom</span></p>
+    </div>
+  );
+}
+
 function Way({ view, look }) {
   const r = view.route;
   return (
     <div className="px-5 pb-4">
-      <p className="text-[26px] font-semibold leading-none tracking-tight text-neutral-50">{span(r.min)}</p>
-      <p className="mt-1.5 text-[13px] text-neutral-400">{r.km} km{r.via ? ` by ${r.via.split(",")[0]}` : ""}{r.mode === "car" ? ". Without traffic." : ""}</p>
-      <button type="button" className="btn mt-3" onClick={() => bridge?.openUrl(view.link)}><ExternalLink size={12} /> {r.mode === "car" ? "Live traffic in Google Maps" : "Open in Google Maps"}</button>
+      <p className="text-[26px] font-semibold leading-none tracking-tight text-neutral-50">{span((r.now || r).min)}</p>
+      <p className="mt-1.5 text-[13px] text-neutral-400">{r.km} km{r.via ? ` by ${r.via.split(",")[0]}` : ""}{r.mode === "car" && !r.now ? ". Without traffic." : ""}</p>
+      {r.now && <Queues now={r.now} />}
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <button type="button" className="btn" onClick={() => bridge?.openUrl(view.link)}><ExternalLink size={12} /> {r.mode === "car" && !r.now ? "Live traffic in Google Maps" : "Open in Google Maps"}</button>
+        {r.mode === "car" && !r.now && <button type="button" className="btn btn-ghost" onClick={() => bridge?.openTimeline("settings", { page: "map" })}><TrafficCone size={12} /> Show it here</button>}
+      </div>
       <ol className="mt-4">
         {r.steps.map((s, i) => {
           const Icon = turn(s.text);
@@ -121,7 +139,7 @@ function Trip({ view, day, setDay, on, setOn, go }) {
         <button type="button" className="btn" onClick={() => book("bus")}><Bus size={12} /> Buses</button>
         <button type="button" className="btn" onClick={() => book("train")}><TrainFront size={12} /> Trains</button>
       </div>
-      <p className="mt-2 px-5 text-[11.5px] leading-relaxed text-neutral-500">Times are typical ones. The booking pages open filled in; you choose and pay there.</p>
+      <p className="mt-2 px-5 text-[11.5px] leading-relaxed text-neutral-500">{view.traffic ? "Driving times include the usual traffic at that hour (TomTom)." : "Driving times are without traffic."} The booking pages open filled in; you choose and pay there.</p>
     </div>
   );
 }

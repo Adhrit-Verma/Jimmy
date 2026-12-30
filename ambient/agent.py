@@ -232,8 +232,8 @@ TOOLS = [_fn(n, d, p, r) for n, d, p, r in JIMMY] + [
     _fn("open_file", "Find a file by name and open it (\"open my resume\").", {"what": _S}, ["what"]),
     _fn("find_place", "Places on Jimmy's map: a name, or a kind near somewhere (\"cafe\", \"petrol pump\"). near: empty = the user.",
         {"query": _S, "near": _S}, ["query"]),
-    _fn("directions", "The way, distance and travel time to a place, drawn on Jimmy's map. from: empty = the user's home.",
-        {"to": _S, "from": _S, "by": {"type": "string", "enum": ["car", "walk", "bicycle"]}}, ["to"]),
+    _fn("directions", "The way, distance and travel time to a place, drawn on Jimmy's map. from: empty = the user's home. traffic: they asked about it.",
+        {"to": _S, "from": _S, "by": {"type": "string", "enum": ["car", "walk", "bicycle"]}, "traffic": {"type": "boolean"}}, ["to"]),
     _fn("plan_trip", "A day-by-day plan for visiting a city, with stops, times and the route on Jimmy's map."
         " Not for steps on the screen: that's `plan`.",
         {"where": _S, "days": _I, "likes": _S, "start": _S}, ["where"]),

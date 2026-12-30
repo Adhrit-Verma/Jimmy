@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, Camera, Check, Download, Ear, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Play, Power,
+import { AudioLines, Camera, Check, Download, Ear, ExternalLink, Eye, FileText, FolderOpen, Gauge, HardDrive, KeyRound, Loader2, Lock, Map as MapIcon, Play, Power,
   RefreshCw, RotateCcw, ScanFace, Send, Share2, Sparkles, Trash2, Zap } from "lucide-react";
 import Logo from "./Logo.jsx";
 import VoiceSetup from "./VoiceSetup.jsx";
@@ -229,7 +229,7 @@ function Voices({ st, onPick, reload }) {
 }
 
 const RAIL = [["start", "Start and updates", Power, "#38bdf8"], ["brain", "Brain", KeyRound, "#a5b4fc"], ["hearing", "Hearing", Ear, "#38bdf8"],
-  ["voice", "Voice", AudioLines, "#2dd4bf"],  ["camera", "Camera", Camera, "#34d399"], ["storage", "Storage", HardDrive, "#c4b5fd"], ["power", "Performance", Gauge, "#fbbf24"],
+  ["voice", "Voice", AudioLines, "#2dd4bf"],  ["map", "Map", MapIcon, "#fb923c"], ["camera", "Camera", Camera, "#34d399"], ["storage", "Storage", HardDrive, "#c4b5fd"], ["power", "Performance", Gauge, "#fbbf24"],
   ["share", "Sharing", Share2, "#f9a8d4"]];
 
 export default function Settings({ open = "", onNews }) {
@@ -346,7 +346,7 @@ export default function Settings({ open = "", onNews }) {
   }[ph] || ph;
   const now = {
     start: login === null ? `v${upd?.version || "?"}` : login ? "With Windows" : "By hand",
-    brain: thinking ? (best.provider === "local" ? "On this PC" : brainName(best.provider)) : "No key", voice: cloudVoice ? voiceName : "Windows",
+    brain: thinking ? (best.provider === "local" ? "On this PC" : brainName(best.provider)) : "No key", voice: cloudVoice ? voiceName : "Windows", map: keys.tomtom ? "With traffic" : "No traffic",
     hearing: st.mic_device ? st.mic_device.replace(/\s*\(.*/, "") : "Windows' microphone", camera: !st.webcam ? "Off" : st.camera_mode === "always" ? "Always" : "When away", storage: size(s.bytes.total),
     power: (PROFILES.find(([k]) => k === st.profile) || PROFILES[1])[1], share: st.share_stats ? "Numbers" : "Nothing",
   };
@@ -405,6 +405,15 @@ export default function Settings({ open = "", onNews }) {
         <Title>Your voices</Title>
         <Voices st={st} reload={keys.elevenlabs} onPick={(v) => change({ eleven_voice: v.id, eleven_voice_name: v.name }).then(hear)} />
       </>)}
+    </>),
+    map: () => (<>
+      <Hero tint={tint} sub="Places, routes and trips need no key. Traffic does: TomTom has a free allowance, and your own key keeps it yours. I ask only when you want a route by car.">
+        {keys.tomtom ? <>My routes know the <b>traffic</b>.</> : <>My routes don&rsquo;t know the <b>traffic</b> yet.</>}</Hero>
+      <KeyRow id="tomtom" name="TomTom" hint="Your own account. With it, times by car include the queues now, and trips the usual ones at that hour."
+        url="https://developer.tomtom.com/user/register" where={keys.tomtom} onSave={saveKey} />
+      <Row label="Where home is" hint="Say “my home is …” with your area and city. Encrypted, on this PC.">
+        <button type="button" className="btn px-3 py-1.5 text-[12.5px]" onClick={() => bridge?.openTimeline("map")}>Open the map</button>
+      </Row>
     </>),
     hearing: () => <Hearing tint={tint} say={say} setupNow={open === "voicesetup"} />,
     camera: () => (<>

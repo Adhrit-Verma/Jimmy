@@ -53,6 +53,10 @@ def find_place(a: dict) -> tuple[str, dict]:
     return said + _rough(origin), {"kind": "places", "title": q, "origin": origin, "places": rows}
 
 
+def _slow(now: dict) -> str:
+    return f" with traffic now: {maps.span(now['delay'])} of that is the queues." if now["delay"] >= 3 else " with traffic now. The roads are clear."
+
+
 def directions(a: dict) -> tuple[str, dict]:
     start = maps.place(str(a.get("from") or ""))
     to = str(a.get("to") or "").strip()
@@ -61,8 +65,13 @@ def directions(a: dict) -> tuple[str, dict]:
         raise maps.MapError(f"I couldn't find {to} on the map.")
     end, mode = rows[0], maps.mode_of(str(a.get("by") or ""))
     r = maps.route([start, end], mode)
-    said = (f"{end['name']} is {r['km']} km from {start['name']}, about {maps.span(r['min'])} {BY[mode]}"
-            + (f", by {r['via'].split(',')[0]}" if r["via"] else "") + (", without traffic." if mode == "car" else "."))
+    now = maps.traffic([start, end]) if mode == "car" else None
+    r["now"] = now
+    said = (f"{end['name']} is {r['km']} km from {start['name']}, about {maps.span((now or r)['min'])} {BY[mode]}"
+            + (f", by {r['via'].split(',')[0]}" if r["via"] and not (now and abs(now["km"] - r["km"]) > r["km"] * 0.15) else "")
+            + (_slow(now) if now else ", without traffic." if mode == "car" else "."))
+    if a.get("traffic") and mode == "car" and not now:
+        said += " For live traffic, add a free TomTom key in Settings, Map; or press Google Maps on the way."
     return said + _rough(start), {"kind": "route", "title": f"{start['name']} to {end['name']}", "from": start, "to": end, "route": r,
                                   "link": maps.google_link([start, end], mode)}
 

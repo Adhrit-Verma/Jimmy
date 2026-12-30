@@ -1221,7 +1221,8 @@ class ContextBus:
 
     # --- keys and the voice (D85) ------------------------------------------
     KEYS = {"gemini": "GEMINI_API_KEY", "nvidia": "NVIDIA_API_KEY", "openai": "OPENAI_API_KEY",
-            "elevenlabs": "ELEVENLABS_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+            "elevenlabs": "ELEVENLABS_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY",
+            "tomtom": "TOMTOM_API_KEY"}
 
     def _keys(self) -> dict:
         """Which keys there are and where each lives. Never a value, nor part of one."""
@@ -1276,7 +1277,11 @@ class ContextBus:
             return {"error": "Not saved: that's the key's ID. The key starts with sk_ and is shown once, when you create it."}
         why = ""
         if value:
-            ok, why = tts.check(value) if name == "elevenlabs" else check_key(name, value)
+            if name == "tomtom":                       # D93: live traffic
+                from jimmy import maps
+                ok, why = maps.check_traffic(value)
+            else:
+                ok, why = tts.check(value) if name == "elevenlabs" else check_key(name, value)
             if ok is False:
                 return {"error": f"Not saved: {why}.", "keys": self._keys()}
         install.set_secret(self.KEYS[name], value or None)

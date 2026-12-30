@@ -264,6 +264,42 @@ def test_booking_and_dates():
     assert a.tool("book", {"what": "bus"}) == "Where to?"
 
 
+def test_traffic():
+    from jimmy import llm
+    a, _, _ = _atlas()
+    real = llm.api_key
+
+    def road(req):
+        asked.append(req)
+        if "tomtom" in req.url.host:
+            n = req.url.path.count(":")
+            one = {"travelTimeInSeconds": 3000, "trafficDelayInSeconds": 1140, "lengthInMeters": 12100}
+            return httpx.Response(200, json={"routes": [{"summary": {**one, "travelTimeInSeconds": 3000 * n}, "legs": [{"summary": one}] * n}]}) \
+                if req.url.params["key"] == "good" else httpx.Response(403)
+        return _service(req)
+    maps.client(httpx.MockTransport(road))
+    try:
+        llm.api_key = lambda env: None
+        said = a.tool("directions", {"to": "the airport", "traffic": "the traffic"})
+        assert "without traffic" in said and "TomTom key" in said and not any("tomtom" in r.url.host for r in asked), said
+        llm.api_key = lambda env: "good" if env == maps.TRAFFIC_KEY else None
+        said = a.tool("directions", {"to": "the airport"})
+        assert "about 50 min by car, by Ring Road with traffic now: 19 min of that is the queues." in said, said
+        n = sum("tomtom" in r.url.host for r in asked)
+        a.tool("directions", {"to": "the airport"})
+        assert sum("tomtom" in r.url.host for r in asked) == n + 1, "traffic is asked again, not remembered"
+        assert not a.tool("directions", {"to": "the airport", "by": "walk"}).count("traffic"), "no traffic on foot"
+        a.tool("plan_trip", {"where": "Testville", "days": 1})
+        assert a.now["traffic"] and "T09:30:00" in str([r.url for r in asked if "tomtom" in r.url.host][-1]).replace("%3A", ":"), "the usual traffic at that hour"
+        assert maps.check_traffic("good") == (True, "") and maps.check_traffic("bad")[0] is False
+        maps._down.clear()
+        llm.api_key = lambda env: "bad"
+        said = a.tool("directions", {"to": "the airport"})
+        assert "without traffic" in said and "bad" not in said, "a refused key costs nothing but the traffic"
+    finally:
+        llm.api_key = real
+
+
 def test_a_service_down_uses_the_other():
     a, _, _ = _atlas()
 

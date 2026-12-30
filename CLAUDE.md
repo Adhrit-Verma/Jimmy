@@ -146,7 +146,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
 .\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
 .\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
-.\.venv\Scripts\python.exe tests\test_stage32.py  # 17 checks: D92 direct tools, the map on mocks, never pays, deadlines, readable lines, pointing
+.\.venv\Scripts\python.exe tests\test_stage32.py  # 18 checks: D92 direct tools, D93 traffic, the map on mocks, never pays, deadlines, readable lines, pointing
 .\.venv\Scripts\python.exe -u tests\eval_picks.py # D92, live: 26 requests, which tool first (~1 min; most need no model)
 .\node_modules\electron\dist\electron.exe . --demo --timeline --map[=directions|find_place|plan_trip] | --find --snapshot x.png   # D92 on invented data
 node tests\hover.cjs   # D90: hovering and pressing the pill, every frame (after `npx vite build` in overlay)
@@ -247,6 +247,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `ambient/direct.py` | D77: plain instructions matched to the window in code, no model: `parts` cuts a request up, `next_call` gives the tool call. `config.DIRECT_ACTIONS`. |
 | `ambient/desk.py` | D92: errands with a direct way in Windows: close windows, an app's volume, the player, find and open files. |
 | `jimmy/maps.py` | D92: the map services (places, routes, sights, weather, booking links; a backup each), home and trips encrypted in `trips.bin`. The only other HTTP user beside `llm.py` and `tts.py`. |
+| `overlay/src/NewsArt.jsx` | D93: the scenes What's new plays; an item in `whatsnew.json` names one with `art`. |
 | `ambient/atlas.py` | D92: what the agent and the Map tab ask of the map, and the sentences about it, written in code. |
 | `overlay/src/Map.jsx`, `MapCanvas.jsx`, `mvt.js` | D92: the Map tab, the canvas map, the vector tile decoder. Tiles come through `main.cjs` (`tile`). |
 | `tests/test_stage32.py`, `tests/eval_picks.py` | D92 checks: offline, and the live tool picks. `tests/eval/demo_map.json` + `demo_page.png` are the demo's invented data. |
@@ -677,7 +678,7 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **A release is a version bump** (D64): `overlay/package.json`'s `version` is the only one
   (`installer/build.py` reads it). Pushing a new one to `main` publishes `v<version>` after the
   clean-machine test; installed copies then update themselves. Never reuse a version.
-  D90: only fixes = x.y.Z+1; something new = x.Y+1.0; X is the owner's call (stage 29 checks it against `whatsnew.json`).
+  D90: only fixes = x.y.Z+1; something new = x.Y+1.0; X is the owner's call, and 3.0.0 waits for the phone app (D93) (stage 29 checks it against `whatsnew.json`).
 - **The camera/mic registry lies** (D63): `LastUsedTimeStop == 0` stays for an app that crashed
   holding the device. `audio._holders` checks the process is running; keep it that way.
 - **Node on Windows: `detached` PowerShell does nothing** (no console), and a non-detached child
@@ -707,6 +708,7 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **A new timeline hook must be in `timeline_hooks`' returned dict** (D92): `get_find` existed and wasn't, and the page just found nothing.
 - **`direct.whole` patterns match whole sentences** (D92): a new one needs its negatives in stage 32. A lazy place group swallows
   "for two nights" and "and then…"; the word check after the match is what stops it.
+- **TomTom's key is in the address** (D93): never print a request or an httpx error from `maps.py`; `traffic()` returns None instead.
 - **Free map services go down** (D92, Photon on 2026-12-30): call them through `maps._first`, never `_get` alone.
 - **`desk.find_windows` must not return Jimmy's own windows**, and closing the desktop (Progman) asks to shut the PC down.
 - **AnimatePresence `popLayout` anchors the leaving element left**: in the pill use `anchorX="right"`, or its Quit slides under the mouse.

@@ -113,6 +113,7 @@ _WHOLE = tuple((tool, re.compile(rx + r"$", re.I)) for tool, rx in (
     ("directions", r"how far(?: away)? is (?:it to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
     ("directions", r"how long (?:does|would|will|to) (?:it )?(?:take )?(?:me )?to (?P<go>get|go|drive|walk|cycle|bike|reach|travel) (?:to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
     ("directions", r"(?:how (?:do|can|should) i (?:get|go) to|(?:show me |get me |give me )?(?:the )?(?:directions?|route|way) to) (?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
+    ("directions", r"(?:how(?:'s| is)|what(?:'s| is)|check|show me|is there(?: any| much| a lot of)?) (?P<traffic>(?:the )?traffic)(?: like)? (?:to|on the way to|going to|towards) (?P<to>.+?)(?: from (?P<from>.+?))?(?: (?:right )?now)?"),
     ("find_place", r"(?:find|show|look for|search for|is there|are there|where(?:'s| is| are))(?: me)? (?:(?:a|an|any|some|the)\s+)?(?:(?:good|nice|nearest|closest|best|cheap)\s+)*"
                    r"(?:(?:place|places|spot) for )?(?P<query>[\w' -]{3,40}?)(?: open)?(?: (?P<here>" + _HERE + r")| (?:in|near|around|close to) (?P<near>[\w' ,.-]{3,50}))"),
     ("weather", r"(?:what(?:'s| is|s)|how(?:'s| is)|show me|tell me|check)(?: me)? (?:the )?(?:weather|forecast)(?: going to be| gonna be)?(?: like)?(?: (?:in|at|for) (?P<where>(?!the )[a-z' ,.-]{3,40}?))??(?: (?P<when>" + _DAY + r"))?"),

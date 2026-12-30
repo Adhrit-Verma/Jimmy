@@ -3546,3 +3546,23 @@ pointer while the pause row opened: the leaving row is anchored right.
 
 **Not measured:** play / pause / next through the media session on the owner's PC (it would have stopped their music), and
 Photon's `layer` filter (it was down).
+
+---
+
+## D93 — Traffic with the user's own key, What's new that moves, and version 3 kept for the phone (2026-12-30)
+
+**The owner's words:** "make it under version 2 only", "we will say Jimmy is v3 when we will make a mobile app", "the Jimmy's
+what's new should have animations", "do something about traffic stuff".
+
+- **2.9.0**, not 3.0.0. A new major number is now tied to a phone app that can command Jimmy.
+- **No free service gives live traffic without a key**, so it works like the ElevenLabs voice: the user's own TomTom key,
+  checked before it's kept, encrypted, off without one. It answers "how long now", "how much of that is queues", and for a
+  trip what's usual at that hour (`departAt`). One request a drive, one a planned day.
+- **Only numbers come from TomTom; the line stays OpenStreetMap's.** Its terms page couldn't be read by our tools, so whether its
+  route may be drawn on another map is unknown. The numbers are credited where they show. If TomTom's fastest way is more than
+  15 % longer or shorter than the drawn one, Jimmy doesn't name the road.
+- Traffic is never answered from the cache. A refused key costs the traffic, not the route.
+- **What's new** plays a small drawn scene for the item that is lit, moves on every 4.2 s, and stays where the pointer is.
+  Scenes are SVG in `NewsArt.jsx`, named by an item's `art`; an entry without one looks as before. Reduced motion: last frames.
+
+**Not tried:** a real TomTom key. The answers were built from its documentation and tested on mocks.

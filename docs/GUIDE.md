@@ -181,8 +181,8 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
 </tr>
 <tr>
   <td><b>Places and trips</b></td>
-  <td><i>"my home is in Indiranagar, Bengaluru"</i> · <i>"how far is the airport?"</i> · <i>"find a pharmacy near me"</i> · <i>"plan 2 days in Jaipur, I like history"</i> · <i>"will it rain tomorrow?"</i></td>
-  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them.</td>
+  <td><i>"my home is in Indiranagar, Bengaluru"</i> · <i>"how far is the airport?"</i> · <i>"how's the traffic to the office?"</i> · <i>"find a pharmacy near me"</i> · <i>"plan 2 days in Jaipur, I like history"</i> · <i>"will it rain tomorrow?"</i></td>
+  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them. Times are without traffic until you add your own free TomTom key in Settings → <b>Map</b>.</td>
 </tr>
 <tr>
   <td><b>Booking</b></td>
