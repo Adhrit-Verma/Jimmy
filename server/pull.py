@@ -81,8 +81,7 @@ def pull() -> list[dict]:
     req = urllib.request.Request(f"{URL}?since={since}", headers={"Authorization": f"Bearer {token()}",
                                                                    "User-Agent": "Jimmy-pull"})
     new = _get(req.full_url)["rows"]
-    days = {r["day"] for r in new}
-    rows = [r for r in rows if r["day"] not in days] + new
+    rows = [r for r in rows if r["day"] < since] + new     # the server sent everything from `since` on
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("".join(json.dumps(r) + "\n" for r in sorted(rows, key=lambda r: (r["day"], r["version"]))),
                    encoding="utf-8")
