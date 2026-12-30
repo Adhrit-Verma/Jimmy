@@ -215,8 +215,17 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           v=$(node -p "require('./overlay/package.json').version")
-          if gh release view "v$v" > /dev/null 2>&1; then echo "v$v is already released: nothing to do"; exit 0; fi
+          if gh release view "v$v" > /dev/null 2>&1; then
+            echo "v$v is already released"
+            # The site's download button needs a name that never changes; a release without that copy gets it here.
+            if ! gh release view "v$v" --json assets --jq '.assets[].name' | grep -qx "Jimmy-Setup.exe"; then
+              gh release download "v$v" -p "Jimmy-Setup-$v.exe" -D fixed && mv "fixed/Jimmy-Setup-$v.exe" fixed/Jimmy-Setup.exe
+              gh release upload "v$v" fixed/Jimmy-Setup.exe
+            fi
+            exit 0
+          fi
           exe="setup/Jimmy-Setup-$v.exe"
           test -f "$exe" && test -f "$exe.sha256" || { echo "no $exe in the build"; exit 1; }
           (cd setup && sha256sum -c "Jimmy-Setup-$v.exe.sha256")
-          gh release create "v$v" "$exe" "$exe.sha256" setup/Jimmy-Patch-$v-*.zip setup/Jimmy-Patch-$v-*.zip.sha256 --target "$GITHUB_SHA" --title "Jimmy $v" --generate-notes
+          cp "$exe" setup/Jimmy-Setup.exe
+          gh release create "v$v" "$exe" "$exe.sha256" setup/Jimmy-Setup.exe setup/Jimmy-Patch-$v-*.zip setup/Jimmy-Patch-$v-*.zip.sha256 --target "$GITHUB_SHA" --title "Jimmy $v" --generate-notes
