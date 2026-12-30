@@ -431,7 +431,7 @@ Jimmy/
 ├── site/               the website
 ├── models/             YuNet + SFace ONNX (small, pinned, committed on purpose)
 ├── tests/              assert-based checks, no framework; live evals; frozen eval sets in tests/eval/
-├── docs/               the guide, under the hood, plans; readme_art.py draws the README's moving pictures; img/: invented data only
+├── docs/               the guide, under the hood, plans; readme_shots.cjs takes the README's pictures; img/: invented data only
 └── data/               your captures; never committed
 ```
 

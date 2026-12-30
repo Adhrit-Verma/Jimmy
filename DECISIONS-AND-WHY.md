@@ -3592,3 +3592,18 @@ don't make sense", "other pages also too many text no animation", "add metrics t
   counting. Raw notes go after 60 days. Privacy page changed in the same commit.
 - **Rejected:** Google Analytics or a hosted tracker (a privacy product can't), a visitor ID (would make visits linkable), fingerprints for
   "unique visitors" (we count visits and say so), star counts on the page.
+
+---
+
+## D95 — The README wears the website's design (2026-12-30)
+
+**The owner's words:** "update readme with the new website design and new in app screenshots".
+
+- **The moving pictures are recordings of the website's own scenes**, not drawings that imitate it. D91's `readme_art.py` drew
+  SVGs in the old dark look; keeping a second drawing of each scene in step with the site is work nobody would do. It's gone, and
+  `docs/readme_shots.cjs` plays the scenes in headless Edge and saves GIFs. The page is flat colour, so they are 140-300 KB each.
+- **Lost by that:** an SVG stops moving under reduced motion. A GIF doesn't, but GitHub has its own setting for animated images and a pause button.
+- **Every app picture was retaken at 2.9.0** (eleven, plus the Memory tab). The overlay ones are the real built page with invented events,
+  on the site's blue with a flat white window, so Jimmy is the one dark, round thing there too.
+- **Headless Edge stops drawing** after a few navigations in one tab, and whenever it thinks nothing moves: half-faded cards. A
+  fresh tab per picture and one unseen moving pixel fixed it.

@@ -319,21 +319,21 @@ follows a real card or answer format from the code.
 <table>
   <tr>
     <td colspan="2" valign="top">
-      <img src="img/how-was-my-day.png" alt="Jimmy answering 'how was my day?': a chart of time per app on the left, a one-line spoken answer on the right, floating over an essay in Notion"><br>
+      <img src="img/how-was-my-day.png" alt="Jimmy answering 'how was my day?': a chart of time per app on the left, a one-line spoken answer on the right, floating over a page of notes"><br>
       <b>"Jimmy, how was my day?"</b> The answer is instant and no model is involved. Code writes the line,
       and the chart shows where the time went. Click any block on the ribbon to jump to that moment.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="img/ask-back.png" alt="Jimmy asking: do you mean what's on your screen right now, or something you saw earlier?"><br>
+      <img src="img/ask-back.png" alt="Jimmy asking: your screen right now, or something from earlier?"><br>
       <b>It asks when it isn't sure.</b> "What's this?" could mean the screen
       now or one from last week. Answer out loud or tap a button.
     </td>
     <td width="50%" valign="top">
-      <img src="img/cards.png" alt="A RECALL card and a FOCUS card"><br>
-      <b>Cards, rarely.</b> <b>RECALL</b> links what you're doing to a concrete
-      earlier moment. <b>FOCUS</b> nudges you back, but only if you told Jimmy what
+      <img src="img/cards.png" alt="A deadline card, with a button that shows where it was seen, and a focus card"><br>
+      <b>Cards, rarely.</b> <b>Deadline spotted</b> tells you about a date it saw on
+      screen, and shows where. <b>Your focus</b> nudges you back, but only if you told Jimmy what
       you meant to do.
     </td>
   </tr>
@@ -351,15 +351,16 @@ follows a real card or answer format from the code.
   </tr>
   <tr>
     <td colspan="2" valign="top">
-      <img src="img/timeline.png" alt="The timeline window: search results, a preview, and a minute-by-minute strip"><br>
-      <b>The timeline</b> (<b>Ctrl + Alt + T</b>). Your day as a strip of blurred screenshots.
+      <img src="img/timeline.png" alt="The Timeline tab: a page with one line lit up, the page's text beside it, the day's apps as a coloured bar, and a strip of screenshots"><br>
+      <b>The timeline</b> (<b>Ctrl + Alt + T</b>). Your day as a strip of screenshots, faces
+      blurred. Pick a line of text, and it lights up in the picture.
       Search it the way you remember it: <i>"fellowship deadline"</i> finds the page even if those
       words never appeared together.
     </td>
   </tr>
   <tr>
     <td colspan="2" valign="top">
-      <img src="img/insights.png" alt="The Insights tab: tiles for time on screen, most used app, longest stretch, app switches, speech heard and new text; a day map with one lane per app; time per app; hour-by-hour bars; a week heatmap; and the titles you spent most time on"><br>
+      <img src="img/insights.png" alt="The Insights tab: tiles for time on screen, most used app, longest stretch, app switches, speech nearby and text read; a day map with one lane per app; time per app; and hour-by-hour bars"><br>
       <b>Insights</b> (<b>Ctrl + Alt + I</b>). Where the day went: a day map with one lane per app,
       hour-by-hour bars, a week heatmap, and the pages you spent longest on. All of it is estimated
       from captures already on disk, with no new tracking and no model.
@@ -367,7 +368,7 @@ follows a real card or answer format from the code.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="img/status.png" alt="The status popover under the pill: listening, camera idle, capture remembering, which AI model answers, processor and memory load, and an update downloading"><br>
+      <img src="img/status.png" alt="The status popover under the pill: listening, camera idle, capture remembering, which AI model answers, and processor and memory load"><br>
       <b>Status.</b> Is it listening, is the camera on, what is it using? One look, and a
       button beside each to stop it.
     </td>

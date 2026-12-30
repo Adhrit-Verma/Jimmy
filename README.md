@@ -1,15 +1,14 @@
 <p align="center">
-  <img src="docs/img/readme-hero.svg" width="100%" alt="Jimmy. Your PC forgets, Jimmy remembers. A week drawn as thin bars: someone asks “Jimmy, what was that fellowship on Tuesday?”, one bar lights up, and the page it came from appears with the answer.">
+  <a href="https://jimmy-r80u.onrender.com"><img src="docs/img/readme-hero.gif" width="100%" alt="“Where did I see that?” Someone asks Jimmy “What was that fellowship, and when does it close?” Every word on the screen turns into a grey bar except one line, “Applications close Friday 9 October, 18:00”, and a small black card gives the answer."></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe"><img src="docs/img/readme-download.svg" height="46" alt="Download for Windows"></a>&nbsp;
-  <a href="https://jimmy-r80u.onrender.com/video/film.mp4"><img src="docs/img/readme-film.svg" height="46" alt="Watch the film, 66 seconds"></a>&nbsp;
-  <a href="https://jimmy-r80u.onrender.com"><img src="docs/img/readme-site.svg" height="46" alt="Website"></a>
+  <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe"><img src="docs/img/readme-download.svg" height="46" alt="Download for Windows"></a><br>
+  <a href="https://jimmy-r80u.onrender.com"><b>Try it on the website</b></a> &nbsp;·&nbsp; <a href="https://jimmy-r80u.onrender.com/video/film.mp4"><b>Watch the film, 66 s</b></a>
 </p>
 
 <p align="center">
-  Jimmy sits at the top of your screen and remembers what you saw and heard.<br>
+  <b>Jimmy</b> is a free Windows assistant that remembers what was on your screen and what was said near it.<br>
   Ask out loud, and it answers. Give it a small job, and it does it. The rest of the time, it's quiet.
 </p>
 
@@ -21,17 +20,16 @@ It isn't code-signed: <a href="docs/GUIDE.md#install-on-any-windows-pc">check th
 
 ## Ask it like you'd ask a friend who was there
 
-> “Jimmy, what was that fellowship application I saw on Tuesday?”<br>
-> “And when does it close?”
+> “Jimmy, what was that fellowship on Tuesday, and when does it close?”
 
 You don't need the right keyword. It searches by meaning, inside the time you named, and every answer
 sits beside the moments it came from.
 
-<img src="docs/img/hero-answer.png" alt="Jimmy's answer on the right of the screen, and on the left the two moments from Tuesday it's based on">
+<img src="docs/img/hero-answer.png" alt="Jimmy's answer on the right of the screen, and on the left the two moments from Tuesday it's based on: the page, and something said nine minutes later">
 
 ## Tell it the whole job
 
-<img src="docs/img/readme-task.svg" width="100%" alt="Asked to turn on dark mode, set the language to German and save, Jimmy's own cursor presses each control in a Settings window and ticks off each step">
+<img src="docs/img/readme-task.gif" width="100%" alt="“It has its own hands.” Jimmy's blue cursor sets a language to Hindi, mutes notifications and writes “Call Ravi” in a note. Before the email it stops and asks, and sends it only after a yes.">
 
 Jimmy has its own cursor, so yours stays where it is. It checks that each step worked and tells you when
 one didn't. Anything that can't be undone, like sending or deleting, waits for your “yes”. Say “stop” and
@@ -47,7 +45,7 @@ flight, a hotel or a cab it opens the booking page, and stops there: choosing an
 
 ## Mostly, it says nothing
 
-<img src="docs/img/readme-quiet.svg" width="100%" alt="One evening from 18:00 to midnight: hundreds of faint bars, and six bright ones where Jimmy showed a card, such as “Tomorrow: Northwind Fellowship”">
+<img src="docs/img/readme-quiet.gif" width="100%" alt="“Nothing has happened for two hours.” A sale and three likes fly at Jimmy and it lets them go. “Applications close at 18:00” gets through, as one small card.">
 
 Remembering everything is the easy part. The hard part is knowing when to speak. Jimmy aims for six good
 interruptions an evening: never more than four cards an hour, never two within ten minutes, and half an
@@ -96,14 +94,22 @@ It updates itself from then on.
 
 ## The real thing
 
-The pictures that move are drawn. These are the app, on invented pages.
+The pictures that move are from [the website](https://jimmy-r80u.onrender.com), where you can try them. These are the app
+itself, version 2.9, on invented pages.
 
 <table>
   <tr>
-    <td colspan="2"><img src="docs/img/insights.png" alt="The Insights tab: time on screen, most used app, longest stretch, a map of the day with one lane per app, hour-by-hour bars and a heatmap of the week"><br><b>Insights.</b> Where the day went, worked out on your PC. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>I</kbd></td>
+    <td colspan="2"><img src="docs/img/timeline.png" alt="The Timeline tab: a course page with everything dimmed except the line “Field notebooks are due on Friday, 8 January at 5 pm”, the page's text beside it, and the day as a strip of small screenshots"><br><b>Timeline.</b> Go back to any minute. Pick a line, and it lights up where it was on the screen. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>T</kbd></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/img/insights.png" alt="The Insights tab: the day in one sentence, time on screen, most used app, longest stretch, a map of the day with one lane per app, and hour-by-hour bars"><br><b>Insights.</b> Where the day went, worked out on your PC. <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>I</kbd></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/img/how-was-my-day.png" alt="“How was my day?” answered with a chart of time per app and one spoken line"><br><b>“How was my day?”</b> Answered at once, with no AI model.</td>
+    <td width="50%" valign="top"><img src="docs/img/memory.png" alt="The Memory tab: “Next, I'll remind you to call the bank, today 05:00 PM”, above lists of reminders, goals and things Jimmy remembers"><br><b>Memory.</b> What it knows about you, to edit or delete.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/img/cards.png" alt="Two cards: a deadline it spotted, with a button that shows where, and a nudge back to what you said you'd do"><br><b>Cards.</b> The few times it speaks first.</td>
     <td width="50%" valign="top"><img src="docs/img/status.png" alt="The Status panel: listening, camera, capture, AI model, and processor and memory use"><br><b>Status.</b> Is it listening? Is the camera on? One look, and a button to stop it.</td>
   </tr>
 </table>
