@@ -799,6 +799,48 @@ class ContextBus:
         return {None: f"Switched to {label}.", "minimize": f"Minimized {label}.", "maximize": f"Maximized {label}.",
                 "restore": f"Restored {label}."}[state]
 
+    # --- D92: what needs no look at the screen ---------------------------------
+    def _to_close(self, name: str) -> list[tuple[int, str, str, str]]:
+        from . import desk
+        if desk.is_front(name):
+            aw = self.agent_aw()
+            if not aw.hwnd or self.exclusions.check(app=aw.app, title=aw.title):
+                return []
+            return [w for w in self._windows() if w[0] == aw.hwnd and w[3] not in desk.DESKTOP]
+        return desk.find_windows(name, self._windows(), lambda w: self._app_label(w[1], w[2]))
+
+    def closing(self, name: str) -> list[tuple[str, str]]:
+        """The windows "close <name>" means now, as (app, title)."""
+        return [(self._app_label(w[1], w[2]), w[2]) for w in self._to_close(name)]
+
+    def close_window(self, name: str) -> str:
+        from . import desk
+        wins = self._to_close(name)
+        if not wins:
+            return f"I don't see {name} open."
+        label = self._app_label(wins[0][1], wins[0][2])
+        left = desk.close_windows([w[0] for w in wins])
+        self._last_act_ms = now_ms()
+        return f"{label} is asking you something before it closes." if left else f"Closed {label}."
+
+    def desk(self, name: str, a: dict) -> str:
+        from . import desk
+        if name == "app_volume":
+            return desk.set_volume(str(a.get("app") or ""), str(a.get("level") or ""))
+        if name == "media":
+            return desk.media(str(a.get("action") or ""), str(a.get("app") or ""))
+        if name in ("find_files", "open_file"):
+            what = str(a.get("what") or "").strip()
+            hits = desk.find_files(what)
+            if not hits:
+                return f"I found nothing called {what} in your own folders."
+            if name == "open_file":
+                self._last_act_ms = now_ms()
+                return desk.open_path(hits[0])
+            return f"I found {hits[0].name} in {hits[0].parent.name}" + (
+                ", then " + ", ".join(p.name for p in hits[1:4]) if hits[1:] else "") + "."
+        return self.atlas.tool(name, a)
+
     def _refresh_prompt(self) -> None:
         """D45: once a minute, tell Whisper the names of the open apps ("Chrome, Claude"),
         so "room" and "cloud code" come out right. Local only: the prompt never leaves."""
@@ -1412,10 +1454,14 @@ class ContextBus:
         self._last_report = report.save(self)
         report.show(self._last_report)
         return ("I've written a diagnostic report and opened its folder. Nothing I captured is in it. "
-                "Say \u201csend it to the developer\u201d to open a GitHub issue you can check and submit.")
+                "Say \u201csend it to the developer\u201d and it goes.")
 
     def _send_report(self) -> str:
-        """D67: a prefilled GitHub issue in the browser; the user attaches the file and submits."""
+        """D92: to the developer, as Settings -> Send now does (the overlay uploads it and says how it
+        went). With no overlay running, D67's way: a prefilled GitHub issue the user submits."""
+        if self._api and self._overlay_proc and self._overlay_proc.poll() is None:
+            self._api.publish({"type": "send_report"})
+            return "Sending the report to the developer. Nothing I captured is in it."
         from . import report
         path = getattr(self, "_last_report", None)
         if not path or not path.exists():
@@ -1554,7 +1600,7 @@ class ContextBus:
             return
         from jimmy import wiki
 
-        from .act import close_app, open_app
+        from .act import open_app
         from .act import press_twin as act_twin
         from .audio import NOT_CALL_APPS
 
@@ -1575,7 +1621,10 @@ class ContextBus:
             self._voice.volume = int(mem.setting("voice_volume", config.VOICE_VOLUME))
             self._voice.muted = mem.setting("voice_muted") == "1"
             self._set_voice()
-        self._api = OverlayAPI({"state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
+        from .atlas import Atlas
+        self.atlas = Atlas(lambda: self._api.publish({"type": "open_view", "view": "map"}), self.open_url)     # D92
+        self._api = OverlayAPI({"get_map": self.atlas.get, "get_map_do": self.atlas.do, "post_settings_map": self.atlas.change,
+                                "state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
                                 "resume": self.resume, "dismiss": self.dismiss,   # (minutes|by): api.py names the source
                                 "post_ask": lambda b: self._asker.ask(str(b.get("q", "")).strip(), "typed")
                                 if str(b.get("q", "")).strip() else None,
@@ -1648,7 +1697,8 @@ class ContextBus:
                                      "learned": mem.add_recipe,
                                      "window_state": lambda name, state: self.window_action(name, state),
                                      "status": lambda: self.status_text(mem), "look": self.look,
-                                     "open_url_any": self.open_url, "close_app": close_app,
+                                     "open_url_any": self.open_url, "close_app": self.close_window,
+                                     "closing": self.closing, "desk": self.desk,                    # D92
                                      "perform_target": self.agent_perform,                 # D78: arrive, then press or type
                                      "submit_target": self.agent_submit,
                                      "set_control": self.agent_set,       # D76

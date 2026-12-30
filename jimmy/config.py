@@ -105,7 +105,9 @@ VISION_MODELS = tuple(filter(None, (os.environ.get("JIMMY_VISION_MODEL"),
                                         # 2026-12-19: llama-3.2-11b-vision is retired (410). These two exist but
                                         # couldn't be measured: every picture call said 503 that day (D78).
                                         "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b")))))
-VISION_READ_TIMEOUT_S = 10.0   # D88: was 20: three of them down cost 45 s before the text answered
+VISION_BUDGET_S = 6.0           # D92: no new picture model after this long in one request: "what's on my screen"
+                                # took 22-45 s on 2026-12-24 with all three down, and the text was there from the start
+VISION_READ_TIMEOUT_S = 7.0   # D88: was 20: three of them down cost 45 s before the text answered
 TEMPERATURE = 0.3
 MAX_TOKENS = 600
 CONNECT_TIMEOUT_S = 5.0

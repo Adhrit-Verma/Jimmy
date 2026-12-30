@@ -34,7 +34,7 @@ def _minutes(tok: str) -> int | None:
     ponytail: a bare hour from 1 to 7 is read as afternoon ("from 2 to 4"),
     since nobody asks what they were doing at 2 am. Say "2am" to mean it.
     """
-    tok = tok.strip().replace(".", "").replace(" ", "")
+    tok = re.sub(r"[\s.]", "", tok.lower())       # D92: "7 PM" was None, so a deadline had no time
     if tok == "noon":
         return 12 * 60
     if tok == "midnight":

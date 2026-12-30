@@ -34,7 +34,7 @@ models each one has, times them, and asks the quickest that works; "Don't use" s
 your own key (Text to Speech, and Voices: read): pick any voice in your account, or design one. The sentences
 Jimmy says then go to ElevenLabs, and nothing else does; without credits or a network, Windows' own voice takes over.
 
-**What's Jimmy doing?** Hover the pill and click **Status** (or say "Jimmy, show status", "how much
+**What's Jimmy doing?** Hover the pill and click **Jimmy**, its name (or say "Jimmy, show status", "how much
 RAM are you using?", "are you updating?"): listening and for how long, the camera, Jimmy's CPU and
 RAM with a one-minute graph, the update (checking, downloading with %, ready: **Update now**),
 capture and the AI model. It closes by itself; **Pin** keeps it open. The pill itself shows a ring while you can talk without the name, the
@@ -42,13 +42,13 @@ camera, a call, and a pulsing download badge while an update arrives.
 
 **Jimmy only looks when you're away.** By default the webcam stays off while you use the PC;
 after 5 minutes without input (1½ to 30, or never: your pick) Jimmy takes one short look, then checks every five minutes,
-and draws the curtain if you've gone. Status → Camera has a switch to turn it off for good, and
+and draws the curtain if you've gone. Its Camera row has a switch to turn it off for good, and
 Settings can make it look continuously instead. Hover the pill for "Try saying…", or open the Help
-tab (Ctrl+Alt+T, then 5) to see everything Jimmy can do.
+tab (Ctrl+Alt+T, then 6) to see everything Jimmy can do.
 
 **Your camera stays yours.** When a call starts (another app takes the mic), OBS runs or you open
 Windows' Camera app, Jimmy lets go of the webcam and takes it back ten seconds after. Or say
-"Jimmy, let go of the camera" (30 minutes) and "take the camera back"; Status has the buttons.
+"Jimmy, let go of the camera" (30 minutes) and "take the camera back"; the status panel has the buttons.
 
 **Help improve Jimmy (optional).** Settings → *Help improve Jimmy* sends one summary of numbers a
 day: how many requests, how long they took, which failed. Never what you said or saw. It's off
@@ -65,10 +65,10 @@ worked, and says so when it didn't. Anything that can't be undone always asks on
 **Playing a game?** With a game or a full-screen video in front, Jimmy keeps out of the way: no
 pill and no suggestions until you say "Jimmy" or a reminder rings.
 
-**Something wrong? Make a diagnostic report.** "Jimmy, make a diagnostic report" (or Status →
+**Something wrong? Make a diagnostic report.** "Jimmy, make a diagnostic report" (or its name →
 **Report**) writes one file of facts, with no captured screens or speech, and your user name
-hidden. "Send it to the developer" opens a GitHub issue for you to check, attach the file and
-submit; nothing is ever sent on its own.
+hidden. "Send it to the developer" uploads it, as **Send now** in Settings does; nothing is ever
+sent on its own.
 
 **Let Claude Desktop help.** Run `python -m ambient.report --claude` with Jimmy's own Python
 (installed: `<your data folder>\runtime\venv\Scripts\python.exe`, from `<install folder>\resources\jimmy`)
@@ -157,7 +157,7 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
 <tr>
   <td><b>Your lists</b></td>
   <td><i>"show me my reminders"</i> · <i>"move the railway reminder to 10 tomorrow"</i> · <i>"my new goal is to learn AWS"</i> · <i>"mark the essay done"</i> · <i>"remember my standup moved to 11"</i> · <i>"what do you know about me?"</i></td>
-  <td>Reminders, goals and the things you told it, read and changed by voice. The <b>Memory</b> tab (timeline window, key 3) lists them to edit, tick off, select and delete, plus <b>your wiki</b>: what Jimmy knows about you (projects, people, habits), which you confirm or delete.</td>
+  <td>Reminders, goals and the things you told it, read and changed by voice. The <b>Memory</b> tab (timeline window, key 4) lists them to edit, tick off, select and delete, plus <b>your wiki</b>: what Jimmy knows about you (projects, people, habits), which you confirm or delete.</td>
 </tr>
 <tr>
   <td><b>Hands</b></td>
@@ -180,9 +180,24 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
   <td>Does it and confirms in the pill.</td>
 </tr>
 <tr>
+  <td><b>Places and trips</b></td>
+  <td><i>"my home is in Indiranagar, Bengaluru"</i> · <i>"how far is the airport?"</i> · <i>"find a pharmacy near me"</i> · <i>"plan 2 days in Jaipur, I like history"</i> · <i>"will it rain tomorrow?"</i></td>
+  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them.</td>
+</tr>
+<tr>
+  <td><b>Booking</b></td>
+  <td><i>"book me a flight from Delhi to Mumbai on Friday"</i> · <i>"a hotel in Jaipur"</i> · <i>"I need a cab to the station"</i></td>
+  <td>Opens the right site with your trip filled in. You choose and you pay: Jimmy never presses a pay button or fills in a card, a code or an ID.</td>
+</tr>
+<tr>
+  <td><b>Sound and files</b></td>
+  <td><i>"turn Spotify down"</i> · <i>"mute Chrome"</i> · <i>"pause the music"</i> · <i>"find my resume"</i> · <i>"open the budget spreadsheet"</i></td>
+  <td>One app's volume or the whole PC's, the player, and files in your own folders. Programs are shown in their folder, not started.</td>
+</tr>
+<tr>
   <td><b>Your windows</b></td>
-  <td><i>"what's open on my PC?"</i> · <i>"switch to Chrome"</i> · <i>"minimize VS Code"</i> · <i>"maximize the window"</i></td>
-  <td>Lists, switches, minimizes or maximizes apps. Minimizing never closes anything.</td>
+  <td><i>"what's open on my PC?"</i> · <i>"switch to Chrome"</i> · <i>"minimize VS Code"</i> · <i>"maximize the window"</i> · <i>"close the File Explorer"</i></td>
+  <td>Lists, switches, minimizes, maximizes or closes. Closing works like the window's own X: an app that has something unsaved still asks you.</td>
 </tr>
 <tr>
   <td><b>Voice & face</b></td>
@@ -206,12 +221,13 @@ or says plainly that it can't. Say *"stop"* to end a task that's running; if the
 
 | Action | How |
 |---|---|
-| Ask | Say *"Jimmy, …"*, or **Ctrl + Alt + Space** to type |
+| Ask | Say *"Jimmy, …"*, or click **Listening** on the pill (**Ctrl + Alt + Space**) to type |
 | Ask without the name | Camera set to look continuously, then *"Jimmy, eye calibration"* once (~20 s): look at the screen and ask. *"only answer to your name"* turns it off, *"listen without your name"* back on |
 | Scroll the window you're on | *"Jimmy, scroll down"* (then just *"scroll up"*, *"scroll down"*): the page or chat in front moves, wherever your pointer is |
 | Pause capture (and resume) | **Ctrl + Alt + J** (2 hours), or hover the pill → **Pause**: 15 min, 1 hour, 2 hours or until you resume (also *"Jimmy, pause until I resume"*). It outlasts a restart. While paused nothing is stored, but *"Jimmy, resume"* still works |
 | Open the timeline | **Ctrl + Alt + T**, or hover the pill → **Timeline** |
 | See where the day went | **Ctrl + Alt + I**, or hover the pill → **Insights** |
+| Map: places, directions, trips | Hover the pill → **Map**, or just ask |
 | Settings, Help | **Ctrl + Alt + T**, then the Settings or Help tab. Help's examples run when you click them |
 | Privacy curtain | Draws itself when you walk away. By hand: **Ctrl + Alt + L** |
 | Set or clear a focus | Hover the pill → **Focus** / **Unfocus**, or say *"Jimmy, focus on …"* |

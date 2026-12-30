@@ -88,6 +88,11 @@ For each request pick exactly one tool for the next step. Rules:
   way, never the same action again. Do every part of the request before `done`, and when
   it matters check the result on the screen first. Say what you couldn't do. A task that
   ends in a question ("...and tell me the total"): `read_window`, then `done` with the answer.
+- The shortest way: a tool that does the whole thing beats the screen. Volume -> app_volume;
+  play/pause/skip -> media; "close the window", "the cross", "close <app/folder>" -> close_app;
+  a file by name -> open_file; where, how far, how to get there -> find_place / directions;
+  "plan my trip" -> plan_trip; "book ..." -> book (the user pays, never you). The screen's
+  controls are for what only that window can do.
 - Other windows: which apps or windows are open or running -> `list_windows`, then
   reply. Switching to an app -> focus_window. Minimize, maximize or restore an app
   -> window_state. Minimize is never close: close_app only when they say close.
@@ -125,9 +130,9 @@ _S, _I, _B, _N = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {
 # Jimmy's own features: (name, what it does, {arg: schema}, required). Each is its own
 # tool: as one "jimmy(action)" tool the model answered "show me my reminders" in words.
 JIMMY = [
-    ("open_view", "Open Jimmy's timeline, insights or memory window (memory = reminders, goals, memories),"
+    ("open_view", "Open Jimmy's timeline, insights, map or memory window (memory = reminders, goals, memories),"
      " or help (what Jimmy can do, things to say).",
-     {"view": {"type": "string", "enum": ["timeline", "insights", "memory", "help"]}}, ["view"]),
+     {"view": {"type": "string", "enum": ["timeline", "insights", "map", "memory", "help"]}}, ["view"]),
     ("goto", "Open Jimmy's timeline at a time (\"yesterday at 3pm\").", {"when": _S}, ["when"]),
     ("close_ui", "Hide all of Jimmy's own panels, cards, suggestions and windows.", {}, []),
     ("scroll", "Scroll what's in front (Jimmy's panel, else the window).",
@@ -168,8 +173,8 @@ JIMMY = [
      " updates and version, capture, the AI model (\"how much RAM are you using\", \"are you updating\").", {}, []),
     ("make_report", "Write a diagnostic report (versions, settings, camera and mic checks, Jimmy's log; nothing"
      " captured) and show the file: \"make a diagnostic report\", \"something's wrong, collect the logs\".", {}, []),
-    ("send_report", "Open a prefilled GitHub issue with the diagnostic report, for the user to check and"
-     " submit: \"send the report to the developer\", \"send feedback\".", {}, []),
+    ("send_report", "Send the diagnostic report to Jimmy's developer: \"send the report to the server\","
+     " \"send the logs\", \"send feedback\".", {}, []),
     ("diagnose", "Find out why the camera isn't working (the user asks what's wrong, why Jimmy can't see"
      " them, to show the issue): Jimmy checks itself and says what it found.", {}, []),
     ("release_camera", "Let go of the webcam so another app can use it (a call, OBS, the Camera app):"
@@ -214,7 +219,29 @@ TOOLS = [_fn(n, d, p, r) for n, d, p, r in JIMMY] + [
         {"id": _I, "name": _S}, ["id", "name"]),
     _fn("open_url", "Open a web address in the browser.", {"url": _S}, ["url"]),
     _fn("open_app", "Start an app on the laptop by name.", {"name": _S}, ["name"]),
-    _fn("close_app", "Close an app's window by app name (asks first: unsaved work).", {"name": _S}, ["name"]),
+    _fn("close_app", "Close a window: by app name, by its title (a folder), or \"this\" for the one in front"
+        " (\"close the window\", \"the cross\", \"the X\"). Not a browser tab.", {"name": _S}, ["name"]),
+    # D92: no look at the screen needed
+    _fn("app_volume", "How loud an app is, or the whole PC (app \"\"): \"down\", \"up\", \"40\", \"-20\", \"mute\", \"unmute\"."
+        " Never hunt for a slider for this. Jimmy's own voice is `volume`.", {"app": _S, "level": _S}, ["level"]),
+    _fn("media", "Play, pause, or skip in the music or video player that's open (Spotify, a browser), without its window."
+        " Not for choosing a song: that's in the app.",
+        {"action": {"type": "string", "enum": ["play", "pause", "next", "previous"]}, "app": _S}, ["action"]),
+    _fn("find_files", "Find files on this PC by words of their name and kind (\"resume pdf\", \"latest screenshot\").",
+        {"what": _S}, ["what"]),
+    _fn("open_file", "Find a file by name and open it (\"open my resume\").", {"what": _S}, ["what"]),
+    _fn("find_place", "Places on Jimmy's map: a name, or a kind near somewhere (\"cafe\", \"petrol pump\"). near: empty = the user.",
+        {"query": _S, "near": _S}, ["query"]),
+    _fn("directions", "The way, distance and travel time to a place, drawn on Jimmy's map. from: empty = the user's home.",
+        {"to": _S, "from": _S, "by": {"type": "string", "enum": ["car", "walk", "bicycle"]}}, ["to"]),
+    _fn("plan_trip", "A day-by-day plan for visiting a city, with stops, times and the route on Jimmy's map."
+        " Not for steps on the screen: that's `plan`.",
+        {"where": _S, "days": _I, "likes": _S, "start": _S}, ["where"]),
+    _fn("weather", "The forecast for a place and day (empty = here, the next days).", {"where": _S, "when": _S}, []),
+    _fn("book", "Open the right booking page with the details filled in; the user picks and pays.",
+        {"what": {"type": "string", "enum": ["flight", "hotel", "train", "bus", "cab", "movie", "restaurant"]},
+         "to": _S, "from": _S, "date": _S, "until": _S, "people": _I}, ["what"]),
+    _fn("set_home", "Keep where the user's home is, for the map (\"my home is in Indiranagar, Bengaluru\").", {"place": _S}, ["place"]),
     _fn("list_windows", "The apps and windows open on the laptop now (app and title).", {}, []),
     _fn("focus_window", "Bring an open app's window to the front, by app name.", {"name": _S}, ["name"]),
     _fn("window_state", "Minimize, maximize or restore an open app's window, by app name. Never closes it.",
@@ -238,6 +265,9 @@ UI_TOOLS = {"click", "type_text", "submit", "set_control", "open_url",       # o
             "focus_window", "window_state"}                   # D45: minimize/maximize isn't risky
 RISKY_TOOLS = {"close_app"}                                   # always their own yes
 READ_TOOLS = {"look_at_screen", "find_controls", "read_window", "wait_for", "now_playing", "search_history", "read_wiki", "list_windows"}
+
+DESK_TOOLS = {"app_volume", "media", "find_files", "open_file", "find_place", "directions", "plan_trip", "weather", "book",
+              "set_home"}                                     # D92: done directly, undoable; a lone one ends the request
 
 # D48 (A1): every step sent all 53 tools (~3,100 tokens). Now a fixed core, then only the
 # Jimmy features a request's words point at (picked in code, no model call), and
@@ -269,6 +299,14 @@ GROUPS: list[tuple[re.Pattern, list[str]]] = [(re.compile(rx, re.I), names) for 
     (r"report|diagnos|\blogs?\b|feedback|\bbug\b|developer", ["make_report", "send_report"]),
     (r"\bcopy\b|\bdraft|write (?:a |an )?(?:reply|message|email)", ["copy_screen", "draft"]),
     (r"\bplay|\bmusic|\bsong|spotify|playlist|podcast", ["now_playing"]),
+    (r"volume|loud|quiet|\bmute|unmute|\bsound|soft", ["app_volume"]),
+    (r"\bplay|\bpause|\bresume|\bskip|\bnext\b|previous|\bmusic|\bsongs?\b|spotify|playlist|podcast|\bvideo", ["media"]),
+    (r"\bfiles?\b|\bfolder|\bpdf|document|download|\bresume\b|\bcv\b|photo|picture|screenshot|spreadsheet|\bexcel|\bword\b|"
+     r"presentation|\bopen my\b", ["find_files", "open_file"]),
+    (r"\bmaps?\b|\broute|\bway to|direction|\breach|how far|distance|\bnear|closest|\bplaces?\b|restaurant|\bcafe|coffee|hotel|"
+     r"hospital|pharmac|petrol|\bfuel|\batm\b|\bpark\b|\btrips?\b|itinerar|travel|\bvisit|sightsee|\bdrive\b|\bwalk\b|\bgo to\b|"
+     r"weather|\brain|temperature|forecast|\bbook|ticket|flight|\btrain|\bbus\b|\bcab\b|taxi|\buber|movie|reserv|\bmy home\b|\bi live\b|"
+     r"pathway|weekend|holiday|vacation", ["find_place", "directions", "plan_trip", "weather", "book", "set_home"]),
     (r"voice|louder|softer|quieter|\bmute|speak|volume", ["volume"]),
     (r"\bcall\b|discord|teams|zoom|meeting|\bmic\b", ["not_a_call"]),
 )]
@@ -623,7 +661,7 @@ class Agent:
         self.task.order = pieces if len(pieces) >= 3 else []
         if config.DIRECT_ACTIONS:
             plain = direct.parts(question)
-            if targets or (plain and plain[0]["do"] in ("window", "media", "app")):       # these need no control here
+            if targets or (plain and plain[0]["do"] in ("window", "media", "app", "close", "volume", "tool")):       # these need no control here
                 self.task.direct = plain
         self.task.where = " ".join(str(x) for x in self.env["window"]()[:2])
         # D48: tools follow the request and the last turns ("and delete it" after a list)
@@ -759,6 +797,7 @@ class Agent:
                 "set_control": lambda: f"Setting “{target.name}” to {str(args.get('value'))[:40]}",
                 "submit": lambda: f"Searching in “{target.name}”",
                 "open_url": lambda: f"Opening {args.get('url')}",
+                "close_app": lambda: f"Closing {args.get('name')}",
                 "focus_window": lambda: f"Switching to {args.get('name')}",
                 "window_state": lambda: f"{str(args.get('state')).capitalize().removesuffix('e')}ing {args.get('name')}"}
         return what.get(name, lambda: "On it")() + "… say stop"
@@ -849,8 +888,14 @@ class Agent:
             step = ("done", {"summary": "Done: " + ", ".join(t.results) + "."})
         elif ok and todo[i]:
             p = todo[i]
-            step = direct.next_call(p, t.targets)
-            if p["do"] in ("window", "media"):                # D88: "maximize Spotify and play the song"
+            step = direct.next_call(p, t.targets) if p["do"] != "tool" else (p["name"], p["value"]) if "desk" in self.env else None
+            if p["do"] == "close":                               # D92: one title is certain; else the model reads it
+                step = ("close_app", {"name": p["name"] or "this"}) if self.env.get("closing", lambda n: [])(p["name"]) else None
+            elif p["do"] == "volume" and "desk" in self.env:
+                step = ("app_volume", {"app": p["name"], "level": p["value"]})
+            elif p["do"] == "media" and "desk" in self.env:
+                step = ("media", {"action": {"prev": "previous"}.get(p["name"], p["name"]), "app": p["place"]})
+            elif p["do"] in ("window", "media"):                # D88: "maximize Spotify and play the song"
                 name = "Spotify" if p["do"] == "media" else p["name"]
                 there = next((a for a in self.env.get("open_apps", lambda: [])()
                               if direct._words(a) and set(direct._words(name)) <= set(direct._words(a))), None)
@@ -900,7 +945,7 @@ class Agent:
             t.going_on = True
         if step[0] == "done":
             t.checked = True                            # every part was one of these actions
-        elif i + 1 != t.placed or step[0] != "click":
+        elif step[0] not in DESK_TOOLS and (i + 1 != t.placed or step[0] != "click"):
             t.results.append(f"{step[1]['name']} {step[1].get('value') or step[1].get('text') or ''}".strip())
         return ({"content": "", "tool_calls": [{"id": f"code_{n}", "type": "function", "function": {
             "name": step[0], "arguments": json.dumps(step[1])}}]}, "code", False)
@@ -1098,6 +1143,26 @@ class Agent:
             if name in ("read_window", "search_history", "look_at_screen", "read_wiki", "list_windows"):
                 t.read.append(text or "")
             self._result(t, call_id, text or "(nothing)")
+            return None
+        if name in DESK_TOOLS:
+            said = str(e.get("desk", lambda n, a: "I can't do that from here.")(name, args))[:1500]
+            t.steps[-1]["check"] = said[:80]
+            t.last_said = said
+            if said.endswith("?") and t.asked < 1:                # "Where to?": the answer comes back to the model
+                t.asked += 1
+                t.pending = {"kind": "answer", "call_id": call_id, "question": said}
+                return Outcome("await", said, {"ask": True})
+            from . import direct
+            t.did.append(f"{name} {' '.join(str(v) for v in args.values())} {said[:200]}" + (" (failed)" if direct.failed(said) else ""))
+            t.results.append(said.rstrip("."))
+            more = (t.approved and t.plan) or t.going_on or _JOINED.search(t.question)
+            if not more and not direct.failed(said):
+                return Outcome("done", said, {"tool": name})
+            t.going_on = True
+            if t.approved and t.plan:
+                t.acts += 1
+                self._show_steps(t, "running")
+            self._result(t, call_id, f"{said}\nDo any part that's left, then `done`, saying what matters of this.")
             return None
         if name == "plan":
             steps = [str(s) for s in (args.get("steps") or []) if str(s).strip()][:8]
@@ -1359,6 +1424,10 @@ class Agent:
         (or under an approved plan); anything the policy calls risky asks on its own."""
         from . import policy
         apps = self.env.get("open_apps", lambda: None)() if name == "close_app" else None
+        closing = self.env.get("closing", lambda n: None)(str(args.get("name") or "")) if name == "close_app" else None
+        if closing:                                  # D92: "this", a folder's title: the windows it means, by name
+            apps = [closing[0][0]]
+            args = {**args, "name": closing[0][0], "window": str(args.get("name") or "")}
         if name == "window_state":
             t.apps = self.env.get("open_apps", lambda: [])()
         v = policy.check(name, args, t, self._rejected(), apps)
@@ -1379,6 +1448,8 @@ class Agent:
             return None
         if v.kind == "stop":
             return Outcome("done", v.say, {"tool": "reply"})
+        if name == "close_app" and policy.may_close(t.question, closing):
+            return self._auto(t, call_id, name, args, None)
         target, risky = v.target, v.kind == "ask"
         key = (name, target.name if target else "", str(args.get("text") or args.get("value") or ""))
         if target is not None and t.no_effect.get(key, 0) >= 3:
@@ -1422,7 +1493,7 @@ class Agent:
                 "close_app": lambda: f"Close {args.get('name')}",
                 "focus_window": lambda: f"Switch to {args.get('name')}",
                 "window_state": lambda: f"{str(args.get('state')).capitalize()} {args.get('name')}"}[name]()
-        warn = f" {why}" if why else " Careful: that may not be undoable." if risky else ""
+        warn = f" {why}" if why else " It asks first if something isn't saved." if name == "close_app" else " Careful: that may not be undoable." if risky else ""
         return f"{what}?{warn} Say yes."
 
     def _speculate(self, t: Task, actions: list[dict]) -> tuple[list[str], list[act.Target]]:
@@ -1513,7 +1584,7 @@ class Agent:
         elif name == "window_state":
             said = e.get("window_state", nothing)(str(args.get("name") or ""), str(args.get("state")))
         else:
-            said = e["close_app"](str(args.get("name") or ""))
+            said = e["close_app"](str(args.get("window") or args.get("name") or ""))
         if (name == "click" and fresh_now is not None and look_of(fresh_now) == before[1] and e["window"]() == before[0]
                 and not act.RISKY.search(target.name)):
             again = e.get("press_twin", lambda t: "")(target)          # D78: the same name, the part that works
@@ -1626,6 +1697,7 @@ class Agent:
         p, t.pending = t.pending, None
         if p["kind"] == "answer":
             t.answers.append(text)
+            t.direct = None                                  # D92: "to Goa" completes the errand: the model puts them together
             self._result(t, p["call_id"], f"The user said: {text}")
             return self.run()
         if p["kind"] == "choose":

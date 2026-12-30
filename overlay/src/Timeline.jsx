@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, Brain, ChevronLeft, ChevronRight, Globe, History, LifeBuoy, Mic, Search, Settings as Cog, X } from "lucide-react";
+import { BarChart3, Brain, ChevronLeft, ChevronRight, Globe, History, LifeBuoy, Map as MapIcon, Mic, ScanSearch, Search, Settings as Cog, X } from "lucide-react";
 import Insights, { Axis, Ribbon, colorOf, dayRange, hm } from "./Insights.jsx";
+import Atlas from "./Map.jsx";
 import Memory from "./Memory.jsx";
 import Settings from "./Settings.jsx";
 import Help from "./Help.jsx";
@@ -100,58 +101,100 @@ function Strip({ frames, selected, onSelect }) {
   );
 }
 
-function Preview({ frame }) {
+// D92: a line in the picture, lit: the rest steps back so the eye goes there.
+function Spot({ box }) {
+  if (!box) return null;
+  const [x, y, w, h] = box.map((v) => v * 100);
+  return (
+    <motion.span key={box.join()} aria-hidden initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.2, ease: [0.165, 0.84, 0.44, 1] }}
+      className="pointer-events-none absolute rounded-md shadow-[0_0_0_2px_#38bdf8,0_0_0_7px_rgba(56,189,248,0.22),0_0_0_2000px_rgba(5,6,9,0.5)]"
+      style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }} />
+  );
+}
+
+// `find`: the line Jimmy is pointing at ("Where I saw it" on a card, or a search result).
+function Preview({ frame, find }) {
   const [detail, setDetail] = useState(null);
+  const [boxes, setBoxes] = useState(null);               // where each line is in the picture; null: not looked yet
+  const [on, setOn] = useState(null);
+  const [all, setAll] = useState(false);
+  const lines = useMemo(() => [...(find ? [find] : []), ...(detail?.lines || []).filter((l) => !find || !(l.includes(find) || find.includes(l)))], [detail, find]);
   useEffect(() => {
-    setDetail(null);
-    if (frame) bridge?.get("frame", { id: frame.id }).then(setDetail);
+    let live = true;
+    setDetail(null); setAll(false);
+    if (frame) bridge?.get("frame", { id: frame.id }).then((d) => live && setDetail(d || { text: [] }));
+    return () => { live = false; };
   }, [frame?.id]);
+  useEffect(() => {
+    let live = true;
+    setBoxes(null); setOn(find ? 0 : null);
+    if (!frame || !detail || !lines.length) return;
+    const t = setTimeout(() => bridge?.get("find", { id: frame.id, text: lines.join("\n") }).then((r) => live && setBoxes(r?.boxes || [])), find ? 0 : 250);   // not while scrubbing
+    return () => { live = false; clearTimeout(t); };
+  }, [frame?.id, detail, lines]);
   if (!frame) return <div className="grid flex-1 place-items-center text-neutral-500">No captures here.</div>;
 
-  const text = (detail?.text || []).map((t) => t.text).join("\n");
+  const raw = (detail?.text || []).map((t) => t.text).join("\n");
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 px-5">
-      <div className="min-h-0">
-        <Thumb path={frame.thumb_path} className="aspect-video w-full rounded-xl ring-1 ring-white/10" />
-        <div className="mt-3 flex items-baseline gap-2">
-          <span className="text-[15px] font-medium tabular-nums text-neutral-100">{hm(frame.ts)}</span>
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] gap-6 px-5">
+      <div className="flex min-h-0 flex-col">
+        <div className="min-h-0 flex-1 [container-type:size]">
+          <div className="relative aspect-video w-[min(100cqw,177.77cqh)] overflow-hidden rounded-xl bg-white/[0.03]">
+            <Thumb path={frame.thumb_path} className="absolute inset-0 size-full" />
+            <Spot box={on != null ? boxes?.[on] : null} />
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5 pt-2.5">
+          <span className="text-[14px] font-medium tabular-nums text-neutral-100">{hm(frame.ts)}</span>
           <span className="flex items-center gap-1.5 text-[13px] text-neutral-400">
             <span className="size-2 rounded-full" style={{ background: colorOf(frame.name) }} />{frame.name}
           </span>
-          {frame.face_count > 0 && <span className="text-[11px] text-neutral-500">· {frame.face_count} face(s) blurred</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 truncate text-[13px] text-neutral-500">{frame.title}</span>
           {frame.url && (
-            <button onClick={() => bridge?.openUrl(frame.url)} title={frame.url}
-              className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-neutral-300 hover:bg-white/10">
-              <Globe size={12} /> Open page
-            </button>
+            <button onClick={() => bridge?.openUrl(frame.url)} title={frame.url} className="btn"><Globe size={12} /> Open page</button>
           )}
+          {frame.face_count > 0 && <span className="text-[12px] text-neutral-500">{frame.face_count === 1 ? "A face" : `${frame.face_count} faces`} blurred</span>}
         </div>
       </div>
-      <div className="flex min-h-0 flex-col gap-3">
-        <section className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-white/[0.035] p-3.5 [scrollbar-width:thin]">
-          <h3 className="mb-1.5 text-[11px] uppercase tracking-wider text-neutral-500">New on screen</h3>
-          {!detail ? (
-            <div className="space-y-2">{[90, 70, 80].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-white/[0.05]" style={{ width: `${w}%` }} />)}</div>
-          ) : (
-            <p className="whitespace-pre-line break-words text-[13px] leading-relaxed text-neutral-300 [overflow-wrap:anywhere] select-text">
-              {text || <span className="text-neutral-500">Nothing new: the same screen as the capture before.</span>}
-            </p>
-          )}
-        </section>
-        {detail?.speech?.length > 0 && (
-          <section className="max-h-[35%] overflow-y-auto rounded-2xl bg-white/[0.035] p-3.5">
-            <h3 className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-500">
-              <Mic size={11} /> Speech nearby
-            </h3>
-            {detail.speech.map((s) => (
-              <p key={s.ts_start} className="text-[13px] leading-relaxed text-neutral-300">
-                <span className="mr-2 tabular-nums text-neutral-500">{hm(s.ts_start)}</span>{s.text}
-              </p>
-            ))}
-          </section>
+      <div data-scroll="preview" className="min-h-0 overflow-y-auto overflow-x-hidden pb-2 pl-2.5 pr-3 [scrollbar-width:thin]">
+        <h2 className="text-[18px] font-semibold leading-snug tracking-tight text-neutral-50 [overflow-wrap:anywhere]">{frame.title || frame.name}</h2>
+        {!detail ? (
+          <div className="mt-4 space-y-3">{[90, 70, 80].map((w) => <div key={w} className="h-3.5 animate-pulse rounded bg-white/[0.05]" style={{ width: `${w}%` }} />)}</div>
+        ) : (
+          <>
+            <ul className="-mx-2.5 mt-3">
+              {lines.map((l, i) => {
+                const there = boxes?.[i];
+                return (
+                  <li key={i}>
+                    <button type="button" disabled={!there && !(find && i === 0)} onClick={() => setOn((o) => (o === i ? null : i))} aria-pressed={on === i} title={there ? "Show it in the picture" : undefined}
+                      className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13.5px] leading-relaxed transition-colors duration-150 ${on === i ? "bg-sky-400/[0.12] text-neutral-50" : "text-neutral-300 enabled:hover:bg-white/[0.05]"}`}>
+                      <ScanSearch size={14} className={`mt-1 shrink-0 ${on === i ? "text-sky-300" : there ? "text-neutral-500" : "opacity-0"}`} />
+                      <span className="min-w-0 select-text [overflow-wrap:anywhere]">{l}
+                        {find && i === 0 && boxes && !there && <span className="mt-0.5 block text-[12px] text-neutral-500">It was in this window, but scrolled away or too small to read in the picture.</span>}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {!lines.length && <p className="mt-3 text-[13.5px] leading-relaxed text-neutral-500">{raw ? "Only buttons and labels here, nothing to read." : "The same as the moment before."}</p>}
+            {detail.speech?.length > 0 && (
+              <section className="mt-5">
+                <h3 className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-medium text-neutral-400"><Mic size={12} /> Heard around then</h3>
+                {detail.speech.map((s) => (
+                  <p key={s.ts_start} className="py-0.5 text-[13px] leading-relaxed text-neutral-300">
+                    <span className="mr-2 tabular-nums text-neutral-500">{hm(s.ts_start)}</span>{s.text}
+                  </p>
+                ))}
+              </section>
+            )}
+            {raw && (
+              <div className="mt-4">
+                <button type="button" className="btn btn-ghost -ml-2.5" aria-expanded={all} onClick={() => setAll((a) => !a)}>{all ? "Hide the raw text" : "Everything it read, as text"}</button>
+                {all && <p className="mt-2 select-text whitespace-pre-line break-words rounded-xl bg-white/[0.03] p-3 text-[12px] leading-relaxed text-neutral-500 [overflow-wrap:anywhere]">{raw}</p>}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -213,7 +256,7 @@ function DayBar({ ins, frame, filter, setFilter, onPick }) {
 function Tabs({ view, setView }) {
   return (
     <div className="flex rounded-full bg-white/[0.05] p-0.5 [-webkit-app-region:no-drag]">
-      {[["timeline", History, "Timeline"], ["insights", BarChart3, "Insights"], ["memory", Brain, "Memory"], ["settings", Cog, "Settings"],
+      {[["timeline", History, "Timeline"], ["insights", BarChart3, "Insights"], ["map", MapIcon, "Map"], ["memory", Brain, "Memory"], ["settings", Cog, "Settings"],
         ["help", LifeBuoy, "Help"]].map(([v, Icon, label], i) => (
         <button key={v} onClick={() => setView(v)} title={`${label} (${i + 1})`}
           className={`relative flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] transition duration-150 ${view === v ? "text-neutral-50" : "text-neutral-400 hover:text-neutral-200"}`}>
@@ -225,7 +268,7 @@ function Tabs({ view, setView }) {
   );
 }
 
-const startView = location.hash.startsWith("#insights") ? "insights" : location.hash.startsWith("#memory") ? "memory"
+const startView = location.hash.startsWith("#insights") ? "insights" : location.hash.startsWith("#map") ? "map" : location.hash.startsWith("#memory") ? "memory"
   : location.hash.startsWith("#settings") ? "settings" : location.hash.startsWith("#help") ? "help" : "timeline";
 
 // "chrome" -> "Chrome", whichever app on this day the words name; null if none.
@@ -245,6 +288,7 @@ export default function Timeline() {
   const [insLoading, setInsLoading] = useState(false);
   const [selected, setSelected] = useState(0);
   const [filter, setFilter] = useState(null);
+  const [find, setFind] = useState(null);                          // {ts, text}: the line to point at, in the moment it was seen
   const [query, setQuery] = useState("");
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -308,6 +352,7 @@ export default function Timeline() {
         setSelected(Math.max(0, n - 1));
       }
     }
+    if (p.ts) setFind(p.find ? { ts: Number(p.ts), text: p.find } : null);
     if (p.ts) { jumpTo.current = Number(p.ts); load(dayOf(Number(p.ts))); }
     else if (p.day || first) load(p.day || null);
   }, [load, search]);
@@ -338,12 +383,8 @@ export default function Timeline() {
       else if (e.key === "End") setSelected(Math.max(0, n - 1));
       else if (e.key === "[" && older && (view === "timeline" || view === "insights")) load(older);
       else if (e.key === "]" && newer && (view === "timeline" || view === "insights")) load(newer);
-      else if (e.key === "1") setView("timeline");
-      else if (e.key === "2") setView("insights");
-      else if (e.key === "3") setView("memory");                      // D41
-      else if (e.key === "4") setView("settings");                    // D60
-      else if (e.key === "5") setView("help");                        // 1.0.7
-      else if (e.key === "/") { e.preventDefault(); input.current?.focus(); }
+      else if (/^[1-6]$/.test(e.key)) setView(["timeline", "insights", "map", "memory", "settings", "help"][e.key - 1]);
+      else if (e.key === "/") { e.preventDefault(); if (!["timeline", "insights"].includes(view)) setView("timeline"); setTimeout(() => input.current?.focus(), 0); }
       else if (e.key === "Escape") bridge?.closeWindow();
     };
     window.addEventListener("keydown", onKey);
@@ -355,7 +396,7 @@ export default function Timeline() {
   onUi.current = (ev) => {
     const n = shown.length;
     if (ev.action === "scroll") {
-      const box = document.querySelector(["insights", "help", "memory", "settings"].includes(view) ? `[data-scroll=${view}]` : results ? "[data-scroll]" : null);
+      const box = document.querySelector(["insights", "map", "help", "memory", "settings"].includes(view) ? `[data-scroll=${view}]` : results ? "[data-scroll]" : null);
       if (box) box.scrollBy({ top: (ev.dir === "down" ? 1 : -1) * box.clientHeight * 0.7, behavior: "smooth" });
       else setSelected((s) => Math.max(0, Math.min(n - 1, s + (ev.dir === "down" ? 10 : -10))));
     } else if (ev.action === "step") {
@@ -373,6 +414,7 @@ export default function Timeline() {
   const pick = (r) => {
     setView("timeline");
     jumpTo.current = r.ts;
+    setFind(r.ref > 0 && r.text ? { ts: r.ts, text: r.text.replace(/\s+/g, " ").slice(0, 300) } : null);
     load(dayOf(r.ts));
   };
   const jump = (ts) => {                         // from the day map / day bar
@@ -410,6 +452,7 @@ export default function Timeline() {
             aria-label="Later day" className="rounded-md p-1 hover:bg-white/10 disabled:opacity-30"><ChevronRight size={16} /></button>
         </div>
         )}
+        {view !== "timeline" && view !== "insights" ? <span className="flex-1" /> : (
         <form onSubmit={(e) => { e.preventDefault(); setView("timeline"); search(query); }}
           className="mx-auto flex w-full max-w-md items-center gap-2 rounded-full bg-white/[0.05] px-3.5 py-1.5 transition duration-150 hover:bg-white/[0.08] focus-within:bg-white/[0.08] focus-within:ring-1 focus-within:ring-sky-400/40 [-webkit-app-region:no-drag]">
           <Search size={14} className="text-neutral-500" />
@@ -425,7 +468,8 @@ export default function Timeline() {
           {busy ? <span className="size-3 animate-spin rounded-full border border-white/30 border-t-transparent" />
             : !query ? <kbd className="rounded bg-white/[0.06] px-1.5 text-[10.5px] text-neutral-500">/</kbd> : null}
         </form>
-        <span className="text-[12px] tabular-nums text-neutral-500">
+        )}
+        <span className="whitespace-nowrap text-[12px] tabular-nums text-neutral-500">
           {view === "timeline" && shown.length ? `${Math.min(selected, shown.length - 1) + 1} / ${shown.length}` : ""}
         </span>
         <button onClick={() => bridge?.closeWindow()} aria-label="Close" title="Close (Esc)"
@@ -435,11 +479,11 @@ export default function Timeline() {
         <AnimatePresence>
           {results && (view === "timeline" || view === "insights") && <Results data={results} onPick={pick} onClose={() => setResults(null)} />}
         </AnimatePresence>
-        {view === "help" ? <Help /> : view === "settings" ? <Settings key={page} open={page} onNews={() => setNews("asked")} /> : view === "memory" ? <Memory /> : view === "insights" ? (
+        {view === "help" ? <Help /> : view === "settings" ? <Settings key={page} open={page} onNews={() => setNews("asked")} /> : view === "map" ? <Atlas /> : view === "memory" ? <Memory /> : view === "insights" ? (
           <Insights data={ins} loading={insLoading} onJump={jump} onDay={(d) => load(d)} />
         ) : (
           <main className="flex min-w-0 flex-1 flex-col pt-4">
-            <Preview frame={frame} />
+            <Preview frame={frame} find={frame && find && Math.abs(frame.ts - find.ts) < 90_000 && frame.ts === shown[nearest(shown, find.ts)]?.ts ? find.text : null} />
             <DayBar ins={ins} frame={frame} filter={filter} onPick={(ts) => setSelected(nearest(shown, ts))}
               setFilter={(app) => { setFilter(app); setSelected(Math.max(0, (app ? data.frames.filter((f) => f.name === app) : data.frames).length - 1)); }} />
             <Strip frames={shown} selected={selected} onSelect={setSelected} />

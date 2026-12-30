@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
-  BarChart3, Bell, CalendarClock, Check, Gauge, History, Keyboard, Lightbulb, Mic, MousePointer2, RotateCcw, ShieldCheck,
+  BarChart3, Bell, CalendarClock, Check, Gauge, History, Keyboard, Lightbulb, Map as MapIcon, Mic, MousePointer2, RotateCcw, ShieldCheck,
   Sparkles, Target,
 } from "lucide-react";
 
@@ -13,7 +13,7 @@ const ease = [0.165, 0.84, 0.44, 1];
 // The chips: static, and the same words work spoken after "Jimmy, …". The pill's hover row shows the first three.
 export const TRY = [
   "what's on my screen?", "set a timer for 10 minutes", "what was I reading yesterday?",
-  "remind me at 5 to call mom", "open insights", "close Chrome", "stop using the camera",
+  "remind me at 5 to call mom", "find a cafe near me", "close Chrome", "stop using the camera",
   "pause for 30 minutes", "curtain", "show status",
 ];
 
@@ -23,7 +23,7 @@ export const KINDS = {
   FOCUS: { icon: Target, label: "Your focus", color: "#a78bfa", what: "You drifted from what you said you'd do." },
   RESUME: { icon: RotateCcw, label: "Welcome back", color: "#38bdf8", what: "Back at the PC: where you left off." },
   REMIND: { icon: Bell, label: "Reminder", color: "#fbbf24", ms: 60_000, what: "A reminder you set is due." },
-  DEADLINE: { icon: CalendarClock, label: "Deadline spotted", color: "#fb7185", ms: 30_000, what: "A date on screen looks like a deadline." },
+  DEADLINE: { icon: CalendarClock, label: "Deadline spotted", color: "#fb7185", ms: 30_000, what: "Something on screen has a due date. “Where I saw it” lights the line in the picture." },
   SUGGEST: { icon: Lightbulb, label: "Suggestion", color: "#2dd4bf", ms: 20_000, what: "An offer to set a focus; nothing happens without a yes." },
   MIC: { icon: Mic, label: "New microphone", color: "#38bdf8", ms: 60_000, what: "A microphone I don't know yet: offers a 30-second voice setup." },
   RECAP: { icon: BarChart3, label: "Your day", color: "#34d399", ms: 20_000, what: "Where the day went, at the end of it." },
@@ -35,10 +35,12 @@ const GROUPS = [
   { icon: Bell, color: "#fbbf24", title: "Reminders and timers", text: "Timers count down on the pill. Reminders and goals are in the Memory tab.",
     say: ["remind me at 5 to call mom", "set a timer for 10 minutes"] },
   { icon: MousePointer2, color: "#38bdf8", title: "Do things on your PC", text: "Open, switch, press and type in other apps. Jimmy shows its cursor first, and asks when it isn't sure.",
-    say: ["close Chrome", "open insights"] },
+    say: ["close Chrome", "pause the music", "turn Spotify down", "find my resume"] },
+  { icon: MapIcon, color: "#22d3ee", title: "Get around and plan", text: "Places, the way there and whole trips, on Jimmy's own map. It opens booking pages filled in; you choose and pay.",
+    say: ["find a cafe near me", "plan 2 days in Jaipur", "will it rain tomorrow?"] },
   { icon: ShieldCheck, color: "#34d399", title: "Privacy", text: "Pause capture, draw the curtain, or keep the camera off. The camera is only used when you're away, unless you choose always.",
     say: ["stop using the camera", "pause for 30 minutes", "curtain"] },
-  { icon: Gauge, color: "#f472b6", title: "When something seems off", text: "The status dock shows listening, the camera, the AI model and its last error. “Make a diagnostic report” writes one for a bug report.",
+  { icon: Gauge, color: "#f472b6", title: "When something seems off", text: "Click Jimmy's name on the pill: it shows listening, the camera, the AI model and its last error. “Make a diagnostic report” writes one for a bug report.",
     say: ["show status"] },
 ];
 
@@ -76,7 +78,7 @@ export default function Help() {
           {GROUPS.map((g, i) => (
             <motion.section key={g.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease, delay: 0.03 * i }}
-              className={`tone rounded-2xl p-4 ${i === GROUPS.length - 1 ? "md:col-span-2" : ""}`}>
+              className={`tone rounded-2xl p-4 ${GROUPS.length % 2 && i === GROUPS.length - 1 ? "md:col-span-2" : ""}`}>
               <div className="flex items-center gap-2.5">
                 <span className="disc size-8" style={{ background: `${g.color}22`, color: g.color }}><g.icon size={15} /></span>
                 <h2 className="text-[14px] font-medium text-neutral-100">{g.title}</h2>

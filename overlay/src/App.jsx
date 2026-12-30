@@ -1,7 +1,7 @@
 import { Component, useEffect, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  AppWindow, ArrowRight, BarChart3, Bell, Brain, Gauge, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
+  AppWindow, ArrowRight, BarChart3, Bell, Brain, CalendarClock, Check, Clock, Ear, ExternalLink, Eye, EyeOff, Globe, History, Hourglass, Keyboard, Lightbulb, Loader2, Map as MapIcon, MessageCircle, MonitorSmartphone, MousePointer2, MoveRight, Pause, Play, Power, RotateCcw, ScanFace, ShieldCheck, Sparkles, Target, Timer, Trash2, X,
 } from "lucide-react";
 import Answer from "./Answer.jsx";
 import { StepsFloat } from "./Templates.jsx";
@@ -28,7 +28,7 @@ const SUGGEST = [
   { label: "What was I doing an hour ago?", icon: History },
   { label: "Focus on…", fill: "focus on ", icon: Target },
   { label: "Pause for 30 minutes", icon: Pause },
-  { label: "Open insights", icon: BarChart3 },
+  { label: "Plan a trip to…", fill: "plan 2 days in ", icon: MapIcon },
 ];
 const FLASH_ICON = {
   close_ui: X, copy_screen: Check, volume: MessageCircle, presence: Eye, enrol: ScanFace, unenrol: ScanFace,
@@ -364,18 +364,27 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
         <AnimatePresence mode="popLayout" initial={false}>
           {!compact && (
             <motion.span key="name" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }} className="font-medium text-neutral-100">Jimmy</motion.span>
+              transition={{ duration: 0.18 }} className="flex items-center">
+              {/* D92: its name opens what it's doing; the words beside it are where you type. */}
+              <button type="button" aria-label="What Jimmy is doing: listening, camera, load, updates" title="What Jimmy is doing" aria-expanded={dock}
+                onClick={() => setDock((d) => !d)}
+                className={`-mx-1.5 rounded-full px-1.5 py-0.5 font-medium transition-colors duration-150 ${dock ? "bg-sky-400/20 text-sky-100" : "text-neutral-100 hover:bg-white/10"}`}>Jimmy</button>
+            </motion.span>
           )}
           {!compact && !typing && (
             <motion.span
               key={flash ? `f${flash.id}` : `s${paused}${mood}${curtain}`}
               initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}
-              onClick={() => !flash && !paused && startTyping()}
-              className={`flex items-center gap-1.5 whitespace-nowrap ${flash || paused ? "" : "cursor-text"}`}
+              className="flex items-center gap-1.5 whitespace-nowrap"
             >
               {flash ? <><FlashIcon size={12} className={FLASH_WARN.has(flash.icon) ? "text-amber-300" : "text-emerald-300"} />
-                <span className="text-neutral-50">{flash.text}</span></> : status}
+                <span className="text-neutral-50">{flash.text}</span></> : paused ? status : (
+                <button type="button" aria-label="Ask by typing (Ctrl+Alt+Space)" title="Type instead (Ctrl+Alt+Space)" onClick={() => startTyping()}
+                  className="-mx-1.5 flex cursor-text items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-colors duration-150 hover:bg-white/10">
+                  {status}{(open || dock) && !mood && <Keyboard size={12} className="text-neutral-500" aria-hidden />}
+                </button>
+              )}
             </motion.span>
           )}
         </AnimatePresence>
@@ -402,7 +411,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
             <span className="shrink-0 text-violet-300/60">· {span(Date.now() - state.focus.ts)}</span>
           </span>
         )}
-        <AnimatePresence mode="popLayout" initial={false}>
+        <AnimatePresence mode="popLayout" anchorX="right" initial={false}>
           {(open || dock) && !typing && pausing && (
             <motion.div key="pause"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}
@@ -423,17 +432,14 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
               transition={{ duration: 0.18 }}
               className="ml-auto flex shrink-0 items-center gap-1 pl-0.5"
             >
-              <PillButton label="Ask by typing (Ctrl+Alt+Space)" onClick={() => startTyping()}>
-                <MessageCircle size={12} /> Ask
-              </PillButton>
-              <PillButton label="What Jimmy is doing: listening, camera, load, updates" active={dock} onClick={() => setDock((d) => !d)}>
-                <Gauge size={12} /> Status
-              </PillButton>
               <PillButton label="Timeline (Ctrl+Alt+T)" onClick={() => bridge?.openTimeline("timeline")}>
                 <History size={12} /> Timeline
               </PillButton>
               <PillButton label="Insights (Ctrl+Alt+I)" onClick={() => bridge?.openTimeline("insights")}>
                 <BarChart3 size={12} /> Insights
+              </PillButton>
+              <PillButton label="Map: places, the way there, trips" onClick={() => bridge?.openTimeline("map")}>
+                <MapIcon size={12} /> Map
               </PillButton>
               <span className="mx-0.5 h-4 w-px shrink-0 bg-white/15" aria-hidden />
               {state.focus ? (
@@ -528,7 +534,7 @@ function Pill({ state, mood, prompt, typing, setTyping, flash, recent, onAsk, an
 
 // 1.0.7: one primary action per card, picked from its kind, its moment (`at`) and its page (`url`).
 function primaryAction(card) {
-  const open = (ts) => () => bridge?.openTimeline("timeline", { ts });
+  const open = (ts) => () => bridge?.openTimeline("timeline", { ts, find: card.find || "" });   // D92: `find` is lit in the picture
   switch (card.kind) {
     case "SUGGEST": return card.focus ? [Check, "Yes, focus on it", () => bridge?.api("focus", { text: card.focus })] : null;
     case "FOCUS": return [Target, "I'm done with that", () => bridge?.api("focus", { text: "" })];
@@ -925,7 +931,7 @@ export default function App() {
             media={{ title: "Jimmy", artist: "Jimmy", app: "Spotify", is_spotify: true, status: "playing", duration_s: 60 }} />
           <Dock surface={surface} onClose={() => {}} />
           <span className="text-[12px] font-medium">Jimmy</span> <Shine text="Thinking…" />
-          <PillButton label="">Ask Status Timeline Insights <Target size={12} /></PillButton>
+          <PillButton label="">Timeline Insights Map <Target size={12} /></PillButton>
         </div>
       )}
       <AnimatePresence>{cursor && !presence.curtain && <VirtualCursor key="cursor" c={cursor} />}</AnimatePresence>

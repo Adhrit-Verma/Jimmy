@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("jimmy", {
   },
   api: (route, body) => ipcRenderer.invoke("api", route, body),
   get: (route, params) => ipcRenderer.invoke("get", route, params),
+  tile: (z, x, y) => ipcRenderer.invoke("tile", z, x, y),              // D92: a square of the map
   pointerOverUi: (rect) => ipcRenderer.send("pointer-over-ui", rect),
   openTimeline: (view, params) => ipcRenderer.send("open-timeline", view, params),
   closeWindow: () => ipcRenderer.send("close-window"),

@@ -22,11 +22,20 @@ _NOT_PLAIN = re.compile(r"\b(?:not|don'?t|never|unless|if|except|without|instead
                         r"what|why|how|which|where|who)\b|\?", re.I)
 _VAGUE = {"it", "this", "that", "them", "one", "all", "everything", "first", "second", "third", "last", "next", "there"}
 _PLACE = r"(?:(?:in|on|under|inside)\s+(?:the\s+)?(?P<{0}>[\w ]{{2,30}}?)(?:\s+(?:tab|section|page|settings))?)"
+_CROSS = re.compile(r"^(?:click|press|hit|tap)\s+(?:on\s+)?(?:the\s+|that\s+)?(?:(?:far|top|right|left|upper|red|little|small|corner|window)\s+)*"
+                    r"(?:cross|x|close)(?:\s+(?:button|icon|mark|sign))?(?:\s+(?:in|on|at)\s+(?:the\s+)?(?:[\w-]+\s+){0,3}(?:corner|right|top|window))?$|"
+                    r"^close\s+(?:(?:the|this|that|current|whole|front|open|it)\s*)*(?:window|app)?$", re.I)
+_CLOSE = re.compile(r"^(?:close|exit|quit)\s+(?:the\s+|my\s+)?(?P<x>(?!.*\b(?:tabs?|panel|dialog|pop ?up|menu|sidebar|chat|files?(?! explorer| manager)|document|curtain|"
+                    r"video|ad|everything|all)\b)[\w .+&-]{2,40}?)(?:\s+(?:app|windows?))?$", re.I)
+# D92: volume, by app or the whole PC. "your volume" is Jimmy's voice, handled before this.
+_LOUD = re.compile(r"^(?:(?P<verb>turn down|lower|reduce|decrease|turn up|raise|increase|set|put|change|make|mute|unmute)\s+)?(?:the\s+|my\s+)?"
+                   r"(?:(?P<app>[\w .-]{2,20}?)(?:'s)?\s+)??(?:(?:song|music)s?\s+)?(?:volumes?|sound)(?:\s+(?:of|on|in|for)\s+(?:the\s+|my\s+)?(?P<of>[\w .-]{2,20}?))?"
+                   r"(?:\s+(?P<way>up|down|lower|higher))?(?:\s+(?P<by>to|by|at)\s+(?P<n>\d{1,3})\s*(?:%|percent)?)?(?:\s+(?:a bit|a little|please))?$", re.I)
 _VERBS = (
     ("window", re.compile(r"^(?P<w>maximi[sz]e|minimi[sz]e|restore)\s+(?:the\s+)?(?P<x>[\w .+-]{2,30}?)(?:\s+(?:app|window))?$", re.I)),   # D88
     ("media", re.compile(r"^(?:(?P<play>play|resume|unpause|start)|(?P<pause>pause|stop)|(?P<next>next|skip)|(?P<prev>previous))"
                          r"(?:\s+(?:the|my|this|current|next|previous))*\s*(?P<x>songs?|music|tracks?|playback|spotify|playing)"
-                         r"(?:\s+(?:on|in)\s+spotify)?$", re.I)),
+                         r"(?:\s+(?:on|in)\s+spotify)?(?:\s+again)?$", re.I)),
     ("on", re.compile(r"^(?:turn|switch)\s+on\s+(?P<x>.+)$|^(?:enable|tick|check)\s+(?P<y>.+)$|^(?:turn|switch)\s+(?P<z>.+?)\s+on$", re.I)),
     ("off", re.compile(r"^(?:turn|switch)\s+off\s+(?P<x>.+)$|^(?:disable|untick|uncheck)\s+(?P<y>.+)$|^(?:turn|switch)\s+(?P<z>.+?)\s+off$", re.I)),
     ("pick", re.compile(r"^(?:select|choose|pick)\s+(?P<x>.+)$", re.I)),
@@ -35,14 +44,14 @@ _VERBS = (
     ("app", re.compile(r"^(?:open|launch|start|switch to)\s+(?:the\s+)?(?P<x>[\w .+-]{2,30}?)(?:\s+app)?$", re.I)),
     ("to", re.compile(r"^(?:(?:set|change|switch|put|make)\s+)?(?P<x>.+?)\s+to\s+(?P<v>.+)$", re.I)),
 )
-_FAILED = re.compile(r"isn't there|can't|couldn't|didn't|greyed out|has no option|only goes|never type", re.I)
+_FAILED = re.compile(r"isn't there|can't|couldn't|didn't|greyed out|has no option|only goes|never type|no player|isn't making|isn't open|I don't see|found no|I found nothing", re.I)
 
 
 def _words(text: str) -> list[str]:
     return act._words(re.sub(r"\b(?:my|its|your)\b", " ", text))
 
 
-def parse(part: str) -> dict | None:
+def parse(part: str, where: str = "") -> dict | None:
     """One part of a request: {"do", "name", "value", "place"}, or None if it isn't plain."""
     text = part.strip(" .!").strip()
     text = re.sub(r"^(?:please|also|now|can you|could you|jimmy)\s+", "", text, flags=re.I)
@@ -51,6 +60,20 @@ def parse(part: str) -> dict | None:
                  r"disable|tick|check|untick|uncheck|put|make|mute|the\s+\w+.*\sto\s)\b)", text, re.I)
     if m:
         place, text = m["p"], text[m.end():]
+    flat = {"value": "", "place": "", "text": part.strip()}
+    if _CROSS.match(text):
+        return {"do": "close", "name": "", **flat}
+    if m := _CLOSE.match(text):
+        return {"do": "close", "name": m["x"], **flat}
+    if not (place or where) and (m := _LOUD.match(text)) and (m["verb"] or m["way"] or m["n"]) and not re.search(r"\byour\b", text, re.I):
+        low = f"{m['verb'] or ''} {m['way'] or ''}".lower()
+        way = "-" if re.search(r"down|lower|reduce|decrease", low) else "+" if re.search(r"up|raise|increase|higher", low.replace("unmute", "")) else ""
+        level = next((w for w in ("unmute", "mute") if w in low), "") or (
+            m["n"] if m["n"] and m["by"].lower() != "by" else f"{way}{m['n'] or 20}" if way else "")
+        if level:
+            app = (m["of"] or m["app"] or "").strip()
+            return {"do": "volume", "name": "" if app.lower() in ("system", "pc", "computer", "laptop", "song", "music") else app,
+                    **{**flat, "value": level}}
     for do, rx in _VERBS:
         m = rx.match(text)
         if not m:
@@ -63,7 +86,7 @@ def parse(part: str) -> dict | None:
             want = next(k for k in ("play", "pause", "next", "prev") if d.get(k))
             if want == "play" and re.search(r"\b(?:next|previous)\b", text, re.I):
                 want = "next" if "next" in text.lower() else "prev"
-            return {"do": do, "name": want, "value": "", "place": "", "text": part.strip()}
+            return {"do": do, "name": want, "value": "", "place": "spotify" if "spotify" in text.lower() else "", "text": part.strip()}
         name = next((d[k] for k in ("x", "y", "z") if d.get(k)), "")
         if not place and do != "to":
             at = re.search(r"\s+" + _PLACE.format("q") + "$", name, re.I)
@@ -76,11 +99,69 @@ def parse(part: str) -> dict | None:
     return {"do": "named", "name": text, "value": "", "place": place, "text": part.strip()} if len(_words(text)) >= 2 else None
 
 
+# --- a whole request that names its own tool (D92) ---------------------------------------------
+# "how far is the airport", "plan two days in Jaipur": nothing for a model to work out, so nobody
+# waits for one. Each pattern is the whole sentence; anything more in it, and the model reads it.
+_N = {w: i for i, w in enumerate("one two three four five six seven".split(), 1)} | {"a": 1, "the": 1}
+_DAY = (r"(?:(?:on|for|this|next|coming)\s+)*(?:the day after tomorrow|day after tomorrow|today|tonight|tomorrow|weekend|"
+        r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d{1,2}(?:st|nd|rd|th)?(?: of)? [a-z]{3,9}|[a-z]{3,9} \d{1,2}(?:st|nd|rd|th)?)")
+_BY = r"(?:\s+(?:by|on)\s+(?P<by>car|bike|bicycle|cycle|foot|walking))?"
+_HERE = r"(?:near\s?by|near (?:me|here|my (?:home|place|house))|around(?: here| me)?|close by|close to me|here)"
+_NOT_A_PLACE = re.compile(r"\b(?:my|this|that|these|it|file|folder|page|tab|window|screen|document|email|chat|video|code|project|deadline|"
+                          r"meeting|week|month|year|christmas|days?|timeline|history|memory|settings)\b", re.I)
+_WHOLE = tuple((tool, re.compile(rx + r"$", re.I)) for tool, rx in (
+    ("directions", r"how far(?: away)? is (?:it to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
+    ("directions", r"how long (?:does|would|will|to) (?:it )?(?:take )?(?:me )?to (?P<go>get|go|drive|walk|cycle|bike|reach|travel) (?:to )?(?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
+    ("directions", r"(?:how (?:do|can|should) i (?:get|go) to|(?:show me |get me |give me )?(?:the )?(?:directions?|route|way) to) (?P<to>.+?)(?: from (?P<from>.+?))?" + _BY),
+    ("find_place", r"(?:find|show|look for|search for|is there|are there|where(?:'s| is| are))(?: me)? (?:(?:a|an|any|some|the)\s+)?(?:(?:good|nice|nearest|closest|best|cheap)\s+)*"
+                   r"(?:(?:place|places|spot) for )?(?P<query>[\w' -]{3,40}?)(?: open)?(?: (?P<here>" + _HERE + r")| (?:in|near|around|close to) (?P<near>[\w' ,.-]{3,50}))"),
+    ("weather", r"(?:what(?:'s| is|s)|how(?:'s| is)|show me|tell me|check)(?: me)? (?:the )?(?:weather|forecast)(?: going to be| gonna be)?(?: like)?(?: (?:in|at|for) (?P<where>(?!the )[a-z' ,.-]{3,40}?))??(?: (?P<when>" + _DAY + r"))?"),
+    ("weather", r"(?:will|is) it (?:going to )?(?:rain|be (?:hot|cold|sunny|cloudy))(?: (?:in|at) (?P<where>[a-z' ,.-]{3,40}?))??(?: (?P<when>" + _DAY + r"))?"),
+    ("weather", r"(?:do|will) i need an umbrella(?: (?P<when>" + _DAY + r"))?"),
+    ("plan_trip", r"(?:plan|make|create)(?: me)? (?:a |an |my )?(?P<days>\d|one|two|three|four|five|six|seven)[- ]?days?(?: (?:trip|tour|visit|itinerary|plan))? (?:to|in|for|at) (?P<where>[a-z' .-]{3,40}?)"
+                  r"(?: (?:from|starting) (?P<start>" + _DAY + r"))?(?:,? (?:and )?(?:i (?:like|love)|with|for) (?P<likes>.+))?"),
+    ("plan_trip", r"(?:plan|make|create)(?: me)? (?:a |my )?(?:trip|tour|itinerary) (?:to|in|for) (?P<where>[a-z' .-]{3,40}?) for (?P<days>\d|one|two|three|four|five|six|seven) days?(?: (?:from|starting) (?P<start>" + _DAY + r"))?"),
+    ("book", r"(?:book|reserve|get|find|i (?:need|want))(?: me)? (?:a |an |some )?(?P<what>flight|hotel|hotel room|bus|train|cab|taxi|uber)(?: tickets?)?s?"
+             r"(?: from (?P<from>[a-z' .-]{3,40}?))?(?: (?:to|in|at|near) (?P<to>[a-z' ,.-]{3,40}?))?(?: (?P<date>" + _DAY + r"))?"),
+    ("set_home", r"(?:my home is|set my home to|my house is|i live)(?: in| at)? (?P<place>.+)"),
+    ("find_files", r"(?:find|where(?:'s| is)|look for|search for)(?: me)? (?:my|the) (?P<what>[\w' -]{2,40}? (?:file|document|pdf|spreadsheet|presentation|folder))"),
+))
+
+
+def whole(request: str) -> tuple[str, dict] | None:
+    """(tool, arguments) for a request that is one plain question or errand of this kind."""
+    text = re.sub(r"^(?:(?:please|also|now|hey|ok|okay|so|jimmy|can you|could you|will you)[\s,]+)+", "", request.strip(), flags=re.I)
+    text = re.sub(r"[\s,]*(?:please|for me)?[\s.?!]*$", "", text, flags=re.I)
+    for tool, rx in _WHOLE:
+        if not (m := rx.match(text)):
+            continue
+        a = {k: v.strip(" ,.") for k, v in m.groupdict().items() if v}
+        by = {"walk": "walk", "walking": "walk", "foot": "walk", "cycle": "bicycle", "bike": "bicycle", "bicycle": "bicycle"}
+        if tool == "directions":
+            a["by"] = by.get((a.get("by") or a.pop("go", "")).lower(), "car")
+            a.pop("go", None)
+            if re.fullmatch(r"(?:here|home|my (?:home|house|place))", a.get("from", ""), re.I):
+                a.pop("from")
+        if tool == "find_place" and a.pop("here", "here").lower() == "here":
+            from jimmy import maps
+            if not maps.kind_of(a["query"]):                  # "is there a problem here": only kinds of place, unless "near me"
+                return None
+        if any(_NOT_A_PLACE.search(a.get(k, "")) or re.search(r"\b(?:and|then|for|from|with|nights?)\b", a.get(k, ""), re.I)
+               for k in ("to", "from", "query", "near", "where", "place")):
+            return None                                      # more was said than this pattern holds
+        if "days" in a:
+            a["days"] = _N.get(a["days"].lower(), a["days"])
+        return tool, a
+    return None
+
+
 def parts(request: str) -> list[dict | None]:
     """The request in order. A piece that isn't an instruction of its own belongs to the one
     before ("set the name to Tom and Jerry"). [] = not a plain request at all."""
     if re.search(r"[^\x00-\x7f‘’“”]", request):
         return []                                    # Hindi: the model reads it
+    if w := whole(request):
+        return [{"do": "tool", "name": w[0], "value": w[1], "place": "", "text": request.strip()}]
     out: list[dict | None] = []
     raw: list[str] = []
     where = ""
@@ -91,7 +172,7 @@ def parts(request: str) -> list[dict | None]:
         if at:                                       # "in Sound, set ...": for the part after it
             where = at["p"]
             continue
-        p = parse(piece)
+        p = parse(piece, where)
         if p and where and not p["place"]:
             p["place"] = where
         where = ""
@@ -100,7 +181,7 @@ def parts(request: str) -> list[dict | None]:
             out[-1] = parse(raw[-1])
             continue
         raw.append(piece)
-        out.append(None if _NOT_PLAIN.search(piece) else p)
+        out.append(None if _NOT_PLAIN.search(re.sub(r"\s+again$", "", piece) if p and p["do"] == "media" else piece) else p)
     return out if out and out[0] else []
 
 

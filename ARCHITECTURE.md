@@ -108,6 +108,8 @@ every screen reader charges.
 | `voice.py` | a profile per microphone and the guided setup (D87) | numbers only in `mics.json`; sound stays in RAM; may set Windows' microphone level, only during the setup |
 | `models.py` + `models.json` | the speech models: tested revisions, updates, the swap (D86) | the list comes from this repository on GitHub; a new version must load before it replaces the old |
 | `bus.py` | the one loop, capture-window lifecycle | screen on the calling thread, audio on its own |
+| `desk.py` | errands with a direct way in Windows (D92) | WM_CLOSE, Core Audio, the media session, a bounded file search; nothing here looks at the screen; programs are shown in their folder, never started |
+| `atlas.py` + `jimmy/maps.py` | the map (D92) | free OpenStreetMap services, only on request, a backup each, a failed one rests; sentences written in code; home and trips in one encrypted file; the overlay draws its own vector map, tiles fetched by the main process (the page has no network) |
 | `insights.py` | where the day went (D31) | estimated from frame times, gap-capped; no model, no new capture |
 | `proactive.py` | cards Jimmy writes itself (D32) | resume, focus offer, reminders, deadlines, recap; acts only on Jimmy |
 | `agent.py` | the agent (D42) | one loop with native tool calls: sees Jimmy's status, the user wiki's index, their lists and the window's numbered controls; acts, looks again; plan once + risky steps; code guards on ids, typed text and names |

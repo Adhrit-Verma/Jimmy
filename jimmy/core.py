@@ -189,7 +189,10 @@ class Jimmy:
         The vision models in order, once each; "" if none answers."""
         msg = [{"role": "user", "content": [{"type": "text", "text": prompt},
                                             {"type": "image_url", "image_url": {"url": image}}]}]
+        until = time.monotonic() + config.VISION_BUDGET_S
         for model in self._eyes():
+            if time.monotonic() > until:                      # D92: the text of the screen answers now
+                break
             # D54: each vision model on its own provider (NVIDIA's while Gemini answers)
             vision = for_model(model, like=self.llm, attempts=1, read_timeout_s=config.VISION_READ_TIMEOUT_S)
             try:
@@ -208,7 +211,10 @@ class Jimmy:
         text = f"{system['content']}\n\n{rest[-1]['content']}"
         seen = [*rest[:-1], {"role": "user", "content": [{"type": "text", "text": text},
                                                          {"type": "image_url", "image_url": {"url": image}}]}]
+        until = time.monotonic() + config.VISION_BUDGET_S
         for model in self._eyes():
+            if time.monotonic() > until:                      # D92: the text of the screen answers now
+                break
             # D54: each vision model on its own provider (NVIDIA's while Gemini answers)
             vision = for_model(model, like=self.llm, attempts=1, read_timeout_s=config.VISION_READ_TIMEOUT_S)
             sent = False

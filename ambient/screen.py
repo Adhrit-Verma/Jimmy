@@ -8,6 +8,8 @@ apps and video, nothing more.
 from __future__ import annotations
 
 import ctypes
+import difflib
+import re
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -353,6 +355,57 @@ def _ocr_windows(gray: np.ndarray) -> str:
     if lines:
         return "\n".join(str(ln.get("text") if isinstance(ln, dict) else getattr(ln, "text", "")) for ln in lines)
     return str((res.get("text") if isinstance(res, dict) else getattr(res, "text", "")) or "")
+
+
+def _tokens(text: str) -> list[str]:
+    return [w for w in re.findall(r"\w+", (text or "").lower()) if len(w) > 2 or w.isdigit()]
+
+
+def find_texts(bgr: np.ndarray, texts: list[str]) -> list[list[float] | None]:
+    """D92: where each line stands in a stored picture: [x, y, w, h] as fractions of it, or None
+    (scrolled away, covered, or too small to read). Windows' own OCR, on this PC: ~0.1 s."""
+    if not config.OCR_ENABLED or ocr_engine() != "windows":
+        return [None] * len(texts)
+    import winocr
+    k = min(2.0, 3600 / bgr.shape[1])
+    big = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2BGRA), None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+    try:
+        read = winocr.recognize_cv2_sync(big, config.OCR_LANG).get("lines") or []
+    except Exception:
+        return [None] * len(texts)
+    lines = [[(_tokens(w.get("text", "")), w["bounding_rect"]) for w in ln.get("words") or []] for ln in read]
+    H, W = big.shape[:2]
+    return [_place(t, lines, W, H) for t in texts]
+
+
+def _place(text: str, lines: list, W: int, H: int) -> list[float] | None:
+    pool = set(_tokens(text)[:40])
+    rows = []                                             # (our words in it, share of it that is ours, box)
+    for ln in lines:
+        found, r, mine = set(), [], 0
+        for toks, box in ln:
+            mine += len(toks)
+            for t in toks:
+                hit = t if t in pool else next(iter(difflib.get_close_matches(t, pool, 1, 0.84)), "") if len(t) > 4 else ""
+                if hit:
+                    found.add(hit)
+                    r.append(box)
+        if r:
+            rows.append((found, len(r) / max(1, mine), [min(b["x"] for b in r), min(b["y"] for b in r),
+                         max(b["x"] + b["width"] for b in r), max(b["y"] + b["height"] for b in r)]))
+    best = max(rows, key=lambda r: (len(r[0]) * r[1], len(r[0])), default=None)
+    if best is None:
+        return None
+    got, box = set(best[0]), list(best[2])
+    h = box[3] - box[1]
+    for found, share, (x0, y0, x1, y1) in sorted(rows, key=lambda r: r[2][1]):      # a long line wraps onto the next ones
+        if share >= 0.6 and found - got and x0 < box[2] and x1 > box[0] and y0 < box[3] + 1.6 * h and y1 > box[1] - 1.6 * h:
+            got |= found
+            box = [min(box[0], x0), min(box[1], y0), max(box[2], x1), max(box[3], y1)]
+    if len(got) < min(2, len(pool)) or len(got) < 0.5 * min(len(pool), 12):
+        return None
+    x0, y0, x1, y1 = max(0, box[0] - h / 3), max(0, box[1] - h / 3), min(W, box[2] + h / 3), min(H, box[3] + h / 3)
+    return [round(v, 4) for v in (x0 / W, y0 / H, (x1 - x0) / W, (y1 - y0) / H)]
 
 
 def ocr(bgr: np.ndarray) -> str:

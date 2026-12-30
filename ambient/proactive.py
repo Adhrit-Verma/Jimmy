@@ -164,58 +164,112 @@ def parse_reminder(text: str, now: int) -> tuple[str, int | None, str | None]:
 _DUE_WORDS = re.compile(r"\b(?:deadline|due|close[sd]?|closing|ends?|ending|expires?|expiring|last (?:date|day)|"
                         r"submit|submission|apply|register|registration|before|until|interview|meeting|"
                         r"appointment|exam|starts?|webinar|call)\b", re.I)
-_DATE_RX = [
-    ("rel", re.compile(r"\b(today|tonight|tomorrow)\b", re.I)),
-    ("dow", re.compile(r"\b(?:on\s+|this\s+|next\s+)?(" + "|".join(WEEKDAYS) + r")\b", re.I)),
-    ("dmy", re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(MONTHS) + r")[a-z]*\.?,?(?:\s+(\d{4}))?\b", re.I)),
-    ("mdy", re.compile(r"\b(" + "|".join(MONTHS) + r")[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b,?(?:\s+(\d{4}))?", re.I)),
+_MON = "|".join(MONTHS)
+_DOW_RX = re.compile(r"\b(?:on\s+|this\s+|next\s+)?(" + "|".join(WEEKDAYS) + r")\b", re.I)
+_REL_RX = re.compile(r"\b(today|tonight|tomorrow)\b", re.I)
+_DATE_RX = [                        # dates that name their day, with the weekday written beside them
+    ("dmy", re.compile(r"(?:\b(?:" + "|".join(WEEKDAYS) + r"),?\s+)?\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MON +
+                       r")[a-z]*\.?,?(?:\s+(\d{4}))?\b(?:,?\s*(?:" + "|".join(WEEKDAYS) + r")\b)?", re.I)),
+    ("mdy", re.compile(r"(?:\b(?:" + "|".join(WEEKDAYS) + r"),?\s+)?\b(" + _MON + r")[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b"
+                       r",?(?:\s+(\d{4})\b)?", re.I)),
     ("iso", re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")),
-    ("num", re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")),   # DD/MM/YYYY, as written in India
+    ("num", re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b")),   # DD/MM/YYYY, as written in India; else MM/DD
 ]
-_TIME_RX = re.compile(r"\b(?:at|by|before|from)\s+(\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)|\d{1,2}:\d{2})", re.I)
+_CLOCK = r"\d{1,2}(?::\d{2})?\s*[ap]\.?m\b\.?|\d{1,2}:\d{2}"
+_TIME_RX = re.compile(r"\b(?:at|by|before|from|until|till)\s+(" + _CLOCK + r")|\b(\d{1,2}(?::\d{2})?\s*[ap]\.?m\b\.?|"
+                      r"(?<=, )\d{1,2}:\d{2}\b)", re.I)
+_STAMP_TIME = re.compile(r"^,?\s*(?:at\s+)?(" + _CLOCK + ")", re.I)
+
+
+def _dates(text: str, seen: datetime) -> list[tuple[datetime, int | None, tuple[int, int]]]:
+    """(day, minutes after midnight if a clock follows it, span) of each date that names its day."""
+    from .plugin import _minutes
+    out, taken = [], []
+    for kind, rx in _DATE_RX:
+        for m in rx.finditer(text):
+            if any(m.start() < e and s < m.end() for s, e in taken):
+                continue
+            try:
+                if kind in ("dmy", "mdy"):
+                    d, mon, y = (m[1], m[2], m[3]) if kind == "dmy" else (m[2], m[1], m[3])
+                    day = datetime(int(y or seen.year), MONTHS.index(mon[:3].lower()) + 1, int(d))
+                    after = day.replace(year=day.year + 1) if not y and day < seen else None
+                    if after and after <= seen + timedelta(days=config.DEADLINE_MAX_DAYS):
+                        day = after                              # "2 Jan", read in December
+                elif kind == "iso":
+                    day = datetime(int(m[1]), int(m[2]), int(m[3]))
+                else:
+                    a, b = int(m[1]), int(m[2])
+                    day = datetime(int(m[3]), b, a) if b <= 12 else datetime(int(m[3]), a, b)
+            except ValueError:
+                continue
+            clock = _STAMP_TIME.match(text[m.end():])
+            end = m.end() + (clock.end() if clock else 0)
+            taken.append((m.start(), end))
+            out.append((day, _minutes(clock[1]) if clock else None, (m.start(), end)))
+    return out
 
 
 def parse_due(text: str, seen_ts: int) -> tuple[int, bool, tuple[int, int]] | None:
-    """(due ms, has a time, span of the date words) for the first date in `text`
-    that is today or later (relative to when it was seen), within DEADLINE_MAX_DAYS."""
+    """(due ms, has a time, span of the date words) for the deadline in `text`, or None: no date,
+    already over when it was seen, or further off than DEADLINE_MAX_DAYS.
+
+    D92: a date that names its day comes first. "Saturday, July 25, 2026 11:08 am" is when a chat
+    message was sent; read by its weekday it became next Saturday, and 17 of 45 deadlines were that.
+    A past date in the line dates the line: "expires today" beside it means that day, not this one."""
     from .plugin import _minutes
     seen = _midnight(seen_ts)
-    for kind, rx in _DATE_RX:
-        m = rx.search(text)
-        if not m:
-            continue
-        try:
-            if kind == "rel":
-                day = seen + timedelta(days=1 if m[1].lower() == "tomorrow" else 0)
-            elif kind == "dow":
-                day = seen + timedelta(days=(WEEKDAYS.index(m[1].lower()) - seen.weekday()) % 7)
-            elif kind in ("dmy", "mdy"):
-                d, mon, y = (m[1], m[2], m[3]) if kind == "dmy" else (m[2], m[1], m[3])
-                day = datetime(int(y or seen.year), MONTHS.index(mon[:3].lower()) + 1, int(d))
-                if not y and day < seen - timedelta(days=1):
-                    day = day.replace(year=day.year + 1)
-            elif kind == "iso":
-                day = datetime(int(m[1]), int(m[2]), int(m[3]))
-            else:
-                day = datetime(int(m[3]), int(m[2]), int(m[1]))
-        except ValueError:
-            continue
-        if not (seen <= day <= seen + timedelta(days=config.DEADLINE_MAX_DAYS)):
+    dated = _dates(text, seen)
+    ahead = [d for d in dated if d[0] + timedelta(minutes=d[1] if d[1] is not None else 1439) > datetime.fromtimestamp(seen_ts / 1000)]
+    if ahead:
+        day, mins, span = ahead[0]
+    else:
+        rest = text
+        for _, _, (s, e) in dated:
+            rest = rest[:s] + " " * (e - s) + rest[e:]
+        now = max((d[0] for d in dated), default=seen)           # the day the line itself is from
+        rel, dow = _REL_RX.search(rest), _DOW_RX.search(rest)
+        if rel:
+            day, span = now + timedelta(days=rel[1].lower() == "tomorrow"), rel.span()
+            if re.search(r"\byesterday\b", rest, re.I) or (dow and WEEKDAYS.index(dow[1].lower()) != day.weekday()):
+                return None                                      # "Friday · Expires today": Friday's today, long gone
+        elif dow:
+            day, span = now + timedelta(days=(WEEKDAYS.index(dow[1].lower()) - now.weekday()) % 7), dow.span()
+        else:
             return None
-        t = _TIME_RX.search(text)
-        mins = _minutes(t[1]) if t else None
-        due = day + timedelta(minutes=mins) if mins is not None else day + timedelta(hours=23, minutes=59)
-        return _ms(due), mins is not None, m.span()
-    return None
+        mins, text = None, rest
+    if not (seen <= day <= seen + timedelta(days=config.DEADLINE_MAX_DAYS)):
+        return None
+    if mins is None and (t := _TIME_RX.search(text)):
+        mins = _minutes(t[1] or t[2])
+    due = _ms(day + timedelta(minutes=mins if mins is not None else 1439))
+    return (due, mins is not None, span) if due > seen_ts else None
+
+
+# Not yours to miss: adverts and rewards. Not a deadline at all: a question, Jimmy's own card read back.
+_NOT_MINE = re.compile(r"\b(?:offers?|sale|coupon|discount|cashback|rewards?|redeem|wallet|deals?|promo|unsubscribe|ended|missed|usage|resets?)\b|% off|"
+                       r"^(?:today|tomorrow|in \d+ min)\b[^:]{0,7}:|^seen in\b|"          # a card of Jimmy's own, read back
+                       r"\bif (?:i|you|we|not)\b|"
+                       r"^\W*seen (?:mon|tue|wed|thu|fri|sat|sun)\b|\?\s*$", re.I)
 
 
 def deadline_subject(text: str, span: tuple[int, int]) -> str:
     """The words around a date, without it: 'Applications close on Monday' -> 'Applications close'."""
     rest = text[:span[0]] + " " + text[span[1]:]
+    rest = re.sub(r"^\W*(?:\d+ unread messages?|(?:hi|hello|dear)\b[^,.!]*[,.!]|your|the|an?)\s+", "", rest.strip(), flags=re.I)
     rest = _TIME_RX.sub(" ", rest)
     rest = re.sub(r"\b(?:on|by|before|until|at|the|is|are|will|be)\s*$", "", " ".join(rest.split()), flags=re.I)
-    rest = re.sub(r"^\W+|\W+$", "", rest)
-    return words(rest, 4)
+    rest = re.sub(r"\s+(?=[.,;:!])", "", re.sub(r"^\W+|\W+$", "", rest))
+    return words(re.sub(r"^(?:is|are|will be)\s+", "", rest), 4)
+
+
+_NO_NAME = set("due date time end ends ended ending expire expires expiring expired validity valid till until before close closes closed "
+               "closing start starts submit last day deadline today tomorrow yesterday gmt ist utc from this that will its".split())
+
+
+def _named(subject: str) -> bool:
+    """The line says what is due: "Ends January 12" doesn't."""
+    return any(w not in _NO_NAME for w in re.findall(r"[^\W\d_]{3,}", subject.lower()))
 
 
 def deadline_key(text: str, due_ts: int) -> str:
@@ -229,10 +283,10 @@ def find_deadlines(rows: list[dict], is_deadline: Callable[[str], bool | None], 
     found = 0
     for r in rows:
         for line in (ln.strip() for ln in r["text"].split("\n")):
-            if not (12 <= len(line) <= 240) or line in junk or not _DUE_WORDS.search(line):
+            if not (12 <= len(line) <= 240) or line in junk or not _DUE_WORDS.search(line) or _NOT_MINE.search(line):
                 continue
             got = parse_due(line, r["ts"])
-            if not got:
+            if not got or not _named(deadline_subject(line, got[2])):
                 continue
             key = deadline_key(line, got[0])
             if store.has_deadline(key) or budget[0] <= 0:
@@ -243,23 +297,42 @@ def find_deadlines(rows: list[dict], is_deadline: Callable[[str], bool | None], 
     return found
 
 
-def deadline_cards(store: Store, now: int) -> list[tuple[int, str, str, dict]]:
-    """(deadline id, new state, line, payload) for warnings due now: the evening
-    before ("Tomorrow: …") and the morning of ("Today: …")."""
+def _same_thing(a: str, b: str) -> bool:
+    """Two lines about one deadline (a mail's subject, the mail, a chat about it)."""
+    x, y = ({w for w in re.findall(r"[a-z]{4,}", t.lower())} for t in (a, b))
+    return bool(x and y) and len(x & y) >= max(2, 0.5 * min(len(x), len(y)))
+
+
+def deadline_cards(store: Store, now: int) -> list[tuple[int, str, str | None, dict]]:
+    """(deadline id, new state, line, payload) for warnings due now: the evening before
+    ("Tomorrow: …"), the morning of ("Today: …") and the last hour ("In 40 min: …").
+    D92: read again from its words, so one stored wrongly, over already, or told twice is
+    dropped: line None, nothing shown."""
     today = _midnight(now)
     hour = datetime.fromtimestamp(now / 1000).hour
-    out = []
+    out, told = [], []
     for d in store.deadlines(_ms(today), _ms(today + timedelta(days=2))):
-        due_day = _midnight(d["due_ts"])
-        span = parse_due(d["text"], d["seen_ts"])
-        subject = deadline_subject(d["text"], span[2]) if span else words(d["text"], 4)
-        at = f" {_hm(d['due_ts'])}" if span and span[1] else ""
-        payload = {"at": d["seen_ts"], "why": d["text"][:160],
+        if d["state"] == "dropped":
+            continue
+        got = None if _NOT_MINE.search(d["text"]) else parse_due(d["text"], d["seen_ts"])
+        if not got or got[0] <= now or not _named(deadline_subject(d["text"], got[2])):
+            out.append((d["id"], "dropped", None, {}))
+            continue
+        due, timed, span = got
+        if any(day == _midnight(due) and _same_thing(d["text"], t) for day, t in told):
+            out.append((d["id"], "dropped", None, {}))
+            continue
+        told.append((_midnight(due), d["text"]))
+        subject, at = deadline_subject(d["text"], span), f" {_hm(due)}" if timed else ""
+        payload = {"at": d["seen_ts"], "why": d["text"][:160], "find": d["text"][:300],
                    "detail": f"Seen {time.strftime('%a %H:%M', time.localtime(d['seen_ts'] / 1000))}: "
                              f"“{' '.join(d['text'].split())[:120]}”"}
-        if due_day == today + timedelta(days=1) and hour >= config.DEADLINE_EVE_HOUR and d["state"] == "new":
+        left = (due - now) // 60_000
+        if timed and left <= 60 and d["state"] != "hour":
+            out.append((d["id"], "hour", f"In {max(1, left)} min: {subject}", payload))
+        elif _midnight(due) == today + timedelta(days=1) and hour >= config.DEADLINE_EVE_HOUR and d["state"] == "new":
             out.append((d["id"], "eve", f"Tomorrow{at}: {subject}", payload))
-        elif due_day == today and hour >= 7 and d["state"] in ("new", "eve"):
+        elif _midnight(due) == today and hour >= 7 and d["state"] in ("new", "eve"):
             out.append((d["id"], "day", f"Today{at}: {subject}", payload))
     return out
 
@@ -358,7 +431,8 @@ class Proactive:
             self.show("RECAP", *card)
         for did, state, line, payload in deadline_cards(self.store, now):
             self.store.set_deadline_state(did, state)
-            self.show("DEADLINE", line, payload)
+            if line:
+                self.show("DEADLINE", line, payload)
         if (self.memory is not None and not self.memory.current_intent(jcfg.FOCUS_INTENT_MAX_H, now)
                 and now - self._last.get("offer", 0) >= config.SUGGEST_FOCUS_EVERY_S * 1000
                 and (focus := focus_offer(self.store, now))):

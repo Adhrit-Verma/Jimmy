@@ -46,7 +46,8 @@ for storage/limits/profile, and Jimmy's mark. "Jimmy, …" → an
 evidence panel and a spoken answer, with no typing needed. Stage 3 (trigger gate) passed its 5-check
 list, blind-judged (D19–D22). Stage 4 is the Electron overlay (D23). Stage 5 is hybrid
 keyword + meaning recall and a timeline window (D24). Remaining work lives in
-`SCOPE.md` → Possible future changes. The Jimmy core
+`SCOPE.md` → Possible future changes. **D92: direct tools (close, volume, player,
+files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line.** The Jimmy core
 (the one LLM client, memory, the plugin seam) lives in `jimmy/`, and the ambient
 layer is its first plugin (D14, D16). See `TIMELINE.md`.
 
@@ -145,6 +146,9 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage29.py  # 9 checks: D86 hearing, model updates, What's new once, the overlay lets go
 .\.venv\Scripts\python.exe tests\test_stage30.py  # 5 checks: D87 the name by sound, own window, voice setup, a profile per microphone
 .\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
+.\.venv\Scripts\python.exe tests\test_stage32.py  # 17 checks: D92 direct tools, the map on mocks, never pays, deadlines, readable lines, pointing
+.\.venv\Scripts\python.exe -u tests\eval_picks.py # D92, live: 26 requests, which tool first (~1 min; most need no model)
+.\node_modules\electron\dist\electron.exe . --demo --timeline --map[=directions|find_place|plan_trip] | --find --snapshot x.png   # D92 on invented data
 node tests\hover.cjs   # D90: hovering and pressing the pill, every frame (after `npx vite build` in overlay)
 .\.venv\Scripts\python.exe -u tests\eval_speech.py --show  # D86: word errors on synthetic voices in four rooms (~2 min alone on the GPU)
 .\.venv\Scripts\python.exe tests\eval_desktop.py  # D76, live: 11 whole tasks on a real window of ours (--hands: no model, act.py only)
@@ -241,6 +245,11 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `tests/test_stage10.py` | D41 check: lists by voice through the tool pick, reminder ask-back, heard feedback, cursor offer/yes, Memory API, vision fallback. |
 | `ambient/agent.py` | D42: the agent. Context (`<you>`, `<lists>`, `<status>`, `<open>`, `<rejected>`, `<screen>`, `<conversation>`: stable first, D47), 54 native tools (D48: `CORE` + `GROUPS` by `select_tools`, `more_tools`), the loop, plan/risky approval, code guards (`name_check`, `said_by_user`; D45 `name_fits`, CAPTCHA, identify-people, `clean_tool_name`), the timed step with fallbacks (D45; D51 local), `_verify` (D48 ✓/✗), `_speculate` (D49), recipes (D51), `first_decision` for the eval. |
 | `ambient/direct.py` | D77: plain instructions matched to the window in code, no model: `parts` cuts a request up, `next_call` gives the tool call. `config.DIRECT_ACTIONS`. |
+| `ambient/desk.py` | D92: errands with a direct way in Windows: close windows, an app's volume, the player, find and open files. |
+| `jimmy/maps.py` | D92: the map services (places, routes, sights, weather, booking links; a backup each), home and trips encrypted in `trips.bin`. The only other HTTP user beside `llm.py` and `tts.py`. |
+| `ambient/atlas.py` | D92: what the agent and the Map tab ask of the map, and the sentences about it, written in code. |
+| `overlay/src/Map.jsx`, `MapCanvas.jsx`, `mvt.js` | D92: the Map tab, the canvas map, the vector tile decoder. Tiles come through `main.cjs` (`tile`). |
+| `tests/test_stage32.py`, `tests/eval_picks.py` | D92 checks: offline, and the live tool picks. `tests/eval/demo_map.json` + `demo_page.png` are the demo's invented data. |
 | `ambient/media.py` | D77: what Windows says is playing (read only, PowerShell). `python -m ambient.media`. |
 | `ambient/policy.py` | D49: what the agent may do, decided in code: `check()` → refuse / stop / ask / allow for every proposed screen action. |
 | `ambient/power.py` | D47: efficiency mode (EcoQoS) for background threads, battery, CPU busy, user idle. No-ops off Windows. |
@@ -346,7 +355,7 @@ setting that defaults to off.
    for redaction, counting, diarization assist and shoulder-surf warning only.
 6. **The exclusion list ships before first run.** It already does. Adding capture
    surfaces without checking them against `Exclusions` is a regression.
-7. **One LLM client: `jimmy/llm.py`.** (`jimmy/tts.py` speaks HTTP too, to a voice, D85.) Nothing in `ambient/` may import an HTTP
+7. **One LLM client: `jimmy/llm.py`.** (`jimmy/tts.py` speaks HTTP too, to a voice, D85; `jimmy/maps.py`, to map services, D92.) Nothing in `ambient/` may import an HTTP
    library or construct an `LLM`. `test_only_one_llm_client` scans the source.
    It has two endpoints: the cloud (NVIDIA) for chat, and local Ollama
    (`local_llm()`) for card decisions (D20).
@@ -694,6 +703,14 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   `--package-lock-only` and an older npm (11.6 here, 11.19 in CI) each left the lock out of sync and CI failed twice: regenerate with `npx npm@<CI version> install`.
 - **Never let a file delete in the updater throw** (D66): right after an update the setup is still
   running from `<data>\cache\update`; the launcher died on a refused delete before starting Jimmy.
+- **Jimmy never pays** (D92): `policy.PAY` / `SECRETS` answer "stop", also inside an approved plan. A booking tool only opens a page.
+- **A new timeline hook must be in `timeline_hooks`' returned dict** (D92): `get_find` existed and wasn't, and the page just found nothing.
+- **`direct.whole` patterns match whole sentences** (D92): a new one needs its negatives in stage 32. A lazy place group swallows
+  "for two nights" and "and then…"; the word check after the match is what stops it.
+- **Free map services go down** (D92, Photon on 2026-12-30): call them through `maps._first`, never `_get` alone.
+- **`desk.find_windows` must not return Jimmy's own windows**, and closing the desktop (Progman) asks to shut the PC down.
+- **AnimatePresence `popLayout` anchors the leaving element left**: in the pill use `anchorX="right"`, or its Quit slides under the mouse.
+- **This repo's `.env` NVIDIA key says 403 to every model** (2026-12-30); the installed copy has its own keys and works.
 - **Presence defaults to `CAMERA_MODE = "idle"`** (D71): a test that runs the presence thread and
   expects a continuous camera sets `p.mode = "always"` (stage 9 does). Eye contact needs `spoke`
   True: a test of a no-name request stubs `spoke=lambda a, b: True`.

@@ -679,30 +679,6 @@ def submit(hwnd: int, t: Target) -> str:
         return f"Searched in \u201c{t.name}\u201d."
 
 
-def close_app(name: str) -> str:
-    """D42: close an app's windows the way its own X does (WM_CLOSE): it may ask to
-    save. Only after the user's yes (the agent asks)."""
-    import ctypes
-
-    from .screen import _exe_for_pid
-    user32 = ctypes.windll.user32
-    want = re.sub(r"[^a-z0-9]", "", name.lower()).replace("google", "")
-    hits = []
-
-    def cb(hwnd, _):
-        if user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd):
-            pid = ctypes.c_ulong()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            exe = re.sub(r"[^a-z0-9]", "", Path(_exe_for_pid(pid.value)).stem.lower())
-            if want and (exe == want or exe.startswith(want) or want.startswith(exe)) and exe != "electron":
-                hits.append(hwnd)
-        return True
-    user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(cb), 0)
-    for h in hits:
-        user32.PostMessageW(h, 0x0010, 0, 0)        # WM_CLOSE
-    return f"Closed {name}." if hits else f"I don't see {name} open."
-
-
 # --- D45: other windows: list, switch to, minimize / maximize / restore ---------------
 # Shell surfaces, not windows to act on: the tray overflow, the taskbar, Start and Search.
 # After closing Spotify the tray popup was in front, and three requests ran against it.

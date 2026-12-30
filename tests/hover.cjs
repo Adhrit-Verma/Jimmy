@@ -49,7 +49,7 @@ let bad = 0; const say = (ok, what, more = "") => { if (!ok) bad++; console.log(
   say(f.every((x) => x[4] == null || (x[4] >= x[1] - 1 && x[4] <= x[2])), "opening: the dot stays inside the pill", `dot off by ${Math.max(...f.map((x) => x[1] - (x[4] ?? 1e9))).toFixed(0)} px`);
   a = await pill(); await shot("open");
   // 2 each button hovered: nothing moves, the button is the one under the pointer
-  for (const l of ["Ask by", "What Jimmy", "Timeline (", "Insights (", "Set focus", "Privacy curtain", "Pause for 2", "Quit Jimmy"]) {
+  for (const l of ["Ask by", "What Jimmy", "Timeline (", "Insights (", "Map:", "Set focus", "Privacy curtain", "Pause for 2", "Quit Jimmy"]) {
     const b = await btn(l); if (!b) { say(false, `button ${l}`, "missing"); continue; }
     await move(b[0], b[1]); f = await js("rec(260)");
     say(moved(f, 1) < 0.6 && moved(f, 2) < 0.6 && f.slice(2).every((x) => x[5].includes(l.slice(0, 12)) || l.startsWith(x[5].slice(0, 8))), `hover ${l}`, `moved ${moved(f, 1).toFixed(1)}/${moved(f, 2).toFixed(1)} under ${[...new Set(f.map((x) => x[5]))]}`);

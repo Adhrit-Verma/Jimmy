@@ -181,7 +181,7 @@ _CMD = (
                               r"\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\W*$|"
                               r"^(?:turn|switch)\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\s+(?:off|on)\W*$", re.I)),
     ("open",re.compile(r"^(?:please\s+)?(?:open|show|launch|bring up|navigate to|go to|switch to|take me to)"
-                        r"(?: me)?(?: my| the| your)?\s+(timelines?|insights|dashboard|stats|day map|memory|memories|"
+                        r"(?: me)?(?: my| the| your)?\s+(timelines?|insights|dashboard|stats|day map|maps?|memory|memories|"
                         r"reminders? (?:list|page|window)|goals?(?: list)?)(?:\s+(?:tab|window|page))?\W*$", re.I)),
     ("pause", re.compile(r"^(?:please\s+)?(?:pause|stop (?:listening|recording|capturing|watching)|go private)"
                          r"(?:\s+(?:for\s+)?(\d+|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half an?)"
@@ -252,8 +252,8 @@ _CMD = (
                              r"i'?m back|curtain up)\W*$", re.I)),
     # D35: Jimmy's own clutter, gone: every panel, card and the timeline window.
     ("close_ui", re.compile(r"^(?:close|hide|clear|dismiss|remove|minimi[sz]e)\s+(?:all\s+(?:of\s+)?)?"
-                            r"(?:your|the|my|jimmy'?s)?\s*(?:ui|uae|ua|u\.i\.?|interface|panels?|windows?|cards?|suggestions?|notifications?|popups?|everything|"
-                            r"overlay|stuff|screen)\W*$|^(?:hide yourself|go away|clear the screen)\W*$", re.I)),
+                            r"(?:your|the|my|jimmy'?s)?\s*(?:ui|uae|ua|u\.i\.?|interface|panels?|cards?|suggestions?|notifications?|popups?|everything|"
+                            r"overlay|stuff|screen)\W*$|^(?:close|hide)\s+(?:all\s+(?:of\s+)?)?(?:(?:your|jimmy'?s)\s+windows?|windows)\W*$|^(?:hide yourself|go away|clear the screen)\W*$", re.I)),
     # D35: "copy the text on my screen" copies; it doesn't read it out.
     ("copy_screen", re.compile(r"^(?:\w+\s+)?copy\s+(?:all\s+)?(?:of\s+)?(?:the\s+)?(?:text|everything|words|"
                                r"content|this)(?:\s+(?:on|from|in)\s+(?:my\s+|the\s+|this\s+)?"
@@ -1210,6 +1210,9 @@ class Asker:
         if _CLOSER.match(polite(text)):
             self.followup_until = 0             # "okay, thanks": the conversation's over
             return None, None
+        # D92: a Hindi line of four words or more with nothing asked in it is the room, not a follow-up.
+        if _HINDI.search(text) and len(words) > 3 and not for_jimmy(text):
+            return None, ("didn't sound like a request" if looking else None)
         # D40: a follow-up works on a call too: you were just talking to Jimmy.
         if (self._open(self.followup_until, t0) and (len(words) >= 2 or command(text) or nav(text))
                 and act.get("facing", lambda a, b: None)(t0, t1) is not False):
@@ -1401,7 +1404,7 @@ class Asker:
             low = arg.lower()
             # D41: "timelines" opened insights; reminders, goals and memories have a tab.
             view = ("timeline" if low.startswith("timeline") else
-                    "memory" if re.match(r"memor|remind|goal", low) else "insights")
+                    "memory" if re.match(r"memor|remind|goal", low) else "map" if re.match(r"maps?$", low) else "insights")
             ev = {"type": "open_view", "view": view}
             if view == "timeline" and self.last_evidence:          # where we were just talking about
                 ev["ts"] = self.last_evidence[min(self.shown, len(self.last_evidence) - 1)]["ts"]
@@ -1696,6 +1699,7 @@ class Asker:
                 "set_control": act.get("set_control", nothing),           # D76: switches, sliders, dropdowns
                 "controls_all": act.get("agent_controls_all", lambda: []), "read_text": act.get("read_text", lambda: ""),
                 **({"now_playing": act["now_playing"]} if "now_playing" in act else {}),          # D77
+                **({"desk": act["desk"], "closing": act["closing"]} if "desk" in act else {}),     # D92
                 "press_twin": act.get("press_twin", lambda t: ""),                                # D78
                 "find_in_lists": act.get("find_in_lists", lambda want: []),
                 "screen_text": act.get("screen_text", lambda: ""),        # D51: OCR, no controls
@@ -1959,7 +1963,7 @@ class Asker:
                          else None),
                "focus": ("focus", str(args.get("text", "")).strip() or None),
                "open": ("help", None) if args.get("view") == "help" else
-                       ("open", "insights" if args.get("view") == "insights" else "timeline"),
+                       ("open", args["view"] if args.get("view") in ("insights", "memory", "map") else "timeline"),
                "volume": ("volume", args.get("level") if args.get("level") in ("softer", "louder", "mute", "unmute")
                           else "softer")}.get(tool)
         if tool == "remind" and (args.get("text") or args.get("english")):

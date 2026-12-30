@@ -3490,3 +3490,57 @@ It was 932 lines and 8,900 words, opened with ten badges, and showed the mark on
 - **Text is drawn as shapes** in Segoe UI Variable, the overlay's own face: an image can't load a font.
 - **Reduced motion shows the last frame**, complete. The page says which pictures are drawn and which are the app.
 - Corrected on the way: the curtain's wait (5 minutes since D89, not a minute and a half), and the counts.
+
+---
+
+## D92 — A direct way for each errand, a map of its own, and a timeline that points (2026-12-30)
+
+**The owner's words:** the agent doesn't know when to use what; the timeline "just dumps a lot of data"; deadlines come up
+for times that have passed; "where I saw it" opens a picture and "I'm not able to understand where did it see that"; and
+"its own UI, its own mapping system", routes, plans, booking.
+
+**What the decision log said.** "Close the File Explorer" took about ten requests and never worked: the agent hunted for
+controls. "Decrease the Spotify volume" took 26 s and a picture. "What's on my screen" took 22 to 45 s, three times: three
+picture models timed out one after another while the window's text sat ready. A room full of Hindi was taken as follow-ups.
+
+**Tools, and knowing when.**
+- `ambient/desk.py`: Windows has a direct way to close a window (WM_CLOSE, what its own X does), set one app's volume (Core
+  Audio), drive the player (the media session) and find a file. The agent's prompt has one new line: a tool that does the
+  whole thing beats the screen.
+- `direct.whole`: a request that is one plain errand ("how far is the airport", "plan 2 days in Jaipur") names its own tool,
+  so no model is asked. The patterns hold the whole sentence; anything more, and the model reads it. Its first version took
+  "Jaipur for two nights from the tenth" as a place: words like *for*, *from* and *and* inside a place now send it on.
+- Closing by name preferred an app whose name begins the phrase, so "Jimmy close test" meant Jimmy's own overlay. Titles come
+  first now, and Jimmy's own windows are never on offer.
+- `tests/eval_picks.py`, live, 26 new phrasings: 25 right, 15 of them without a model.
+- Pictures get one wait, not three (`VISION_BUDGET_S`): then the text answers.
+- A Hindi line of four words or more with nothing asked in it is the room, not a follow-up.
+- "Send the report" uploads it, as Settings does; it used to open a GitHub issue nobody finished.
+
+**The map is ours.** `MapCanvas.jsx` draws vector tiles on a canvas (`mvt.js`, a decoder of about 90 lines) in the overlay's
+own colours. MapLibre would do it with 800 KB of someone else's look, for features Jimmy doesn't have. Places, routes, sights
+and weather come from free OpenStreetMap services without a key (`jimmy/maps.py`).
+- They promise nothing: on the day this was built Photon went down. So each has a second one, and a failed one rests 5 minutes.
+- Only on request, one question a second per service, answers kept in memory. What leaves the PC: the place names and
+  coordinates asked about, and the map tiles looked at. "Here" is the home you told Jimmy, else the city of your IP address.
+- Every sentence about a distance, a time or an opening hour is written by code from the service's answer. Travel times are
+  without traffic, and say so; a link opens the same way in Google Maps for live traffic.
+- "The airport" was a hotel 258 km away until airports had to have an IATA code. "Malviya Nagar" was a school named after it
+  until a home is looked up among areas only.
+
+**Booking stops before the money.** Jimmy opens the right site with the trip filled in. `policy.py` refuses to press pay-like
+buttons or fill card, OTP or ID boxes, whichever model asks and even inside an approved plan. There is no setting for it.
+
+**Deadlines.** A line must say what is due, whose it is, and be ahead of you. Promotions, usage resets, things already ended
+and Jimmy's own cards don't count.
+
+**The timeline.** Beside the picture: the page's title, and at most eight lines worth reading (489 raw lines became 49 on
+real captures). Click one and it lights up in the picture: Windows' OCR reads the saved screenshot (about 0.1 s) and a fuzzy
+match finds the line. "Where I saw it" does the same. About 43 % of lines can be found; the rest had scrolled away, and then it says so.
+
+**The pill.** Ask and Status were buttons for things people reach another way. Jimmy's name opens the status, the word
+"Listening" is where you type, and Timeline, Insights and Map are the buttons. `tests/hover.cjs` caught Quit sliding under the
+pointer while the pause row opened: the leaving row is anchored right.
+
+**Not measured:** play / pause / next through the media session on the owner's PC (it would have stopped their music), and
+Photon's `layer` filter (it was down).

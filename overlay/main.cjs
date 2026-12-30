@@ -64,12 +64,13 @@ let quitting = false;
 // frameless with its own drag bar, same page bundle at #timeline. D31: the same
 // window has an Insights view (#insights), and can open at a moment (?ts=).
 function openTimeline(view, params) {
-  view = ["insights", "memory", "settings", "help"].includes(view) ? view : "timeline";   // 1.0.7: help
+  view = ["insights", "map", "memory", "settings", "help"].includes(view) ? view : "timeline";   // 1.0.7: help
   const p = params || {};
   const deep = {};                                   // only what the page understands
   if (Number.isFinite(Number(p.ts)) && p.ts) deep.ts = String(Number(p.ts));
   if (/^\d{4}-\d{2}-\d{2}$/.test(p.day || "")) deep.day = p.day;
   if (typeof p.q === "string" && p.q) deep.q = p.q.slice(0, 200);
+  if (typeof p.find === "string" && p.find) deep.find = p.find.slice(0, 400);   // D92: the line to point at in that picture
   if (typeof p.filter === "string") deep.filter = p.filter.slice(0, 60);
   if (/^[a-z]+$/.test(p.page || "")) deep.page = p.page;                  // D85: a page of Settings
   if (p.news === "auto" || p.news === "asked") deep.news = p.news;        // D86: what's new
@@ -124,12 +125,32 @@ function openTimeline(view, params) {
 }
 
 async function get(route, params) {
-  if (!API) return DEMO ? demoGet(route) : null;
+  if (!API) return DEMO ? demoGet(route, params) : null;
   const qs = new URLSearchParams(params || {}).toString();
   const res = await fetch(`${API}/${route}${qs ? `?${qs}` : ""}`, {
     headers: { Authorization: `Bearer ${TOKEN}` },
   });
   return res.ok ? res.json() : null;
+}
+
+// D92: map tiles for Jimmy's own map (OpenFreeMap: free, no key). The page has no network of its
+// own; it asks for a square by number, only while the Map tab is open. Electron's cache keeps them.
+let tileUrl = null, tileAsk = null;
+async function mapTile(z, x, y) {
+  if (![z, x, y].every(Number.isInteger) || z < 0 || z > 14 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) return null;
+  const { net } = require("electron");
+  const load = (url, ms) => net.fetch(url, { signal: AbortSignal.timeout(ms) });
+  try {
+    tileAsk ||= load("https://tiles.openfreemap.org/planet", 8000).then((r) => r.json()).then((j) => {
+      const u = String(j.tiles?.[0] || "");
+      if (!u.startsWith("https://tiles.openfreemap.org/")) throw new Error("no tiles");
+      tileUrl = u;
+    });
+    if (!tileUrl) await tileAsk;
+    const r = await load(tileUrl.replace("{z}", z).replace("{x}", x).replace("{y}", y), 12_000);
+    if (r.status === 204 || r.status === 404) return null;
+    return r.ok ? Buffer.from(await r.arrayBuffer()) : undefined;
+  } catch { if (!tileUrl) tileAsk = null; return undefined; }      // offline: asked again on the next look
 }
 
 // Only pages Jimmy saw in a browser's address bar, and only web links.
@@ -212,6 +233,10 @@ function send(event) {
               ui_ram_mb: Math.round(ms.reduce((a, m) => a + (m.memory?.workingSetSize || 0), 0) / 1024) };
   }
   if (event.type === "open_view") return openTimeline(event.view, event);   // "Jimmy, open insights"
+  if (event.type === "send_report") {                                       // D92: "send the report": the same as Settings -> Send now
+    return sendReport(true).then((o) => send({ type: "toast", icon: "yes", text: o.report === "sent" ? "The report is with the developer."
+      : `The report didn't go: ${o.report || o.error || "no answer"}. It's kept on this PC.` }));
+  }
   if (event.type === "open_url") return openUrl(event.url);                  // "Jimmy, open that page"
   if (event.type === "copy") clipboard.writeText(String(event.text || "").slice(0, 20_000));   // drafts
   if (["answer_start", "open_evidence", "card"].includes(event.type)) target = "overlay";
@@ -377,7 +402,7 @@ function demoDock(failing, mode = "downloading") {
 }
 
 // 1.0.7: invented data for the timeline window's tabs under --demo (snapshots of Insights, Settings, Memory).
-function demoGet(route) {
+function demoGet(route, params) {
   const day = new Date(); day.setHours(0, 0, 0, 0);
   const at = (h, m) => day.getTime() + (h * 60 + m) * 60_000;
   if (route === "insights") {
@@ -404,7 +429,19 @@ function demoGet(route) {
       takeaway: "A focused day: VS Code held you for 1h 40m from 15:50, your longest stretch this week.",
       compare: { yesterday_ms: active - 52 * 60_000, week_avg_ms: active + 18 * 60_000 } };
   }
-  if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: [] };
+  if (route === "map" || route === "map_do") {                                       // D92: a real plan of a public place
+    const p = path.join(__dirname, "..", "tests", "eval", "demo_map.json");
+    const all = JSON.parse(fs.readFileSync(p, "utf8")), now = all[params?.tool || (process.argv.find((a) => a.startsWith("--map=")) || "--map=plan_trip").slice(6)] || null;
+    return route === "map" ? { now, home: null, trips: [all.plan_trip] } : { said: now?.said || "", view: now };
+  }
+  const demoShot = path.join(__dirname, "..", "tests", "eval", "demo_page.png");      // D92: an invented page
+  if (route === "thumb") return { data: `data:image/png;base64,${fs.readFileSync(demoShot).toString("base64")}` };
+  if (route === "timeline") return { day: day.toLocaleDateString("sv"), days: [day.toLocaleDateString("sv")], frames: Array.from({ length: 14 }, (_, i) => ({
+    id: i + 1, ts: at(9, 5 + i * 7), name: i % 5 === 3 ? "Spotify" : i % 3 ? "Chrome" : "VS Code", title: "Course page: Field biology", thumb_path: "demo.png", face_count: 0, url: "https://example.org/course" })) };
+  if (route === "frame") return { lines: ["Field notebooks are due on Friday, 8 January at 5 pm.", "The reading for next week is chapter four, on pond life.",
+    "Bring boots: we meet at the north gate, not at the lab.", "Two places are left on the spring trip."], text: [{ text: Array.from({ length: 46 }, (_, i) => `Menu item ${i + 1}`).join("\n") }], speech: [] };
+  if (route === "find") return { boxes: String(params?.text || "").split("\n").map((t) => t.startsWith("Field") ? [0.215, 0.408, 0.41, 0.05] : t.startsWith("The reading") ? [0.215, 0.496, 0.46, 0.05]
+    : t.startsWith("Bring") ? [0.215, 0.584, 0.43, 0.05] : null) };
   if (route === "settings_hearing") return { using: "Microphone Array (AMD Audio Device)", profile: {}, last: { why: "", level: 900 }, deaf: "", device: "cuda", mic: "", default_mic: "Microphone Array (AMD Audio Device)",
     mics: ["Microphone Array (AMD Audio Device)", "Headset Microphone (Realtek(R) Audio)"], heard: { text: "Jimmy, lift the curtain.", at: Date.now() - 9000 },
     job: { id: "large-v3-turbo", done: 6.1e8, total: 1.62e9 }, models: [
@@ -633,6 +670,7 @@ app.whenReady().then(() => {
       env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("JIMMY_OVERLAY"))) }).unref();
   });
   ipcMain.handle("get", (_e, route, params) => get(route, params));
+  ipcMain.handle("tile", (_e, z, x, y) => mapTile(z, x, y));
   ipcMain.on("open-timeline", (_e, view, params) => openTimeline(view, params));
   ipcMain.on("copy", (_e, text) => clipboard.writeText(String(text).slice(0, 20_000)));
   ipcMain.on("open-url", (_e, url) => openUrl(url));
@@ -657,8 +695,10 @@ app.whenReady().then(() => {
 
   if (OPEN_TIMELINE) {
     const t = openTimeline(process.argv.includes("--insights") ? "insights" : process.argv.includes("--memory") ? "memory"
-      : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : "timeline",
-      { page: (process.argv.find((a) => a.startsWith("--page=")) || "").slice(7), news: process.argv.includes("--news") ? "asked" : "" });
+      : process.argv.includes("--settings") ? "settings" : process.argv.includes("--helpview") ? "help" : process.argv.some((a) => a.startsWith("--map")) ? "map" : "timeline",
+      { page: (process.argv.find((a) => a.startsWith("--page=")) || "").slice(7), news: process.argv.includes("--news") ? "asked" : "",
+        find: process.argv.includes("--find") ? "Field notebooks are due on Friday, 8 January at 5 pm." : "",
+        ts: process.argv.includes("--find") ? new Date().setHours(10, 36, 0, 0) : 0 });
     if (SNAPSHOT) {
       t.webContents.once("did-finish-load", () => setTimeout(async () => {
         if (process.argv.includes("--snap-end")) {     // 1.0.7: the bottom of a long tab
@@ -809,7 +849,8 @@ ipcMain.handle("stats-last", () => {
 });
 // 1.0.10: Settings -> "Send now": Python writes today's numbers so far (and, if asked, the
 // diagnostic report with the last requests); this process sends them. Returns what happened.
-ipcMain.handle("stats-send", async (_e, withReport) => {
+ipcMain.handle("stats-send", (_e, withReport) => sendReport(!!withReport));
+async function sendReport(withReport) {
   if (DEMO || !API) return { error: "Jimmy isn't running" };
   let prep;
   try { prep = await call("settings_send", { report: !!withReport }); } catch (e) { return { error: e.message }; }
@@ -822,7 +863,7 @@ ipcMain.handle("stats-send", async (_e, withReport) => {
     if (data) remember(data, err ? { report_error: err, report_error_at: Date.now() } : { report_at: Date.now(), report_error: "" });
   }
   return out;
-});
+}
 if (app.isPackaged && API) {
   app.whenReady().then(() => {
     setTimeout(sendStats, 5 * 60 * 1000);           // after Python has written yesterday's (1 min in)

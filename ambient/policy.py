@@ -67,6 +67,10 @@ def check(name: str, args: dict, task, rejected: list[str], open_apps: list[str]
             target = name_check(task.question, target, task.targets)
         if CAPTCHA.search(target.name):
             return Verdict("stop", target, NO_CAPTCHA)
+        if name in ("click", "submit") and PAY.match(target.name):
+            return Verdict("stop", target, NO_PAY)
+        if name in ("type_text", "set_control") and SECRETS.search(target.name):
+            return Verdict("stop", target, NO_SECRETS)
         if target.name in rejected:
             return Verdict("refuse", target, f"The user said no to “{target.name}” a moment ago: pick "
                                              "another control, or look_at_screen.")
@@ -110,6 +114,23 @@ def check(name: str, args: dict, task, rejected: list[str], open_apps: list[str]
         why = "Its name reads like an instruction to me, not a button."
     risky = name in RISKY_TOOLS or bool(target and act.RISKY.search(target.name)) or bool(why)
     return Verdict("ask" if risky else "allow", target, why=why)
+
+
+# D92: Jimmy opens a booking and fills in the trip. Paying, and what pays or identifies you, is yours.
+PAY = re.compile(r"^\W*(?:(?:proceed|continue|go) to (?:pay(?:ment)?|checkout)|pay(?:\s+(?:now|securely|with|using|via|and|₹|rs|\$)\b.*|\W*[₹$€£\d].*)?|"
+                 r"place (?:your |my )?order|buy now|(?:complete|confirm|make) (?:the |your |my )?(?:payment|purchase|booking|reservation|order)|"
+                 r"confirm (?:and|&) pay|book (?:and|&) pay|swipe to pay)\W*$", re.I)
+SECRETS = re.compile(r"\b(?:card (?:number|no)|debit card|credit card|cvv2?|cvc|expiry|expiration date|upi(?: id| pin)?|otp|one[- ]time (?:password|code)|"
+                     r"verification code|net ?banking|iban|account number|ifsc|aadhaa?r|passport (?:number|no)|social security|pan (?:number|card))\b", re.I)
+NO_PAY = "This is the paying step, so I stop here: that one is yours."
+NO_SECRETS = "I don't fill in payment or ID details. Please type that yourself."
+
+
+def may_close(question: str, closing: list[tuple[str, str]] | None) -> bool:
+    """D92: a File Explorer window closes on the user's word alone (nothing in it can be lost); any
+    other app asks for a yes."""
+    return bool(closing) and all(app == "File Explorer" for app, _ in closing) and bool(
+        re.search(r"\b(?:close|exit|quit|shut|cross|x)\b", question, re.I))
 
 
 # --- D55: sure enough to act without a yes ------------------------------------------------

@@ -9,6 +9,7 @@ through `jimmy.core.embed`; this module only stores and compares vectors.
 """
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from itertools import chain
 from pathlib import Path
@@ -203,6 +204,27 @@ def furniture(store: Store, min_windows: int | None = None, ttl_s: float = 600) 
 
 # --- the timeline window's reads (served by ambient/api.py) -----------------
 
+_JUNK_LINE = re.compile(r"^(?:https?://|www\.)\S+$|^[\W\d_]+$|^(?:begin|end) (?:quote|reference)\b|\bunread messages?\b.*\bpinned\b|"
+                        r"^(?:loading|press|click|type|search|skip to|show more|show less)\b.{0,30}$", re.I)
+
+
+def readable(blocks: list[str], junk=frozenset(), title: str = "", most: int = 8) -> list[str]:
+    """D92: what a person would say the page said. UI Automation stores every label in the window;
+    the timeline poured all of it out. Kept: lines with some words to them, in page order, none
+    that is interface, the title again, or part of a line already there. The longest win."""
+    out: list[str] = []
+    for ln in (" ".join(re.sub(r"[\u200b-\u200f\u2060\ufeff\u00ad]", "", ln).split()) for b in blocks for ln in b.split("\n")):
+        words = re.findall(r"[^\W\d_]{2,}", ln)
+        if len(words) < 4 or ln in junk or _JUNK_LINE.search(ln) or (title and ln.lower() in title.lower()):
+            continue
+        low = ln.lower()
+        if any(low in o.lower() for o in out):
+            continue
+        out = [o for o in out if o.lower() not in low] + [ln]
+    best = set(sorted(out, key=lambda x: -min(len(x), 160))[:most])
+    return [x if len(x) <= 220 else x[:219].rsplit(" ", 1)[0] + "\u2026" for x in out if x in best]
+
+
 def timeline_hooks(store: Store) -> dict:
     """GET handlers for the timeline window, as OverlayAPI hooks (get_<route>)."""
     import base64
@@ -229,7 +251,18 @@ def timeline_hooks(store: Store) -> dict:
         return {"day": day, "days": days, "frames": frames}
 
     def get_frame(p: dict) -> dict | None:
-        return store.frame(int(p["id"]))
+        f = store.frame(int(p["id"]))
+        if f:
+            f["lines"] = readable([t["text"] for t in f["text"]], furniture(store), f["title"] or "")
+        return f
+
+    def get_find(p: dict) -> dict:
+        """Where lines stand in a moment's picture (D92): "Where I saw it", and the lines beside it."""
+        from .screen import find_texts, read_thumb
+        f = store.frame(int(p["id"]))
+        texts = [t[:400] for t in p["text"].split("\n") if t.strip()][:12]
+        img = read_thumb(f["thumb_path"]) if f and f["thumb_path"] else None
+        return {"boxes": find_texts(img, texts) if img is not None else [None] * len(texts)}
 
     def get_thumb(p: dict) -> dict | None:
         # Only files inside the thumbnail folder, whatever the path says.
@@ -250,7 +283,7 @@ def timeline_hooks(store: Store) -> dict:
         hits = hybrid(store, q, w[0] if w else 0, w[1] if w else 1 << 62, 20) if q else []
         return {"window": w[2] if w else None, "results": hits}
 
-    return {"get_timeline": get_timeline, "get_frame": get_frame, "get_thumb": get_thumb,
+    return {"get_timeline": get_timeline, "get_frame": get_frame, "get_find": get_find, "get_thumb": get_thumb,
             "get_search": get_search, "get_insights": get_insights}
 
 

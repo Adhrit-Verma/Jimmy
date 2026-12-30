@@ -468,4 +468,7 @@ Earlier list, kept for history:
 7. ~~Human: get an NVIDIA key~~ Set; Stage 2 closed live, model measured (D17).
 8. Benchmark a local 3B LLM on the 4050 (D15), then Stage 3, and spend the time there.
 
+**2026-12-30 (D92):** direct tools, the map with trips and booking pages, readable timeline lines that light up in the picture,
+stricter deadlines, a simpler pill. 34 of 34 suites; 25 of 26 live tool picks.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

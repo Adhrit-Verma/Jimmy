@@ -17,6 +17,7 @@ overlay/dist/
 *.png
 !docs/img/*.png
 !site/icon.png
+!tests/eval/demo_page.png
 Raya (Slowed).mp3
 
 # D53: optional models, downloaded on this machine (see ambient/config.py); too big to commit

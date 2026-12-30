@@ -374,3 +374,17 @@ is persisted. The design shrinks exposure rather than pretending to eliminate it
 The same person tomorrow is a new stranger with no link to today. That is the
 whole point, and it is why the counts are per-window ordinals ("face 1, face 2")
 rather than identifiers.
+
+## The map path (D92)
+
+"Jimmy, plan two days in Jaipur" → `direct.whole` (code) or the agent's tool pick → `atlas.tool` → `jimmy/maps.py`
+(place → sights → days → routes → weather, one request a second per service) → a sentence written in code, spoken; the view
+goes to the Map tab (`GET /map`), the trip into `trips.bin`, encrypted like the captures. The Map tab's own search box calls the
+same functions (`GET /map_do`). Tiles: page → `ipcMain "tile"` → tiles.openfreemap.org, kept in memory.
+
+Out: place names, coordinates and tile numbers. In the captures database: nothing.
+
+## Pointing at a line (D92)
+
+Card or line → `GET /find?id=&text=` → the saved screenshot is decrypted, read by Windows' OCR in memory, matched to the
+line → boxes as fractions of the picture. Nothing is stored.

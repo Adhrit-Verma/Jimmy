@@ -56,6 +56,8 @@ def test_no_eye_contact_before_the_lips_are_calibrated():
     a.followup_until = NOW + 30_000
     assert a._unnamed(NOW - 2000, NOW, "and what about yesterday")[0] == "follow-up"
     assert a._unnamed(NOW - 2000, NOW, jumbled)[0] is None, "jumbled: not a follow-up either"
+    assert a._unnamed(NOW - 2000, NOW, "उनका घर तो बहुत दूर है")[0] is None, "D92: a Hindi statement: the room"
+    assert a._unnamed(NOW - 2000, NOW, "और कल क्या देखा था")[0] == "follow-up"
 
 
 def test_camera_and_help_by_voice():
