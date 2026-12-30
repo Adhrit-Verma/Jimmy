@@ -3525,6 +3525,8 @@ and weather come from free OpenStreetMap services without a key (`jimmy/maps.py`
   coordinates asked about, and the map tiles looked at. "Here" is the home you told Jimmy, else the city of your IP address.
 - Every sentence about a distance, a time or an opening hour is written by code from the service's answer. Travel times are
   without traffic, and say so; a link opens the same way in Google Maps for live traffic.
+- The first version glided from the whole country to the street and painted, and downloaded, every zoom on the way: over 4 s
+  for one trip. Long jumps go straight there now, and a flight draws only tiles it already has: 0.4 s.
 - "The airport" was a hotel 258 km away until airports had to have an IATA code. "Malviya Nagar" was a school named after it
   until a home is looked up among areas only.
 

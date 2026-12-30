@@ -163,7 +163,8 @@ const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, inset 
       const spots = [];
       for (let ty = Math.max(0, Math.floor((s.y - H / 2 / scale(s.z)) * n)); ty <= Math.min(n - 1, Math.floor((s.y + H / 2 / scale(s.z)) * n)); ty++) {
         for (let tx = Math.floor((s.x - W / 2 / scale(s.z)) * n); tx <= Math.floor((s.x + W / 2 / scale(s.z)) * n); tx++) {
-          let t = tile(tz, tx, ty, later), up = 0;
+          const have = cache.get(`${tz}/${((tx % n) + n) % n}/${ty}`);
+          let t = s.flying ? (have === "wait" ? null : have) : tile(tz, tx, ty, later), up = 0;     // passing over: only what's here already
           while (!t && up < 4 && tz - up > 0) {             // not here yet: a coarser one, cut to this square
             up += 1;
             const got = cache.get(`${tz - up}/${(((tx >> up) % 2 ** (tz - up)) + 2 ** (tz - up)) % 2 ** (tz - up)}/${ty >> up}`);
@@ -223,15 +224,18 @@ const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, inset 
       rest = setTimeout(paint, 110);
     };
     const fly = (x, y, z) => {
-      cancelAnimationFrame(flight);
+      cancelAnimationFrame(flight); s.flying = false;
       const from = { x: s.x, y: s.y, z: s.z }, still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const far = Math.hypot(x - s.x, y - s.y) * scale(Math.min(z, s.z)) > 3000;            // another city: no long glide past everything
+      // Another city, or a whole country closer: straight there. Gliding painted every zoom on the way and
+      // fetched its tiles: 4 s and hundreds of requests for one trip.
+      const far = Math.abs(z - s.z) > 3 || Math.hypot(x - s.x, y - s.y) * scale(Math.min(z, s.z)) > 3000;
       const go = (t0) => {
         const step = (now) => {
           const t = still || far ? 1 : Math.min(1, (now - t0) / 620), e = ease(t);
           s.z = from.z + (z - from.z) * e;
           const q = Math.abs(z - from.z) < 0.01 ? e : (2 ** (from.z - s.z) - 1) / (2 ** (from.z - z) - 1);   // as the scale goes, so the ground doesn't swim
           s.x = from.x + (x - from.x) * q; s.y = from.y + (y - from.y) * q;
+          s.flying = t < 1;
           moved();
           if (t < 1) flight = requestAnimationFrame(step);
         };
@@ -248,7 +252,7 @@ const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, inset 
       const z = Math.min(15.5, Math.log2(Math.min((s.w - off - 2 * pad) / Math.max(1e-7, x1 - x0), (s.h - 2 * pad) / Math.max(1e-7, y1 - y0)) / TILE));
       fly((x0 + x1) / 2 - off / 2 / scale(z), (y0 + y1) / 2, z);
     };
-    m.current = { s, screen, place, paint, moved, fly, fit, stop: () => { cancelAnimationFrame(flight); cancelAnimationFrame(raf); clearTimeout(rest); clearTimeout(timer); timer = 0; raf = 0; } };
+    m.current = { s, screen, place, paint, moved, fly, fit, stop: () => { s.flying = false; cancelAnimationFrame(flight); cancelAnimationFrame(raf); clearTimeout(rest); clearTimeout(timer); timer = 0; raf = 0; } };
   }
   const map = m.current;
   useImperativeHandle(ref, () => ({ fit: map.fit, look: (lon, lat, z) => { const [x, y] = toXY(lon, lat); map.fly(x - props.current.inset / 2 / scale(z), y, z); },

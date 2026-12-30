@@ -180,7 +180,7 @@ export default function Atlas() {
     if (view.kind === "route") return { line: view.route.line, frame: view.route.line,
       pins: [{ key: "a", ...view.from, label: view.from.name, tone: "me" }, { key: "b", ...view.to, label: view.to.name, n: "", tone: "end" }] };
     const d = view.days[day] || view.days[0], stops = d.stops.filter((s) => s.lat);
-    return { line: d.line, frame: stops, pins: stops.map((s, i) => ({ key: s.name, lon: s.lon, lat: s.lat, label: s.name, n: i + 1, tone: "stop", on: on === i })) };
+    return { line: d.line, frame: [...stops, ...(d.line || [])], pins: stops.map((s, i) => ({ key: s.name, lon: s.lon, lat: s.lat, label: s.name, n: i + 1, tone: "stop", on: on === i })) };
   }, [view, day, on]);
   useEffect(() => { if (frame?.length) map.current?.fit(frame); }, [view, day]);             // a new thing on the map: show all of it
   useEffect(() => { const p = pins.find((x) => x.on); if (p) map.current?.look(p.lon, p.lat, 15); }, [on]);
