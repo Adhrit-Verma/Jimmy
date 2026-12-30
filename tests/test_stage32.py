@@ -25,6 +25,7 @@ import httpx  # noqa: E402
 from ambient import act, config, desk, direct, policy  # noqa: E402
 from ambient import agent as ag  # noqa: E402
 from ambient.agent import Agent, select_tools  # noqa: E402
+from ambient import atlas as _atlas_module  # noqa: E402
 from ambient.atlas import Atlas  # noqa: E402
 from jimmy import maps  # noqa: E402
 
@@ -208,6 +209,9 @@ def _service(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"daily": {"time": [date.fromordinal(a.toordinal() + i).isoformat() for i in range(n)], "weather_code": [61] * n,
                                                    "temperature_2m_max": [30.4] * n, "temperature_2m_min": [21.2] * n, "precipitation_probability_max": [70] * n}})
     return httpx.Response(503)
+
+
+_atlas_module.READ_S = 0                 # D97: no browser here to wait for
 
 
 def _atlas():

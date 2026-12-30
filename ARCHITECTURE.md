@@ -111,6 +111,7 @@ every screen reader charges.
 | `desk.py` | errands with a direct way in Windows (D92) | WM_CLOSE, Core Audio, the media session, a bounded file search; nothing here looks at the screen; programs are shown in their folder, never started |
 | `atlas.py` + `jimmy/maps.py` | the map (D92) | free OpenStreetMap services, only on request, a backup each, a failed one rests; sentences written in code; home and trips in one encrypted file; the overlay draws its own vector map, tiles fetched by the main process (the page has no network) |
 | `jimmy/brain.py` | the second brain's recall (D96) | no new store: picks the few kept notes a request needs (memories, goals, places, wiki) by rare words and sound, plus one step along shared names; `learn` replaces a meaning, never piles up |
+| `overlay/src/Brain.jsx` | the second brain, drawn (D97) | `brain.graph` gives notes and the words they share (the links `recall` walks); placed once per set of notes, plain SVG, no graph library |
 | `jimmy/overture.py` | places by name and sound (D96) | reads one map tile of Overture's public file by HTTP range; stdlib only; the fetch is `maps.py`'s |
 | `insights.py` | where the day went (D31) | estimated from frame times, gap-capped; no model, no new capture |
 | `proactive.py` | cards Jimmy writes itself (D32) | resume, focus offer, reminders, deadlines, recap; acts only on Jimmy |

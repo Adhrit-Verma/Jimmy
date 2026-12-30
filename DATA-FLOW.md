@@ -386,7 +386,8 @@ Out: place names, coordinates and tile numbers. In the captures database: nothin
 
 **D96.** Where you are: Windows' location (all its switches on; rounded, ten minutes in RAM) → home → the IP address's city. A name: the
 user's own places → a link, coordinates or plus code → the services → Overture's file; every answer is scored against the words
-and one below `GOOD` is only offered. "The address I copied" / "this place": the clipboard or the Google Maps address in front, read
+and one below `GOOD` is only offered. **D97:** a place none of them has (or only its area) opens as a search in the user's browser; Google's
+page address holds the pin (`!3d…!4d…`), read by UI Automation, kept for the session and used for the route. "The address I copied" / "this place": the clipboard or the Google Maps address in front, read
 then and only then. Traffic: Google Maps opens in the user's browser; its words are read by UI Automation, matched in memory, dropped.
 
 ## What a request brings with it (D96)

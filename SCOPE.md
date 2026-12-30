@@ -336,6 +336,8 @@ file, the turn detector, Kokoro, int8 vectors, small thumbnails.
 - **D96's open ends**: the famous place against a nearer namesake ("Eiffel Tower" finds a closer replica); the Google Maps reading breaks if
   its page changes; a shared traffic key on our Worker (would send routes through our server: the owner's call); a local
   meaning search for the second brain, if recall by words and sound proves too thin.
+- **D97's open ends**: Wikipedia has exact points for famous places in half a second but asks apps for a contact address (the owner's call); editing a
+  note on the brain map; dragging and zooming it, if someone keeps more than 160 notes.
 - **D92's open ends**: a real timetable for trains and buses (no free source found); live traffic (built in D93, untried with a real TomTom key); reading a booking page's
   results back; offline map tiles; pointing at a line that had scrolled away (keep where each line was when it's captured).
 - **D88's open ends**: measure Groq and OpenRouter with a key; remove the old backup path from `llm.py`; a second

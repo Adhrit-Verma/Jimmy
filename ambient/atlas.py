@@ -9,7 +9,7 @@ import re
 import time
 from typing import Callable
 
-from jimmy import maps
+from jimmy import maps, overture
 
 READ_S, READ_EVERY_S = 12.0, 1.0            # how long Google Maps gets to show its times
 BY = {"car": "by car", "bike": "by bicycle", "walk": "on foot"}
@@ -80,6 +80,8 @@ def directions(a: dict) -> tuple[str, dict]:
             + (_slow(now) if now else ", without traffic." if mode == "car" else "."))
     if end.get("left_out"):
         said += f" That's {end['name']}: I couldn't find {end['left_out']} itself."
+    if mode == "car" and (walk := round(maps.km(end, {"lon": r["line"][-1][0], "lat": r["line"][-1][1]}) * 100) * 10) >= 150:
+        said += f" The road stops {walk} m from it." if walk < 1000 else f" The road stops {walk / 1000:.1f} km from it."
     return said + _rough(start), {"kind": "route", "title": f"{start['name']} to {end['name']}", "from": start, "to": end, "route": r,
                                   "link": maps.google_link([start, end], mode)}
 
@@ -170,6 +172,43 @@ class Atlas:
                         + (f". {got['note'].capitalize()}." if got["note"] else ".") + " From Google Maps.")
         return "The live traffic is open in Google Maps."
 
+    def _run(self, name: str, args: dict) -> tuple[str, dict | None]:
+        """The tool. A place the open maps don't have is looked up once on Google Maps, in the user's browser: its
+        address holds the exact point, and the way there is still drawn on Jimmy's own streets (D97)."""
+        err, said, view = None, "", None
+        try:
+            said, view = TOOLS[name](args)
+            miss = next((p["asked"] for k in ("origin", "from", "to") if (p := (view or {}).get(k)) and p.get("asked")), "")
+        except maps.NotFound as exc:
+            err, miss = exc, exc.q
+        if not miss or name not in ("find_place", "directions", "set_home"):
+            if err:
+                raise err
+            return said, view
+        then = f"this is my {maps.key_of(str(args.get('name') or 'home')) or 'home'}" if name == "set_home" else "take me to this place"
+        if p := self._look_up(miss):
+            if overture.alike(p["name"], miss) >= 0.6:
+                return TOOLS[name](args)
+            if name == "set_home":                              # Google swaps in something near those words: never kept without the user
+                raise maps.MapError(f"Google Maps has {p['name']} for that. If that's the one, say \u201c{then}\u201d.")
+            said, view = TOOLS[name](args)
+            return f"Google Maps has {p['name']} for that. {said}", view
+        hint = f"Google Maps is open with it: pick the right one there and say \u201c{then}\u201d."
+        if err:
+            raise maps.MapError(f"{err} {hint}")
+        return f"{said} {hint}", view
+
+    def _look_up(self, q: str) -> dict | None:
+        before = self.page()                                    # a place page that was already open isn't the answer
+        self.open_url(maps.google_search(q))
+        end, lists = time.monotonic() + READ_S, 0
+        while time.monotonic() < end and lists < 3:             # a list of results that stays one is the user's to pick from
+            time.sleep(READ_EVERY_S)
+            if (url := self.page()) != before and (p := maps.learn_exact(q, url)):
+                return p
+            lists += "/maps/search/" in url and "/@" in url
+        return None
+
     def tool(self, name: str, args: dict) -> str:
         """For the agent: do it, show it on the map, say it. A question back ends in "?"."""
         try:
@@ -179,7 +218,7 @@ class Atlas:
             if need and not str(args.get(need[0]) or "").strip():
                 return need[1]
             args = {**args, **{k: self._meant(str(args[k])) for k in ("place", "to", "from", "near", "where") if args.get(k)}}
-            said, view = TOOLS[name](args)
+            said, view = self._run(name, args)
             if name == "directions" and args.get("traffic") and view["route"]["mode"] == "car" and not view["route"]["now"]:
                 self.now = {**view, "said": said}
                 return self._google(view)
@@ -214,7 +253,7 @@ class Atlas:
         try:
             if p["tool"] == "book":
                 return {"said": self._book(p), "view": None}
-            said, view = TOOLS[p["tool"]](p)
+            said, view = self._run(p["tool"], p)
         except maps.MapError as exc:
             return {"error": str(exc)}
         self.now = {**view, "said": said} if view else self.now

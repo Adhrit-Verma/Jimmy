@@ -165,7 +165,7 @@ def scroll_active(down: bool, notches: int = 5) -> bool:
     return True
 
 
-def clean_url(raw: str) -> str | None:
+def clean_url(raw: str, most: int = 500) -> str | None:
     """What an address bar showed, as a link to reopen (D32). Query and fragment
     are dropped (that's where tokens live); only http(s) pages are kept."""
     from urllib.parse import urlsplit
@@ -177,7 +177,7 @@ def clean_url(raw: str) -> str | None:
     u = urlsplit(raw)
     if u.scheme not in ("http", "https") or "." not in u.netloc:
         return None
-    return f"{u.scheme}://{u.netloc}{u.path}"[:500]
+    return f"{u.scheme}://{u.netloc}{u.path}"[:most]
 
 
 def clipboard_text(most: int = 2000) -> str:
@@ -324,7 +324,7 @@ def window_text(hwnd: int,
                 except Exception:
                     nm = ""
                 if any(h in nm for h in _URL_HINTS):
-                    url = val
+                    url = val[len(nm):].strip() if val.lower().startswith(nm) else val      # D97: "Address and search bar https://…" was no address
         if depth < max_depth:
             try:
                 for child in ctrl.GetChildren():

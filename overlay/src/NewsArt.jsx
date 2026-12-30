@@ -93,7 +93,16 @@ const Screen = () => (<>
   <text x="60" y="138" fontSize="11.5" fill={INK}>now</text><motion.rect x="110" y="129" height="10" rx="5" fill={SKY} initial={{ width: 0 }} animate={{ width: 60 }} transition={{ duration: 0.44, ease: "linear" }} /><Say x={180} y={138} size={11.5} {...fade(0.5)}>about 6 s, then the text answers</Say>
 </>);
 
-export const SCENES = { route: Route, book: Book, traffic: Traffic, direct: Direct, line: Line, pill: Pill, deadline: Deadline, screen: Screen };
+// D97: notes come in, the shared words join them, the ones a question needs light up.
+const DOTS = [[150, 44, SKY], [96, 96, SKY], [214, 122, AMB], [382, 42, EME], [470, 74, EME], [420, 132, ROSE], [186, 78, SKY], [520, 122, ROSE]];
+const Brain = () => (<>
+  {DOTS.map(([x, y, c], i) => <motion.line key={i} x1={290} y1={86} x2={x} y2={y} stroke={c} strokeOpacity="0.35" strokeWidth="1.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={go(0.1 + i * 0.06, 0.4)} />)}
+  {[[0, 3], [2, 5], [1, 2]].map(([a, b], i) => <motion.path key={i} d={`M${DOTS[a][0]} ${DOTS[a][1]}L${DOTS[b][0]} ${DOTS[b][1]}`} stroke={i ? LINE : "#e0f2fe"} strokeWidth={i ? 1.5 : 2.5} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={go(1 + i * 0.12, 0.5)} />)}
+  {DOTS.map(([x, y, c], i) => <motion.circle key={i} cx={x} cy={y} fill={c} initial={{ r: 0 }} animate={{ r: i === 0 || i === 3 ? 9 : 6 }} transition={go(0.15 + i * 0.06, 0.35)} />)}
+  <circle cx="290" cy="86" r="20" fill={INK} /><text x="290" y="90.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#111827">You</text>
+</>);
+
+export const SCENES = { brain: Brain, route: Route, book: Book, traffic: Traffic, direct: Direct, line: Line, pill: Pill, deadline: Deadline, screen: Screen };
 
 export default function Stage({ art, still }) {
   const Scene = SCENES[art];

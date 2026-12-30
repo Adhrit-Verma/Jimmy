@@ -124,12 +124,12 @@ function drawLabels(ctx, spots, w, h, busy) {
   }
 }
 
-/** pins: [{key, lon, lat, label, n?, tone: "stop"|"me"|"place", on?}]; line: [[lon, lat]…]. ref: fit(points), look(lon, lat, z). */
-const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, inset = 0, onPin }, ref) {
+/** pins: [{key, lon, lat, label, n?, tone: "stop"|"me"|"place", on?}]; line: [[lon, lat]…]; ends: true, dots from the road to the first and last pin. ref: fit(points), look(lon, lat, z). */
+const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, ends = false, inset = 0, onPin }, ref) {
   const box = useRef(null), canvas = useRef(null), layer = useRef(null);
   const st = useRef({ x: 0.7155, y: 0.4567, z: 4.3, painted: null, w: 0, h: 0 });     // the middle of the view, 0..1
   const props = useRef({});
-  props.current = { pins, line, inset };
+  props.current = { pins, line, ends, inset };
   const m = useRef(null);
 
   if (!m.current) {
@@ -199,12 +199,17 @@ const MapCanvas = forwardRef(function MapCanvas({ pins = [], line = null, inset 
           }
         }
       }
-      const { line: way, pins: ps } = props.current;
+      const { line: way, pins: ps, ends: door } = props.current;
       if (way?.length > 1) {
         const path = new Path2D();
         way.forEach(([lon, lat], i) => { const [x, y] = toXY(lon, lat); if (i) path.lineTo(X(x), Y(y)); else path.moveTo(X(x), Y(y)); });
         ctx.lineCap = ctx.lineJoin = "round";
         for (const [c2, w2] of [["rgba(56,189,248,0.16)", 13], ["#0b1a26", 7.5], ["#38bdf8", 4.2]]) { ctx.strokeStyle = c2; ctx.lineWidth = w2; ctx.stroke(path); }
+        if (door && ps.length > 1) {                                   // D97: from the nearest street to the door, on foot
+          const feet = new Path2D();
+          for (const [p, q] of [[ps[0], way[0]], [ps.at(-1), way.at(-1)]]) { const a = toXY(p.lon, p.lat), b = toXY(...q); feet.moveTo(X(a[0]), Y(a[1])); feet.lineTo(X(b[0]), Y(b[1])); }
+          ctx.setLineDash([0.1, 7]); ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 3.4; ctx.stroke(feet); ctx.setLineDash([]);
+        }
       }
       drawLabels(ctx, spots, W, H, ps.map((p) => { const [x, y] = toXY(p.lon, p.lat); return [X(x) - 15, Y(y) - 15, X(x) + 15, Y(y) + 15]; }));
       s.painted = { x: s.x, y: s.y, z: s.z };

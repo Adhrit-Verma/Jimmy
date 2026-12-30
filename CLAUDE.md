@@ -47,7 +47,7 @@ evidence panel and a spoken answer, with no typing needed. Stage 3 (trigger gate
 list, blind-judged (D19–D22). Stage 4 is the Electron overlay (D23). Stage 5 is hybrid
 keyword + meaning recall and a timeline window (D24). Remaining work lives in
 `SCOPE.md` → Possible future changes. **D92: direct tools (close, volume, player,
-files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line. D96 (2.9.1): the context a request brings with it, the second brain, places by the user's words, results on the pill.** The Jimmy core
+files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line. D96 (2.9.1): the context a request brings with it, the second brain, places by the user's words, results on the pill. D97 (2.10.0): exact points through Google Maps in the user's browser, the second brain drawn in the Memory tab.** The Jimmy core
 (the one LLM client, memory, the plugin seam) lives in `jimmy/`, and the ambient
 layer is its first plugin (D14, D16). See `TIMELINE.md`.
 
@@ -148,6 +148,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage31.py  # 5 checks: D88 the model pool, plain Spotify and window requests
 .\.venv\Scripts\python.exe tests\test_stage32.py  # 18 checks: D92 direct tools, D93 traffic, the map on mocks, never pays, deadlines, readable lines, pointing
 .\.venv\Scripts\python.exe tests\test_stage33.py  # 11 checks: D96 the loop guard, context, the second brain, places by your words, traffic page, quiet pill, crash log
+.\.venv\Scripts\python.exe tests\test_stage34.py  # 6 checks: D97 a place looked up, Google's address, the address bar, the road's end, the brain map
 .\.venv\Scripts\python.exe -u tests\eval_maps.py  # D96, live: 26 famous places as people say them (~1 min)
 .\.venv\Scripts\python.exe -u tests\eval_picks.py # D92, live: 26 requests, which tool first (~1 min; most need no model)
 .\node_modules\electron\dist\electron.exe . --demo --timeline --map[=directions|find_place|plan_trip] | --find --snapshot x.png   # D92 on invented data
@@ -251,6 +252,7 @@ harmless noise from OpenCV 5's new DNN graph engine; filter it, don't chase it.
 | `jimmy/maps.py` | D92: the map services (places, routes, sights, weather, booking links; a backup each), home and trips encrypted in `trips.bin`. The only other HTTP user beside `llm.py` and `tts.py`. |
 | `overlay/src/NewsArt.jsx` | D93: the scenes What's new plays; an item in `whatsnew.json` names one with `art`. |
 | `jimmy/brain.py` | D96: the second brain: which kept notes a request needs (rare words, sound, one step along what they share), and `teach` for the user's own words. No model, no new store. |
+| `overlay/src/Brain.jsx`, `tests/test_stage34.py` | D97: the brain map (`brain.graph`; laid out once, SVG), and its checks. `tests/eval/demo_brain.json` is the demo's invented data. |
 | `jimmy/overture.py` | D96: places by name and sound from Overture's public PMTiles file; the bytes come from `maps._bytes`. |
 | `tests/test_stage33.py`, `tests/eval_maps.py`, `tests/said.py` | D96 checks, offline and live; `said.log` collects what Jimmy said *or* showed. |
 | `ambient/atlas.py` | D92: what the agent and the Map tab ask of the map, and the sentences about it, written in code. |
@@ -716,6 +718,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **TomTom's key is in the address** (D93): never print a request or an httpx error from `maps.py`; `traffic()` returns None instead.
 - **A quiet result isn't spoken** (D96): it's a `toast` on the pill, a question a `confirm`. Tests collect both with `tests/said.py`; `answer_start` only for long text, cards and choices.
 - **`maps.position()` is this PC's real place** (D96): every map test sets `maps.position = lambda: None`. Never put a real address, home or request of the user's in a test or a live eval.
+- **A test that hands in a clean value can't find a dirty source** (D97): Chrome's address box came back as "Address and search bar https://…" for months. Try UI Automation reads once on a real window.
+- **`Atlas.page` is `bus.page_live`** (D97: read this moment, whole); `page_url` is the last capture's, cut and up to a tick old.
 - **Context blocks go after `<screen>`** (D96), and `<clipboard>` only when the request mentions copying: it goes to the model that answers.
 - **Take only matches scored ≥ `maps.GOOD`** (D96); anything lower is offered by name. The first word must match: Jal Mahal isn't "Hava Mahal".
 - **Never `console.log` unguarded in a crash handler** (D96): a closed pipe looped to a 660 MB crash.log.

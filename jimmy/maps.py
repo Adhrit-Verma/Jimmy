@@ -43,6 +43,14 @@ class MapError(Exception):
     """In words for the user."""
 
 
+class NotFound(MapError):
+    """The open maps don't have it. `q`: the words, for one look on Google Maps (D97)."""
+
+    def __init__(self, said: str, q: str):
+        super().__init__(said)
+        self.q = q
+
+
 _http: httpx.Client | None = None
 _lock, _last, _down, _cache = threading.Lock(), {}, {}, OrderedDict()
 
@@ -53,6 +61,7 @@ def client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
         _http = httpx.Client(transport=transport, timeout=httpx.Timeout(14, connect=5), follow_redirects=True,
                              headers={"User-Agent": "Jimmy-desktop-assistant/2.9 (open source; only on a user's request)"})
         _cache.clear()
+        _exact.clear()
         _down.clear()
         overture.reset()
     return _http
@@ -349,11 +358,13 @@ def matches(text: str, near: dict | None = None, area: bool = False) -> list[dic
         raise MapError(f"I don't know where your {w} is yet. Say \u201cmy {w} is \u2026\u201d, or open it in Google Maps and say \u201cthis is my {w}\u201d.")
     if p := point_in(q) or from_link(q) or plus_code(q, near):
         return [p]
+    if p := _exact.get(q.lower()):
+        return [p]
     got = find(q, near, area)
     if good := [r for r in got if r["score"] >= GOOD]:
-        return good
+        return [{**r, "asked": q} if r.get("left_out") else r for r in good]
     close = list(dict.fromkeys(r["name"] + (f" ({r['label'].split(',')[0]})" if r.get("label") else "") for r in got if r["score"] >= 0.45))[:3]
-    raise MapError(f"I couldn't find {q[:80]} on the map." + (f" The closest I have: {'; '.join(close)}." if close else ""))
+    raise NotFound(f"I couldn't find {q[:80]} on the map." + (f" The closest I have: {'; '.join(close)}." if close else ""), q)
 
 
 def search(q: str, near: dict | None = None, most: int = 6, area: bool = False) -> list[dict]:
@@ -747,6 +758,22 @@ def read_google(text: str) -> dict | None:
         if best is None or row["min"] < best["min"]:
             best = row
     return best
+
+
+_exact: dict[str, dict] = {}                          # words -> the point Google Maps gave for them, this session
+
+
+def learn_exact(q: str, url: str) -> dict | None:
+    """The one place a Google Maps page is about, from its own address: its door, not the middle of the view.
+    None while it's loading and for a list of results. Kept for `q`, so the tools find it (D97)."""
+    m = re.search(r"/maps/place/([^/@?]+)/.*?!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)", url or "")
+    if not m:
+        return None
+    parts = [x.strip() for x in unquote_plus(m[1]).split(",") if x.strip()]
+    n = 1 if len(parts) < 2 or re.search(r"[^\W\d]{3}", parts[0]) else 2                  # "12, Some Road", not "12"
+    _exact[q.lower()] = p = {"name": ", ".join(parts[:n])[:80], "label": ", ".join(parts[n:n + 2]), "lat": float(m[2]), "lon": float(m[3]),
+                             "kind": "place", "score": 1.0}
+    return p
 
 
 def google_search(q: str) -> str:

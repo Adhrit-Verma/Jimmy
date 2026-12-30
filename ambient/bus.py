@@ -355,6 +355,18 @@ class ContextBus:
         if (p.get("contact") and self._eyes_on()) or self._asker.awaiting():
             self._api.publish({"type": "hearing"})
 
+    def _recall(self, mem, q: str) -> list[str]:
+        """The notes this request brings with it (D96); the Memory tab lights them up (D97)."""
+        from jimmy import brain, maps, wiki
+        self._recalled = brain.recall(q, brain.notes(mem, maps.own_places(), "\n".join(pg["body"] for pg in wiki.pages())))
+        if self._recalled and self._api:
+            self._api.publish({"type": "memory_changed"})
+        return self._recalled
+
+    def _memory_view(self, mem) -> dict:
+        from jimmy import brain, maps, wiki
+        return {**memory_lists(mem), "brain": brain.graph(mem, maps.own_places(), wiki.pages(), getattr(self, "_recalled", ()))}
+
     def _edit_memory(self, mem, b: dict) -> None:
         """The Memory tab's add / edit / done / delete (D41). The page sends what you typed."""
         op, kind, text = b.get("op"), b.get("kind"), " ".join(str(b.get("text") or "").split())
@@ -709,6 +721,15 @@ class ContextBus:
         """The address of the web page in front, as captured; "" for an excluded window or no page."""
         now = self.screen_now()
         return str((now or {}).get("frame", {}).get("url") or "")
+
+    def page_live(self) -> str:
+        """The web address in front this moment, whole: a map page's holds the place's exact point (D97)."""
+        aw = self.agent_aw()
+        if not aw.hwnd or self.exclusions.check(app=aw.app, title=aw.title):
+            return ""
+        import uiautomation as auto
+        with auto.UIAutomationInitializerInThread():
+            return screen.clean_url(screen.window_text(aw.hwnd).url, 2000) or ""
 
     def _page_words(self) -> str:
         """The page in front and its buttons' names: Google Maps puts its times in those (D96)."""
@@ -1640,7 +1661,7 @@ class ContextBus:
             self._set_voice()
         from .atlas import Atlas
         self.atlas = Atlas(lambda: self._api.publish({"type": "open_view", "view": "map"}), self.open_url,     # D92, D96
-                           screen.clipboard_text, self.page_url, self._page_words)
+                           screen.clipboard_text, self.page_live, self._page_words)
         self._api = OverlayAPI({"get_map": self.atlas.get, "get_map_do": self.atlas.do, "post_settings_map": self.atlas.change,
                                 "state": self.overlay_state, "curtain_media": lambda: self._curtain_media, "pause": self.pause,
                                 "resume": self.resume, "dismiss": self.dismiss,   # (minutes|by): api.py names the source
@@ -1656,7 +1677,7 @@ class ContextBus:
                                 "post_accept": lambda b: self._api.publish(
                                     {"type": "toast", "text": self._asker.accept(), "icon": "yes"}),
                                 # D41: the Memory tab: reminders, goals, memories, editable
-                                "get_memory": lambda p: memory_lists(mem),
+                                "get_memory": lambda p: self._memory_view(mem),
                                 # D60: Settings -> Storage & performance
                                 "get_storage": lambda p: self._storage_view(),
                                 "post_settings": lambda b: self._change_settings(b),
@@ -1719,8 +1740,7 @@ class ContextBus:
                                      "closing": self.closing, "desk": self.desk,                    # D92
                                      # D96: what a request may point at, and the bin
                                      "clipboard": screen.clipboard_text, "page": self.page_url,
-                                     "recall": lambda q: brain.recall(q, brain.notes(mem, maps.own_places(), "\n".join(
-                                         pg["body"] for pg in wiki.pages()))),
+                                     "recall": lambda q: self._recall(mem, q),
                                      "learn": lambda words, means: brain.teach(mem, words, means),
                                      "bin_size": desk.bin_size, "empty_bin": desk.empty_bin,
                                      "perform_target": self.agent_perform,                 # D78: arrive, then press or type

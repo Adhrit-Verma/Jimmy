@@ -477,4 +477,6 @@ one-click download and anonymous visit counts in the Worker.
 **2026-12-30 (D96):** 2.9.1: context and the second brain, places by the user's own words, traffic through Google Maps, results and
 questions on the pill. 35 of 35 suites; live scores in D96.
 
+**2026-12-30 (D97):** 2.10.0: the second brain as a map, exact points through Google Maps, the walk from the street to the door.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

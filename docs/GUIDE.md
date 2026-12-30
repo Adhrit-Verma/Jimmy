@@ -157,7 +157,7 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
 <tr>
   <td><b>Your lists</b></td>
   <td><i>"show me my reminders"</i> · <i>"move the railway reminder to 10 tomorrow"</i> · <i>"my new goal is to learn AWS"</i> · <i>"mark the essay done"</i> · <i>"remember my standup moved to 11"</i> · <i>"what do you know about me?"</i></td>
-  <td>Reminders, goals and the things you told it, read and changed by voice. The <b>Memory</b> tab (timeline window, key 4) lists them to edit, tick off, select and delete, plus <b>your wiki</b>: what Jimmy knows about you (projects, people, habits), which you confirm or delete.</td>
+  <td>Reminders, goals and the things you told it, read and changed by voice. The <b>Memory</b> tab (timeline window, key 4) lists them to edit, tick off, select and delete, plus <b>your wiki</b>: what Jimmy knows about you (projects, people, habits), which you confirm or delete. At the top is a <b>map of its second brain</b> (<i>"show me your brain"</i>): the notes your last request used are lit; point at one to read it and see why it's linked.</td>
 </tr>
 <tr>
   <td><b>Hands</b></td>
@@ -182,7 +182,7 @@ says so; *"Jimmy, I'm not on a call"* if you aren't.
 <tr>
   <td><b>Places and trips</b></td>
   <td><i>"my home is in Indiranagar, Bengaluru"</i> · <i>"how far is the airport?"</i> · <i>"how's the traffic to the office?"</i> · <i>"find a pharmacy near me"</i> · <i>"plan 2 days in Jaipur, I like history"</i> · <i>"will it rain tomorrow?"</i></td>
-  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them. "With traffic" opens Google Maps in your browser and reads you its time; with your own free TomTom key (Settings → <b>Map</b>) no browser is needed. Save more places the same way: <i>"my gym is in Bani Park, Jaipur"</i>, <i>"use the address I copied as my office"</i>, <i>"this is my college"</i> with it open in Google Maps.</td>
+  <td>Answered aloud and drawn on Jimmy's own <b>Map</b>: the way with its turns, or a trip day by day with times, weather and distances. Trips are kept until you delete them. "With traffic" opens Google Maps in your browser and reads you its time; with your own free TomTom key (Settings → <b>Map</b>) no browser is needed. Save more places the same way: <i>"my gym is in Bani Park, Jaipur"</i>, <i>"use the address I copied as my office"</i>, <i>"this is my college"</i> with it open in Google Maps. A place Jimmy's own map doesn't have opens in Google Maps in your browser, and Jimmy takes its exact point from there; if there are several, open the right one and say <i>"take me to this place"</i>.</td>
 </tr>
 <tr>
   <td><b>Booking</b></td>

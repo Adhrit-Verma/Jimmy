@@ -3637,3 +3637,22 @@ no one will make an account for traffic.
 
 **Measured (Gemini 3.5 Flash-Lite, live):** tool picks 23 of 26 (two tool descriptions made clearer after that: two of the three misses
 then right, the third looks at the window list first); whole tasks 8 of 8 in 68 s; the map 25 of 26 in about 50 s.
+
+---
+
+## D97 — The exact spot, and the second brain drawn (2026-12-30, 2.10.0)
+
+**The owner's words:** "Jimmy can do a background search … to some site which would hold exact longitude and latitude of the location, and then … create a path from the
+closest street from the OpenStreetMap"; and "can't we create a 2D map of its brain".
+
+- **The exact point comes from Google Maps' own address.** When the open maps lack a place, or have only its area, Jimmy opens the search in the
+  user's browser and reads the pin from the page's address (`!3d…!4d…`, never `@`, the middle of the view). About 6 s with a cold browser. The way is still OSRM's on
+  OpenStreetMap, which starts and ends at the nearest street by itself; the map now draws the rest in dots and says it when it's 150 m or more.
+- **Not in the background.** Reading Google from hidden code is against its terms and ends in bot checks. A list of results is the user's to pick from: never guessed.
+  A page that was already open is never taken for the answer. Google also swaps in something near an unknown name without saying so (seen live): Jimmy names the swap, and
+  never keeps it as your home. The first such question in a city took 29 s with a cold browser, 7 of them reading Overture's file (once per city).
+- **Found on the way:** Chrome and Edge name their address box, and the name was read as part of the address, so no page address was ever kept from
+  them: "this place" and "Open page" found nothing. It passed every test because the tests handed in clean addresses. Fixed where it's read.
+- **The brain map draws the real thing:** `brain.graph` uses the links `recall` walks, and the dots that light up are the lines the last request was given. So a wrong answer can be
+  looked at. Making it visible showed two bad links at once ("km" and "come" sound alike; "without" is no name): links now need the same word. Plain SVG, no library.
+- **Rejected:** Wikipedia and Wikidata for famous places, for now: their policy asks every app for a contact address in each request, which is the owner's to give.

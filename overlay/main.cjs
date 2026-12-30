@@ -478,7 +478,8 @@ function demoGet(route, params) {
     webcam: true, camera_mode: "idle", curtain_after_s: 300, local_ai: false, auto_update: true, gpu_release_away_s: 600,
       provider: "gemini", voice: "elevenlabs", eleven_voice: "j", eleven_voice_name: "Jimmy" } };
   if (route === "memory") return { reminders: [{ id: 1, text: "Call the bank", due_ts: at(17, 0) }], goals: [{ id: 1, text: "Ship 1.0.7", state: "open" }],
-    memories: [{ id: 1, text: "Standup is at 10:30" }], wiki: [] };
+    memories: [{ id: 1, text: "Standup is at 10:30" }], wiki: [],
+    brain: JSON.parse(fs.readFileSync(path.join(__dirname, "..", "tests", "eval", "demo_brain.json"), "utf8")) };
   return null;
 }
 

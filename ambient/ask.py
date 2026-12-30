@@ -191,7 +191,7 @@ _CMD = (
                               r"\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\W*$|"
                               r"^(?:turn|switch)\s+(?:the\s+|my\s+|your\s+)?(?:camera|webcam)\s+(?:off|on)\W*$", re.I)),
     ("open",re.compile(r"^(?:please\s+)?(?:open|show|launch|bring up|navigate to|go to|switch to|take me to)"
-                        r"(?: me)?(?: my| the| your)?\s+(timelines?|insights|dashboard|stats|day map|maps?|memory|memories|"
+                        r"(?: me)?(?: my| the| your)?\s+(timelines?|insights|dashboard|stats|day map|maps?|(?:second )?brain(?: map)?|memory|memories|"
                         r"reminders? (?:list|page|window)|goals?(?: list)?)(?:\s+(?:tab|window|page))?\W*$", re.I)),
     ("pause", re.compile(r"^(?:please\s+)?(?:pause|stop (?:listening|recording|capturing|watching)|go private)"
                          r"(?:\s+(?:for\s+)?(\d+|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half an?)"
@@ -1426,7 +1426,7 @@ class Asker:
             low = arg.lower()
             # D41: "timelines" opened insights; reminders, goals and memories have a tab.
             view = ("timeline" if low.startswith("timeline") else
-                    "memory" if re.match(r"memor|remind|goal", low) else "map" if re.match(r"maps?$", low) else "insights")
+                    "memory" if re.search(r"^memor|^remind|^goal|brain", low) else "map" if re.match(r"maps?$", low) else "insights")
             ev = {"type": "open_view", "view": view}
             if view == "timeline" and self.last_evidence:          # where we were just talking about
                 ev["ts"] = self.last_evidence[min(self.shown, len(self.last_evidence) - 1)]["ts"]

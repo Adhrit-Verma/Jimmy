@@ -195,7 +195,7 @@ export default function Atlas() {
       const me = view.origin && view.title !== "Home" ? [{ key: "me", lon: view.origin.lon, lat: view.origin.lat, label: view.origin.name, tone: "me" }] : [];
       return { pins: [...me, ...near], line: null, frame: [...me, ...near.filter((_, i) => view.places[i].km <= Math.max(5, view.places[0].km * 3))] };
     }
-    if (view.kind === "route") return { line: view.route.line, frame: view.route.line,
+    if (view.kind === "route") return { line: view.route.line, frame: [view.from, ...view.route.line, view.to],
       pins: [{ key: "a", ...view.from, label: view.from.name, tone: "me" }, { key: "b", ...view.to, label: view.to.name, n: "", tone: "end" }] };
     const d = view.days[day] || view.days[0], stops = d.stops.filter((s) => s.lat);
     return { line: d.line, frame: [...stops, ...(d.line || [])], pins: stops.map((s, i) => ({ key: s.name, lon: s.lon, lat: s.lat, label: s.name, n: i + 1, tone: "stop", on: on === i })) };
@@ -206,7 +206,7 @@ export default function Atlas() {
   const title = view?.kind === "route" ? view.title : view?.title;
   return (
     <section className="relative min-w-0 flex-1 overflow-hidden" aria-label="Map">
-      <MapCanvas ref={map} pins={pins} line={line} inset={PANEL + 24} onPin={(p) => { const i = pins.filter((x) => x.tone !== "me").indexOf(p); if (i >= 0 && view.kind !== "route") setOn(i); }} />
+      <MapCanvas ref={map} pins={pins} line={line} ends={view?.kind === "route"} inset={PANEL + 24} onPin={(p) => { const i = pins.filter((x) => x.tone !== "me").indexOf(p); if (i >= 0 && view.kind !== "route") setOn(i); }} />
 
       <div data-scroll="map" className="glass absolute bottom-3 left-3 top-3 flex flex-col overflow-y-auto rounded-2xl [scrollbar-width:thin]" style={{ width: PANEL, background: "#0d0d10" }}>
         <form onSubmit={submit} className="shrink-0 p-3">

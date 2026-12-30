@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Hero } from "./Page.jsx";
+import BrainMap from "./Brain.jsx";
 import { Bell, BookOpen, Brain, Check, ChevronRight, Pencil, Plus, RotateCcw, Target, Trash2, X } from "lucide-react";
 
 // D41: what Jimmy keeps for you, editable: reminders, goals, and things you asked it
@@ -170,6 +171,7 @@ export default function Memory() {
         {next ? <>Next, I&rsquo;ll remind you to <b>{next.text.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</b>, {when(next.due_ts)}.</>
           : data.memories.length || data.goals.length ? <>I&rsquo;m keeping <b>{data.goals.length + data.memories.length} {data.goals.length + data.memories.length === 1 ? "thing" : "things"}</b> for you.</>
             : <>Tell me what to <b>remember</b>.</>}</Hero>
+      {data.brain?.nodes.length > 0 && <BrainMap data={data.brain} />}
       <div className="grid grid-cols-2 items-start gap-4">
       <div className="flex min-w-0 flex-col gap-4">
       <Section icon={Bell} title="Reminders" kind="reminder" items={data.reminders} sel={sel} toggle={toggle} op={op}

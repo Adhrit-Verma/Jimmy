@@ -1,0 +1,310 @@
+{
+"nodes": [
+{
+"kind": "fact",
+"name": "Asha is my sister, she lives in Testville",
+"text": "Asha is my sister, she lives in Testville",
+"used": true
+},
+{
+"kind": "fact",
+"name": "Asha's birthday is on 4 March",
+"text": "Asha's birthday is on 4 March",
+"used": true
+},
+{
+"kind": "fact",
+"name": "I take the 8:15 train to the studio",
+"text": "I take the 8:15 train to the studio",
+"used": false
+},
+{
+"kind": "fact",
+"name": "The dentist is Dr Rao, near the station",
+"text": "The dentist is Dr Rao, near the station",
+"used": false
+},
+{
+"kind": "fact",
+"name": "I like filter coffee without sugar",
+"text": "I like filter coffee without sugar",
+"used": false
+},
+{
+"kind": "fact",
+"name": "Field biology notebooks are due on Fridays",
+"text": "Field biology notebooks are due on Fridays",
+"used": false
+},
+{
+"kind": "fact",
+"name": "The spring trip leaves from the north gate",
+"text": "The spring trip leaves from the north gate",
+"used": false
+},
+{
+"kind": "fact",
+"name": "Standup is at 10:30",
+"text": "Standup is at 10:30",
+"used": false
+},
+{
+"kind": "word",
+"name": "the studio",
+"text": "“the studio” means my office on Hill Road.",
+"used": false
+},
+{
+"kind": "word",
+"name": "the usual",
+"text": "“the usual” means filter coffee and a dosa.",
+"used": false
+},
+{
+"kind": "goal",
+"name": "Finish the field biology portfolio",
+"text": "Finish the field biology portfolio",
+"used": false
+},
+{
+"kind": "goal",
+"name": "Run 5 km without stopping",
+"text": "Run 5 km without stopping",
+"used": false
+},
+{
+"kind": "reminder",
+"name": "Call the dentist",
+"text": "Call the dentist",
+"used": false
+},
+{
+"kind": "reminder",
+"name": "Buy a birthday present for Asha",
+"text": "Buy a birthday present for Asha",
+"used": false
+},
+{
+"kind": "place",
+"name": "home",
+"text": "The user's home is Hill View, Testville (on the map).",
+"used": true
+},
+{
+"kind": "place",
+"name": "office",
+"text": "The user's office is Hill Road 12, Testville (on the map).",
+"used": true
+},
+{
+"kind": "place",
+"name": "gym",
+"text": "The user's gym is Iron Barn, Station Road (on the map).",
+"used": false
+},
+{
+"kind": "project",
+"name": "Pond life survey",
+"text": "Pond life survey. field biology, chapter four\n- counts insects at the north gate pond",
+"used": false
+},
+{
+"kind": "project",
+"name": "Portfolio site",
+"text": "Portfolio site. a page for each project\n- pond survey comes first",
+"used": false
+},
+{
+"kind": "person",
+"name": "Asha",
+"text": "Asha. sister\n- visits in March",
+"used": false
+},
+{
+"kind": "interest",
+"name": "Running",
+"text": "Running. mornings, 5 km\n- plans a race in spring",
+"used": false
+},
+{
+"kind": "interest",
+"name": "Coffee",
+"text": "Coffee. filter coffee\n- tries a new cafe each month",
+"used": false
+}
+],
+"links": [
+[
+8,
+15,
+[
+"office",
+"hill",
+"road"
+]
+],
+[
+6,
+17,
+[
+"north",
+"gate"
+]
+],
+[
+17,
+18,
+[
+"pond",
+"survey"
+]
+],
+[
+4,
+9,
+[
+"filter",
+"coffee"
+]
+],
+[
+4,
+21,
+[
+"coffee",
+"filter"
+]
+],
+[
+5,
+10,
+[
+"field",
+"biology"
+]
+],
+[
+5,
+17,
+[
+"field",
+"biology"
+]
+],
+[
+9,
+21,
+[
+"coffee",
+"filter"
+]
+],
+[
+10,
+17,
+[
+"field",
+"biology"
+]
+],
+[
+14,
+15,
+[
+"hill",
+"testville"
+]
+],
+[
+0,
+19,
+[
+"sister"
+]
+],
+[
+1,
+13,
+[
+"birthday"
+]
+],
+[
+1,
+19,
+[
+"march"
+]
+],
+[
+2,
+8,
+[
+"studio"
+]
+],
+[
+3,
+12,
+[
+"dentist"
+]
+],
+[
+3,
+16,
+[
+"station"
+]
+],
+[
+6,
+20,
+[
+"spring"
+]
+],
+[
+10,
+18,
+[
+"portfolio"
+]
+],
+[
+0,
+14,
+[
+"testville"
+]
+],
+[
+0,
+15,
+[
+"testville"
+]
+],
+[
+8,
+14,
+[
+"hill"
+]
+],
+[
+8,
+16,
+[
+"road"
+]
+],
+[
+15,
+16,
+[
+"road"
+]
+]
+]
+}
