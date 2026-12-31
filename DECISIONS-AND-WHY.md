@@ -3679,3 +3679,16 @@ timer goes out, it remains paused"; and "remove Hindi for now … make it work f
 - **Small ones:** nobody told the overlay a pause had run out; "close the Claude" matched "close the <anything>" of Jimmy's own panel; two-word orders were dropped after an answer.
 - **Not done: hearing in the cloud.** Groq's free plan allows 100 requests a day for each user's own key, and the sound would leave the PC. The owner chose local models.
 - **Not known:** all numbers are from synthetic voices.
+
+---
+
+## D99 — The new film on the website, one per kind of device (2026-12-31)
+
+**The owner's words:** the 16:9 film "for PCs and vertical version for other iPads, tabs and phones".
+
+- "Say it. It's done." (91 s) replaces the 66 s film at `/video/film.mp4`; the 9:16 cut is `/video/film-tall.mp4`. The old one is in git history.
+- **The pointer decides, not the width:** `(pointer: coarse)` is true on phones and tablets, also an iPad held sideways, which is as wide as a laptop and calls itself a Mac. A laptop
+  with a touch screen still has a mouse first, so it gets the wide film.
+- It plays in a full-window `<dialog>` with the browser's own controls, and nothing downloads before the click. Without JavaScript the link opens the wide file.
+- `/#film` opens it directly, so the README's link picks the right one too.
+- **Known risk:** "Fendi 2" is a commercial song. Its owners could ask for the film to be taken down.

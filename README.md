@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/Adhrit-Verma/Jimmy/releases/latest/download/Jimmy-Setup.exe"><img src="docs/img/readme-download.svg" height="46" alt="Download for Windows"></a><br>
-  <a href="https://jimmy-r80u.onrender.com"><b>Try it on the website</b></a> &nbsp;·&nbsp; <a href="https://jimmy-r80u.onrender.com/video/film.mp4"><b>Watch the film, 66 s</b></a>
+  <a href="https://jimmy-r80u.onrender.com"><b>Try it on the website</b></a> &nbsp;·&nbsp; <a href="https://jimmy-r80u.onrender.com/#film"><b>Watch the film, 91 s</b></a>
 </p>
 
 <p align="center">
