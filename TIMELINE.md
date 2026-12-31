@@ -479,4 +479,7 @@ questions on the pill. 35 of 35 suites; live scores in D96.
 
 **2026-12-30 (D97):** 2.10.0: the second brain as a map, exact points through Google Maps, the walk from the street to the door.
 
+**2026-12-31 (D98):** 2.11.0: hearing. Never deaf on a private page, pauses that end, misheard orders put right against the
+open apps, English only, Whisper large-v3 to choose. 37 of 37 suites.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

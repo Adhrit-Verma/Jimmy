@@ -50,7 +50,7 @@ from .redact import is_own_window
 _WAKE = re.compile(r"^\W*((?:\S+\s+){0,3}?)"
                    r"((?:jimmy'?s|jimmy|jimmie|jimi|jimmi|jimy|gimmy|jemmy|chime|timmy|jim|jamie|gym)\b|जिमी|जिम्मी|जीमी|جمی|جیمی|جمّی)"
                    r"\W*(.*)$", re.I | re.S)
-_HEARD_VERB = re.compile(r"^(open|close|show|search|pause|start|play|remind|remember|scroll|resume|cancel)(?:e?s|e?d)\b", re.I)
+_HEARD_VERB = re.compile(r"^(open|close|show|search|pause|start|play|remind|remember|scroll|resume|cancel|lift|turn|mute|minimize|maximize)(?:e?s|e?d)\b", re.I)
 _FILLER = {"hey", "hi", "hello", "ok", "okay", "yo", "so", "um", "uh", "oh", "and", "wait", "listen",
            "one", "second", "sec", "हे", "ہے"}
 # "जिमी को टेस्ट कर रहा था" is about Jimmy, not to him: a postposition right after the name.
@@ -58,6 +58,9 @@ _ABOUT = {"को", "का", "की", "के", "ने", "से", "में
 _ASKS = re.compile(r"^(?:what|who|whom|when|where|why|how|which|can|could|would|will|do|does|did|is|are|"
                    r"show|open|tell|find|search|remind|set|turn|scroll|close|pause|resume|lift|go|take|"
                    r"help|give|read|copy|draft|start|stop)\b", re.I)
+# D98: two words that are an order: a verb and the thing. Two seconds after "Closed Claude." it was ignored.
+_DO_IT = re.compile(r"^(?:open|close|quit|show|find|search|play|pause|skip|mute|unmute|minimi[sz]e|maximi[sz]e|launch|start|stop|"
+                    r"copy|call|cancel|delete)\s+(?!(?:it|that|this|by|to|up|down|on|off|with|there|now|again)\b)[\w.+-]{2,}\W*$", re.I)
 # D39: the end of a conversation, or just an acknowledgement: not a question.
 _CLOSER = re.compile(r"^(?:(?:ok(?:ay)?|alright|all right|fine|cool|great|nice|perfect|good|hmm+|haan|han|accha|"
                      r"achha|theek hai|thik hai|got it|thanks?|thank you|thank you so much|that'?s (?:all|it|enough)|"
@@ -77,7 +80,7 @@ def for_jimmy(text: str) -> bool:
     if command(t) or nav(t):
         return True
     if len(t.split()) < 3:
-        return False                            # "Really?", "is it?": a reaction, not a request
+        return bool(_DO_IT.match(t))            # "Really?", "is it?": a reaction. "Close Chrome" isn't (D98)
     if t.endswith("?"):
         return True
     if _HINDI.search(t):
@@ -195,7 +198,7 @@ _CMD = (
                         r"reminders? (?:list|page|window)|goals?(?: list)?)(?:\s+(?:tab|window|page))?\W*$", re.I)),
     ("pause", re.compile(r"^(?:please\s+)?(?:pause|stop (?:listening|recording|capturing|watching)|go private)"
                          r"(?:\s+(?:for\s+)?(\d+|an?|one|two|three|four|five|ten|fifteen|twenty|thirty|half an?)"
-                         r"\s*(m|mins?|minutes?|h|hrs?|hours?))?"
+                         r"\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?))?"
                          r"(?P<open>\s+(?:until|till)\s+(?:i\s+(?:resume|(?:say|tell you)(?:\s+(?:so|otherwise|resume))?"
                          r"|come back|return)|i['’]?m\s+back|further notice)|\s+indefinitely)?\W*$", re.I)),
     ("resume", re.compile(r"^(?:please\s+)?(?:resume|unpause|start (?:listening|recording|capturing)(?: again)?)\W*$",
@@ -343,7 +346,9 @@ _NAV = [
     (r"(?:go to the )?(?:start|beginning|first one|the first one)", lambda m: {"action": "edge", "to": "first"}),
     (r"(?:go to the )?(?:end|latest|the last one|most recent)", lambda m: {"action": "edge", "to": "last"}),
     # D42: not "the tab/window/app": that's the browser's or the app's, for the agent.
-    (r"(?:close|hide|dismiss)(?:\s+(?:it|that|this|the (?!tabs?\b|windows?\b|apps?\b|browser\b|chrome\b|ua\b|uae\b)\w+))?"
+    # D98: "close the Claude" closed Jimmy's panel and said "Closed": only things of Jimmy's own count.
+    (r"(?:close|hide|dismiss)(?:\s+(?:it|that|this|the (?:answers?|cards?|panel|pop ?up|map|timeline|insights|memory|settings|status|dock|"
+     r"page|preview|pictures?|images?|photos?|results?|list|table|chart|graph|plan|steps|report|help|menu|message|notification|overlay|box)))?"
      r"|done|go away", lambda m: {"action": "close"}),
     (r"(?:zoom in|bigger|make it bigger|enlarge|show it|open it)", lambda m: {"action": "zoom"}),
     (r"(?:zoom out|smaller|make it smaller)", lambda m: {"action": "unzoom"}),
@@ -536,7 +541,7 @@ def command(text: str) -> tuple[str, object] | None:
             if m["open"]:
                 return kind, -1                 # D82: until you say so
             n = m[1] and (float(m[1]) if m[1].isdigit() else _NUMS.get(m[1].lower(), 1))
-            return kind, (n * (60 if m[2][0].lower() == "h" else 1) if n else None)
+            return kind, (n * {"h": 60, "s": 1 / 60}.get(m[2][0].lower(), 1) if n else None)
         if kind == "volume":
             return kind, _volume_word(t)
         if kind == "click" and re.fullmatch(r"(?:on|the|on the|it|this|that)?", (m[1] or "").strip(), re.I):
@@ -1605,7 +1610,8 @@ class Asker:
             return "I can't do that from here."
         if kind == "pause":
             act["pause"](arg or 120)
-            said = (f"Paused for {insights.dur((arg or 120) * 60_000)}." if (arg or 120) > 0
+            said = (f"Paused for {round(arg * 60)} seconds." if arg and 0 < arg < 1 else
+                    f"Paused for {insights.dur((arg or 120) * 60_000)}." if (arg or 120) > 0
                     else "Paused until you say \u201cJimmy, resume\u201d.")
         elif kind == "resume":
             act["resume"]()

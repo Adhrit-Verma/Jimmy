@@ -47,7 +47,7 @@ evidence panel and a spoken answer, with no typing needed. Stage 3 (trigger gate
 list, blind-judged (D19–D22). Stage 4 is the Electron overlay (D23). Stage 5 is hybrid
 keyword + meaning recall and a timeline window (D24). Remaining work lives in
 `SCOPE.md` → Possible future changes. **D92: direct tools (close, volume, player,
-files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line. D96 (2.9.1): the context a request brings with it, the second brain, places by the user's words, results on the pill. D97 (2.10.0): exact points through Google Maps in the user's browser, the second brain drawn in the Memory tab.** The Jimmy core
+files), Jimmy's own map with places, routes, trips and booking pages, a timeline that points at the line. D96 (2.9.1): the context a request brings with it, the second brain, places by the user's words, results on the pill. D97 (2.10.0): exact points through Google Maps in the user's browser, the second brain drawn in the Memory tab. D98 (2.11.0): hearing: English only, never deaf on a private page, misheard orders put right.** The Jimmy core
 (the one LLM client, memory, the plugin seam) lives in `jimmy/`, and the ambient
 layer is its first plugin (D14, D16). See `TIMELINE.md`.
 
@@ -149,6 +149,7 @@ cd overlay; npm install; npm run build   # once, and after any change under over
 .\.venv\Scripts\python.exe tests\test_stage32.py  # 18 checks: D92 direct tools, D93 traffic, the map on mocks, never pays, deadlines, readable lines, pointing
 .\.venv\Scripts\python.exe tests\test_stage33.py  # 11 checks: D96 the loop guard, context, the second brain, places by your words, traffic page, quiet pill, crash log
 .\.venv\Scripts\python.exe tests\test_stage34.py  # 6 checks: D97 a place looked up, Google's address, the address bar, the road's end, the brain map
+.\.venv\Scripts\python.exe tests\test_stage35.py  # 9 checks: D98 private pages, pauses that end, misheard orders, English only, early decoding
 .\.venv\Scripts\python.exe -u tests\eval_maps.py  # D96, live: 26 famous places as people say them (~1 min)
 .\.venv\Scripts\python.exe -u tests\eval_picks.py # D92, live: 26 requests, which tool first (~1 min; most need no model)
 .\node_modules\electron\dist\electron.exe . --demo --timeline --map[=directions|find_place|plan_trip] | --find --snapshot x.png   # D92 on invented data
@@ -437,9 +438,8 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
   ticks skipped. Replay of 1.18 h real history: 5 candidates → 2 cards (D19).
   **That was with 640 px thumbnails.** At 1280 px (D27) they average ~80–88 KB, so
   ~30–85 MB per active hour, ~90–250 GB a year at 8 h/day (D38).
-- **Whisper is `large-v3-turbo`**, restricted to English and Hindi (D36): ~1 GB VRAM,
-  4 s of audio in 0.6 s. Real Hindi accuracy is unverified (D19). Hindi requests
-  are understood via one model call that also returns the English.
+- **Whisper is `large-v3-turbo`, English only** (D98; D36's Hindi is out for now): ~1 GB VRAM, 0.34 s a short order.
+  `large-v3` (Settings → Hearing): 2.0 GB, 0.65 s, half the word errors. Synthetic voices only.
 - **Ollama 0.32.13 is installed** with qwen2.5:3b / 7b / 14b. **qwen2.5:3b decides
   cards** (D20): ~1 s per question, 3.3 GB VRAM, ~10 s cold load (idle unload
   after ~5 min). 7B was slower and worse; 14B doesn't fit in VRAM. Also pulled (D53):
@@ -723,6 +723,11 @@ Measured on this machine. Trust these numbers; re-measure only if hardware chang
 - **Context blocks go after `<screen>`** (D96), and `<clipboard>` only when the request mentions copying: it goes to the model that answers.
 - **Take only matches scored ≥ `maps.GOOD`** (D96); anything lower is offered by name. The first word must match: Jal Mahal isn't "Hava Mahal".
 - **Never `console.log` unguarded in a crash handler** (D96): a closed pipe looped to a 660 MB crash.log.
+- **A private page never switches the microphone off** (D98): only the name counts there, nothing is stored (`bus._private`). A new
+  use of the mic must check it, as it must check the pause. Its address is read again every 10 s (`_still_private`).
+- **Forbidding tokens in faster-whisper costs 4x** (D98: 11,668 of them, 1.15 s a line): only when a line came back in another script.
+- **A new pattern for Jimmy's own things must name them** (D98): "close the <word>" once swallowed every app.
+- **A new callable or list on `Transcriber` goes in `bus._use_model`'s copy list too** (D98), or switching models loses it.
 - **Free map services go down** (D92, Photon on 2026-12-30): call them through `maps._first`, never `_get` alone.
 - **`desk.find_windows` must not return Jimmy's own windows**, and closing the desktop (Progman) asks to shut the PC down.
 - **AnimatePresence `popLayout` anchors the leaving element left**: in the pill use `anchorX="right"`, or its Quit slides under the mouse.

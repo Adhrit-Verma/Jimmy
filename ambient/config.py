@@ -94,21 +94,17 @@ SEG_MIN_MS = 400             # shorter than this is a cough, not a sentence
 SEG_MIN_VOICED_MS = 160      # D86: ...and this much of it must be speech ("Yes." is ~250 ms)
 SEG_SOFT_MS = 14000          # D86: past this, the next breath (SEG_BREATH_MS) ends the segment
 SEG_BREATH_MS = 250
+PEEK_MAX_MS = 6000           # D98: up to this long, a line is decoded at its first breath; if nothing more came, it's ready
 SEG_MAX_MS = 28000           # force a cut so one monologue cannot grow unbounded (Whisper's window is 30 s)
-# Multilingual (D19): the human speaks English and Hindi/Hinglish near the laptop,
-# and the English-only distil-small.en garbled it. Measured: ~1 GB VRAM, 4 s of
-# English in 0.6 s, English output identical. Hindi comes out in Devanagari.
+# D98 (the owner): English only. Hindi came back in its own script, half right, and a single Hindi word turned
+# the whole line. The model is told "en" and can only write English letters. Measured on 192 synthetic lines:
+# large-v3-turbo 4.3 % word errors, large-v3 1.9 % (offered in Settings: 3.1 GB, 2 GB of GPU memory).
 WHISPER_MODEL = "large-v3-turbo"
-WHISPER_LANGUAGE: str | None = None   # None = detect per segment; "en" to force English
-# D36: the human speaks English and Hindi, nothing else. Detection still runs, but
-# only these can win: a segment detected as anything else (it guessed Urdu, Korean,
-# Danish on 2026-10-02) is decoded again as whichever of these scored higher.
-# Urdu's score counts toward Hindi: spoken, they're one language.
-WHISPER_LANGUAGES: tuple[str, ...] = ("en", "hi")
+WHISPER_LANGUAGE = "en"
 WHISPER_DEVICE = "cuda"
 WHISPER_COMPUTE = "int8"
 WHISPER_BEAM = 5             # D86: was 1 (greedy)
-WHISPER_FALLBACK_MODEL = "small"   # multilingual too
+WHISPER_FALLBACK_MODEL = "small"
 # D45: tell Whisper the names of the open apps (an initial prompt, refreshed each minute):
 # 2026-10-05 heard Chrome as "room"/"Roam"/"Rome" and Claude as "cloud code"/"Plot".
 # A transcript made only of the prompt's own words is dropped (a prompt can be echoed

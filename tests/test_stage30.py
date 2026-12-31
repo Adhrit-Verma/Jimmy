@@ -55,7 +55,7 @@ def test_the_name_counts_by_sound_not_spelling():
     print("ok  D87: the name by its sound; a soft voice counts when it's for Jimmy")
 
 
-def test_jimmys_own_window_doesnt_switch_the_microphone_off():
+def test_no_window_switches_the_microphone_off():
     b = bus.ContextBus.__new__(bus.ContextBus)
     b.paused_until, b._sensitive, b._curtain = 0, False, False
     b._refresh_prompt = b._refresh_curtain = lambda *a, **k: None
@@ -65,14 +65,14 @@ def test_jimmys_own_window_doesnt_switch_the_microphone_off():
     saved = audio.other_app_using_mic
     audio.other_app_using_mic = lambda: False
     try:
-        for own, off in ((True, False), (False, True), (True, False)):
+        for own, off in ((True, False), (False, False), (True, False)):      # D98: a private page neither
             b._own_front = own
             b._tick = lambda: "excluded"
-            assert b.tick() == "excluded" and b._audio.paused.is_set() == off, (own, off)
+            assert b.tick() == "excluded" and b._audio.paused.is_set() == off and b._sensitive is not own, (own, off)
     finally:
         audio.other_app_using_mic = saved
     assert "self._own_front = is_own_window(aw.app, aw.title)" in (ROOT / "ambient/bus.py").read_text(encoding="utf-8")
-    print("ok  D87: with Settings open Jimmy still listens; a bank page still switches the microphone off")
+    print("ok  D87: with Settings or a bank page open the microphone stays on (D98: there, only for the name)")
 
 
 class _Chunk:

@@ -1,5 +1,5 @@
 """D86: how well Jimmy hears, measured. The real chain (48 kHz stereo blocks → 16 kHz → voice detector →
-Whisper → filters) on synthetic speech: Kokoro's open voices, Indian-accented English and Hindi among
+Whisper → filters) on synthetic speech: Kokoro's open voices, Indian accents among
 them, in a clean, a quiet, a noisy and an echoing room, plus clips with nobody speaking.
 
     .venv\\Scripts\\python.exe tests\\eval_speech.py              # ~1 min once the voices are made
@@ -29,7 +29,6 @@ EN = ["Jimmy, lift the curtain.", "Jimmy, put the curtain down.", "Jimmy, open S
       "Yes.", "No, cancel that.", "Jimmy, close Chrome.", "Jimmy, let go of the camera.", "Scroll down.",
       "We should test the camera angles again tomorrow because the fridge was too close to the table.",
       "I finished the report, but the second chart still needs better colours."]
-HI = ["जिमी, पर्दा हटाओ।", "जिमी, पाँच मिनट का टाइमर लगाओ।", "मुझे कल सुबह दस बजे मीटिंग है।", "जिमी, मेरी स्क्रीन पर क्या है?"]
 EN_VOICES = ["hm_omega", "am_michael", "hf_alpha", "bm_george"]       # two Indian accents, one US, one UK
 ROOMS = ("clean", "quiet", "noisy", "echo")
 # What the real session's prompt looked like on 2026-12-24: process names among the apps.
@@ -42,7 +41,6 @@ def voices() -> list[tuple[str, str, np.ndarray]]:
     CACHE.mkdir(parents=True, exist_ok=True)
     out, k = [], None
     todo = [(t, v, "en-us") for i, t in enumerate(EN) for v in (EN_VOICES[i % 2 * 2], EN_VOICES[(i // 2) % 2 * 2 + 1])]
-    todo += [(t, v, "hi") for t in HI for v in ("hm_psi", "hf_beta")]
     for i, (text, voice, lang) in enumerate(todo):
         f = CACHE / f"{i:02}-{voice}.npy"
         if not f.exists():
@@ -93,14 +91,12 @@ def nobody() -> list[tuple[str, np.ndarray]]:
             (("fan", fan(n) * 500), ("keyboard", keys), ("music", music), ("humming", hum), ("loud fan", fan(n) * 1800))]
 
 
-SAME = {"5": "five", "10": "ten", "6": "six", "colors": "colours", "जिमी": "jimmy", "दस": "ten", "पाँच": "five", "पांच": "five",
-        "मिनट": "minute", "मिनिट": "minute", "minutes": "minute", "टाइमर": "timer", "स्क्रीन": "screen", "परदा": "पर्दा", "parda": "पर्दा",
-        "pardah": "पर्दा", "hatao": "हटाओ", "hattao": "हटाओ", "मीटिंग": "meeting"}
+SAME = {"5": "five", "10": "ten", "6": "six", "colors": "colours", "minutes": "minute"}
 
 
 def words(t: str) -> list[str]:
     """The words, with the same word in another script or as a digit counted as right."""
-    t = t.lower().replace("’", "'").replace("।", " ").replace("p.m.", "")
+    t = t.lower().replace("’", "'").replace("p.m.", "")
     return [SAME.get(w, w) for w in re.findall(r"[\w\u0900-\u097f']+", t)]
 
 

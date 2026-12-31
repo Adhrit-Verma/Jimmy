@@ -169,6 +169,11 @@ class ContextBus:
     def tick(self) -> str:
         """Returns a short status word, for the console and for tests."""
         self._refresh_prompt()
+        if 0 < self.paused_until <= now_ms():
+            # D98: the time was up and capture went on, but nobody told the overlay: it stood at "Paused 0:00".
+            self.resume("the timer")
+            if self._api:
+                self._api.publish({"type": "state", **self.overlay_state()})
         if now_ms() < self.paused_until:
             # User pause: nothing is captured at all, screen or audio. D46: the mic stays
             # on only to hear the name ("Jimmy, resume"); _on_audio stores nothing meanwhile.
@@ -201,8 +206,38 @@ class ContextBus:
         if sensitive != getattr(self, "_sensitive", False):
             self._sensitive = sensitive
             self._refresh_curtain()         # someone looking + a bank page -> curtain
-        self._apply_audio_policy(sensitive=sensitive)
+            if sensitive:
+                print("[bus] private page in front: capture is off, the microphone hears only the name")
+        # D98: the microphone went off here, for as long as the window was thought private: 90 minutes
+        # of a deaf Jimmy on 2026-12-31. Now, as when paused, only the name counts and nothing is kept.
+        if sensitive:
+            self._private_at = now_ms()
+        self._apply_audio_policy(sensitive=False)
         return status
+
+    def _private(self, ts_start: int) -> bool:
+        """Was this said with a private page in front? Not on a call: that is kept as before (D9)."""
+        if not (getattr(self, "_sensitive", False) or ts_start <= getattr(self, "_private_at", 0)):
+            return False
+        from .audio import other_app_using_mic
+        return not other_app_using_mic()
+
+    PRIVATE_RECHECK_S = 10
+    _private_checked, _no_address = 0.0, 0
+
+    def _still_private(self, aw) -> bool:
+        """D98: a page excluded by its address stayed excluded while the window kept its title, and an app
+        whose title never changes (Claude, with a page open beside the chat) never came back. Read the
+        address again every few seconds; nothing else of the window is used."""
+        if time.monotonic() - self._private_checked < self.PRIVATE_RECHECK_S:
+            return True
+        self._private_checked = time.monotonic()
+        url = screen.window_text(aw.hwnd).url if aw.hwnd else ""
+        if url:
+            return bool(self.exclusions.check(url=url))
+        from .media import _BROWSER_EXES
+        self._no_address += 1                    # the page was closed, or the walk ran out of time
+        return Path(aw.app or "").name.lower() in _BROWSER_EXES or self._no_address < 3
 
     def _apply_audio_policy(self, sensitive: bool, why: str = "sensitive surface") -> None:
         """Pause audio on a sensitive surface -- unless a call is on (D9).
@@ -258,7 +293,10 @@ class ContextBus:
         # title; otherwise an unchanged banking tab would skip the walk and
         # read as safe on the next tick.
         if not reason and self._sensitive_key == (aw.hwnd, aw.title):
-            reason = self._sensitive_reason
+            if self._still_private(aw):
+                reason = self._sensitive_reason
+            else:
+                self._sensitive_key = None
         if reason:
             c.skipped_excluded += 1
             c.excluded_reasons[reason] = c.excluded_reasons.get(reason, 0) + 1
@@ -302,6 +340,7 @@ class ContextBus:
             c.excluded_reasons[reason] = c.excluded_reasons.get(reason, 0) + 1
             w.last_sig = sig
             self._sensitive_key, self._sensitive_reason = (aw.hwnd, aw.title), reason
+            self._private_checked, self._no_address = time.monotonic(), 0
             return "excluded"
 
         # Faces are destroyed before anything is written. `frame` never reaches disk.
@@ -439,13 +478,14 @@ class ContextBus:
         threading.Thread(target=go, daemon=True, name="wiki-build").start()
 
     def _on_audio(self, ts_start: int, ts_end: int, source: str, text: str) -> None:
-        if source == "mic" and now_ms() >= self.paused_until and not self.dormant():
+        private = now_ms() >= self.paused_until and not self.dormant() and self._private(ts_start)
+        if source == "mic" and now_ms() >= self.paused_until and not self.dormant() and not private:
             self._heard = {"text": text[:160], "at": ts_end}
         # "Jimmy, …" is a question for Jimmy: stored as a command, never evidence
         # (D27: "can you listen to me" once answered with itself), and not for the gate.
-        if now_ms() < self.paused_until:
-            # D46: paused: only the name is listened for, and nothing at all is stored.
-            if config.LISTEN_WHILE_PAUSED and self._asker:
+        if private or now_ms() < self.paused_until:
+            # D46: paused: only the name is listened for, and nothing at all is stored. D98: the same on a private page.
+            if (private or config.LISTEN_WHILE_PAUSED) and self._asker:
                 self._asker.hear(ts_end, source, text, ts_start, name_only=True)
             return
         if self.dormant():
@@ -609,7 +649,7 @@ class ContextBus:
             print("[bus] resting while you're away: capture, listening, indexing paused" if rest
                   else "[bus] awake")
             if not rest and getattr(self, "_audio", None):
-                self._apply_audio_policy(sensitive=getattr(self, "_sensitive", False))   # at once
+                self._apply_audio_policy(sensitive=False)   # at once
         self._publish_presence()
         self._sync_curtain_effects(on)
 
@@ -880,9 +920,14 @@ class ContextBus:
         if tr is None or not config.WHISPER_PROMPT or now_ms() - getattr(self, "_prompt_at", 0) < 60_000:
             return
         self._prompt_at = now_ms()
-        from .audio import app_prompt
+        from .audio import _sayable, app_prompt
         try:
-            tr.prompt = app_prompt(self.open_apps(), [t for _, t in self.windows_text()])
+            tr.apps = [a for a in self.open_apps() if a and _sayable(a)]
+            tr.prompt = app_prompt(tr.apps, [t for _, t in self.windows_text()])
+            if not tr.installed:
+                from .act import _start_menu
+                tr.installed = sorted({p.stem for p in _start_menu() if _sayable(p.stem) and len(p.stem.split()) < 4
+                                       and not re.search(r"uninstall|help|readme|documentation|release notes", p.stem, re.I)})
         except Exception as exc:
             print(f"[audio] prompt: {type(exc).__name__}: {exc}")
 
@@ -1123,7 +1168,7 @@ class ContextBus:
         _, mics, default = self._mics
         why = ("I'm paused" if now_ms() < self.paused_until else "" if a and not a.paused.is_set()
                else "I'm still loading" if getattr(self, "_voice_loading", False)
-               else "I don't listen while a private page is in front" if a else "Listening is off")
+               else "The microphone is resting" if a else "Listening is off")
         return {**models.view(t.name if t else config.WHISPER_MODEL), "job": self._model_job, "mics": mics,
                 "default_mic": default, "mic": config.MIC_DEVICE or "", "device": t.device if t else "",
                 "deaf": why, "heard": self._heard, "last": getattr(t, "last", None),
@@ -1226,7 +1271,7 @@ class ContextBus:
                     new = Transcriber(mid, fallback=False)
                 except RuntimeError:                 # both on a small GPU at once: it's saved, so next time
                     raise RuntimeError("There was no room to switch now; I'll use it from the next start") from None
-                for k in ("prompt", "asked", "named", "floor", "name_min"):
+                for k in ("prompt", "asked", "named", "after_name", "understood", "apps", "installed", "floor", "name_min"):
                     if hasattr(a.transcriber, k):
                         setattr(new, k, getattr(a.transcriber, k))
                 a.transcriber = new                  # the next line is heard by the new one
@@ -1842,7 +1887,7 @@ class ContextBus:
             return
         if screen.is_locked() or (now_ms() < self.paused_until and not config.LISTEN_WHILE_PAUSED):
             return                         # locked (or paused, mic off): the tick keeps the mic off
-        self._apply_audio_policy(sensitive=getattr(self, "_sensitive", False))
+        self._apply_audio_policy(sensitive=False)
 
     def stop_running(self) -> None:
         """Quit from the overlay: the same clean shutdown as Ctrl-C."""
@@ -1982,8 +2027,10 @@ class ContextBus:
                         audio.stop()
                         return
                     audio.transcriber.asked = lambda: bool(self._asker and (self._asker.awaiting() or self._asker.offer))   # D86
-                    from .ask import parse_wake
+                    from .ask import command, nav, parse_wake
                     audio.transcriber.named = lambda t: parse_wake(t) is not None        # D87
+                    audio.transcriber.after_name = parse_wake                            # D98
+                    audio.transcriber.understood = lambda t: bool(command(t) or nav(t))
                     self._audio = audio
                     audio.on_mic = self._on_mic
                     if audio.mic and audio.mic.device:

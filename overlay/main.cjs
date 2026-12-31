@@ -464,8 +464,9 @@ function demoGet(route, params) {
   if (route === "settings_hearing") return { using: "Microphone Array (AMD Audio Device)", profile: {}, last: { why: "", level: 900 }, deaf: "", device: "cuda", mic: "", default_mic: "Microphone Array (AMD Audio Device)",
     mics: ["Microphone Array (AMD Audio Device)", "Headset Microphone (Realtek(R) Audio)"], heard: { text: "Jimmy, lift the curtain.", at: Date.now() - 9000 },
     job: { id: "large-v3-turbo", done: 6.1e8, total: 1.62e9 }, models: [
-      { id: "large-v3-turbo", name: "Whisper large-v3 turbo", about: "The best at English and Hindi. Wants an NVIDIA GPU.", bytes: 1.62e9, installed: true, using: true, update: true },
-      { id: "small", name: "Whisper small", about: "Lighter, and fine on the processor. Misses more words, Hindi above all.", bytes: 4.86e8, installed: false }] };
+      { id: "large-v3-turbo", name: "Whisper large-v3 turbo", about: "Quick, and nearly as good. Wants an NVIDIA GPU.", bytes: 1.62e9, installed: true, using: true, update: true },
+      { id: "large-v3", name: "Whisper large-v3", about: "The most accurate, best from across the room. Wants an NVIDIA GPU with 6 GB.", bytes: 3.09e9, installed: false },
+      { id: "small", name: "Whisper small", about: "Lighter, and fine on the processor. Misses more words.", bytes: 4.86e8, installed: false }] };
   if (route === "settings_voices") return { voices: [{ id: "j", name: "Jimmy", mine: true, about: "a warm low baritone, composed" },
     { id: "g", name: "George", about: "male, british, warm" }, { id: "s", name: "Sarah", about: "female, american, confident" },
     { id: "d", name: "Daniel", about: "male, british, formal" }] };

@@ -391,7 +391,7 @@ export default function Settings({ open = "", onNews }) {
     </>),
     voice: () => (<>
       <Hero tint={tint} figure={<Logo size={92} mood={busy === "voice" ? "working" : "idle"} glow={false} />}
-        sub={cloudVoice ? "Each sentence I say goes to ElevenLabs and comes back as sound. If it can't, Windows' voice says it instead." : "Built into Windows, and nothing leaves this PC. ElevenLabs sounds far better, and speaks Hindi."}>
+        sub={cloudVoice ? "Each sentence I say goes to ElevenLabs and comes back as sound. If it can't, Windows' voice says it instead." : "Built into Windows, and nothing leaves this PC. ElevenLabs sounds far better."}>
         {cloudVoice ? "I speak as" : "I speak with"} <b>{voiceName}</b>.</Hero>
       <Row label="Voice" hint="Louder, softer or mute: just say so.">
         <Picks label="Voice engine" value={cloudVoice ? "elevenlabs" : "sapi"} options={[["sapi", "Windows"], ["elevenlabs", "ElevenLabs"]]}

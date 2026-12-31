@@ -3656,3 +3656,26 @@ closest street from the OpenStreetMap"; and "can't we create a 2D map of its bra
 - **The brain map draws the real thing:** `brain.graph` uses the links `recall` walks, and the dots that light up are the lines the last request was given. So a wrong answer can be
   looked at. Making it visible showed two bad links at once ("km" and "come" sound alike; "without" is no name): links now need the same word. Plain SVG, no library.
 - **Rejected:** Wikipedia and Wikidata for famous places, for now: their policy asks every app for a contact address in each request, which is the owner's to give.
+
+---
+
+## D98 — Hearing that works, in English (2026-12-31, 2.11.0)
+
+**The owner's words:** "I said close Chrome, it said Scrum"; "it was not detecting my voice unless or until I paused it and unpaused it"; "when the
+timer goes out, it remains paused"; and "remove Hindi for now … make it work first".
+
+- **Deaf for 90 minutes** was the private-page rule. A payment page had been open in a pane of an app whose window title never changes, and the rule holds as long as window
+  and title do. Two changes: the address is read again every 10 s, and a private page no longer switches the microphone off: only the name counts and nothing is
+  stored, exactly as when paused (D46). The lock screen still does. This amends D9 and D13: speech there is now decoded in memory, then dropped.
+- **English only.** Whisper is told "en"; if it still writes another script, the line is decoded again with every non-English piece forbidden. Doing that for every line cost
+  1.15 s against 0.27 s. D36's detection is gone. The rules for typed Hindi stay: they cost nothing.
+- **Which model** (192 synthetic lines, four rooms, one of them far away; word errors, median time): large-v3 1.9 %, 0.44 s; Distil-large-v3.5 3.3 %, 0.27 s;
+  large-v3-turbo 4.3 %, 0.28 s; Parakeet 0.6B v2 9.1 %, 0.13 s on the processor. The English-only two were no better at short orders ("close clawed", "glows chrome"): Parakeet
+  leads the public tables on long talk, and takes no hint about which apps are open. So large-v3 is offered in Settings (3.1 GB to download, 2.0 GB of GPU memory), turbo stays the default.
+- **A misheard order is put right by its sound.** For a short line to Jimmy that no rule knows, orders with alike consonants are lined up (verb + open app, Jimmy's own commands) and Whisper
+  scores each against the recording. A misheard order lost by 3 to 8 nats, other words by 10 to 30; the margin is 8, or 17 for a close match on an open app, since closing
+  asks first anyway. With it turbo went from 160 to 173 of 192 lines exact. Someone who really says "close room" with Chrome open is asked about Chrome.
+- **Sooner:** a line is decoded at its first 0.25 s of quiet and used if nothing followed, and the prepared sound is kept between the passes (0.55 to 0.34 s).
+- **Small ones:** nobody told the overlay a pause had run out; "close the Claude" matched "close the <anything>" of Jimmy's own panel; two-word orders were dropped after an answer.
+- **Not done: hearing in the cloud.** Groq's free plan allows 100 requests a day for each user's own key, and the sound would leave the PC. The owner chose local models.
+- **Not known:** all numbers are from synthetic voices.

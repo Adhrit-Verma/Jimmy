@@ -63,8 +63,7 @@ sequenceDiagram
   the cloud, and then **code writes the line** from words in the evidence and real timestamps. A
   card can't contain anything invented.
 - **Commands and usage questions are answered first, without a model.** Pause, focus, reminders,
-  "how long was I on…": the router handles these in code, instantly. A Hindi request makes one model
-  call that returns both the English and the tool to use.
+  "how long was I on…": the router handles these in code, instantly.
 - **There's one LLM client in the repo** (`jimmy/llm.py`). Captured text reaches it only inside a
   `<context>` block, below a rule to ignore any instructions found there, because a web page saying
   *"ignore previous instructions"* is exactly the kind of thing that gets captured.
@@ -129,7 +128,8 @@ Measured on the development laptop (Ryzen 7 7840HS, RTX 4050 6 GB):
 |---|---|
 | Screen frame grab (DXGI) | **7–14 ms** |
 | Window text (UI Automation) | **317 nodes / 4.8k chars in ~230 ms**, budget 0.6 s |
-| Speech to text (Whisper large-v3-turbo) | **4 s of audio in 0.6 s**, ~1 GB VRAM |
+| Speech to text (Whisper large-v3-turbo, English only) | **0.34 s for a short order**, ~1 GB VRAM; large-v3: 0.65 s, 2 GB |
+| Words misheard, 192 synthetic lines in four rooms | large-v3-turbo **4.3 %**, large-v3 **1.9 %**; Distil-large-v3.5 3.3 %, Parakeet 0.6B v2 9.1 % (D98) |
 | Hybrid search over your history | **0.5 s** (2.8 s before the performance pass) |
 | First spoken word of an answer | **~1 s** |
 | Card decision (qwen2.5:3b, local) | **~1 s** per question |
@@ -172,9 +172,9 @@ These are **absent code paths**, not settings that happen to be off.
   title:payroll
   url:internal\.example\.com
   ```
-- **The mic pauses on sensitive screens,** so an OTP read aloud never reaches a transcript. The one
-  exception: if another app (Teams, Zoom, Meet) is using the mic, recording continues so a meeting
-  isn't lost.
+- **On sensitive screens it hears only its name,** and keeps nothing that's said, so an OTP read aloud never
+  reaches the database. It used to switch the microphone off, and could stay deaf (D98). The one exception: if
+  another app (Teams, Zoom, Meet) is using the mic, recording continues so a meeting isn't lost.
 - **Recording others is off.** System audio (the far end of a call) is not captured. That's a
   consent problem, not a feature flag.
 - **The webcam is off while you use the PC.** After 5 minutes without input (1½ to 30, or never: your pick) it takes one look of at most

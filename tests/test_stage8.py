@@ -170,20 +170,15 @@ def test_hindi_and_english_only():
     from ambient.audio import Transcriber
 
     class FakeModel:
-        def __init__(self, detected):
-            self.detected, self.calls = detected, []
+        calls = []
 
         def transcribe(self, audio, language=None, **kw):
             self.calls.append(language)
-            info = SimpleNamespace(language=language or self.detected,
-                                   all_language_probs=[("ur", 0.5), ("hi", 0.2), ("en", 0.25), ("ko", 0.05)])
-            return iter([SimpleNamespace(text="जिमी स्क्रॉल डाउन", no_speech_prob=0.0, avg_logprob=-0.1)]), info
+            return iter([SimpleNamespace(text="Scroll down", no_speech_prob=0.0, avg_logprob=-0.1)]), None
 
-    loud = (np.sin(np.arange(16000) / 3) * 8000).astype(np.int16)
-    for detected, calls in (("ur", [None, "hi"]), ("ko", [None, "hi"]), ("en", [None]), ("hi", [None])):
-        t = Transcriber.__new__(Transcriber)
-        t.model = FakeModel(detected)
-        assert t.transcribe(loud) == "जिमी स्क्रॉल डाउन" and t.model.calls == calls, (detected, t.model.calls)
+    t = Transcriber.__new__(Transcriber)            # D98: English is what's asked for, never detected
+    t.model = FakeModel()
+    assert t.transcribe((np.sin(np.arange(16000) / 3) * 8000).astype(np.int16)) == "Scroll down" and t.model.calls == ["en"]
 
     did = []
     a, turn, spoken = asker('{"tool": "answer", "args": {"english": "pause for 10 minutes"}}',

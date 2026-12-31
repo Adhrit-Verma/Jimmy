@@ -309,8 +309,8 @@ def test_hallucination_filter():
     print("ok  hallucination filter")
 
 
-def test_mic_pauses_on_sensitive_surface_unless_call():
-    """D9: a spoken OTP on a bank page is not transcribed; a call is not dropped."""
+def test_private_page_keeps_nothing_but_hears_the_name():
+    """D9, D98: what is said on a bank page is not kept; the name still counts; a call is not dropped."""
     import threading
 
     from ambient import audio, screen as scr
@@ -336,19 +336,20 @@ def test_mic_pauses_on_sensitive_surface_unless_call():
     scr.window_text = lambda hwnd: scr.WindowText("balance", page["url"], 1, 0.0, False)
     audio.other_app_using_mic = lambda: call["on"]
     try:
-        assert b.tick() == "excluded" and b._audio.paused.is_set(), "bank page must pause the mic"
+        assert b.tick() == "excluded" and not b._audio.paused.is_set() and b._private(1 << 60), "a bank page: only the name counts"
 
         b._open["chrome.exe"].last_sig = None
-        assert b.tick() == "excluded" and b._audio.paused.is_set(), \
+        assert b.tick() == "excluded" and b._private(1 << 60), \
             "the same page must stay excluded without re-walking it"
 
         call["on"] = True
         b.tick()
-        assert not b._audio.paused.is_set(), "a call in progress must keep recording"
+        assert not b._private(1 << 60), "a call in progress must keep recording"
 
         call["on"] = False
         page.update(title="Docs - Chrome", url="https://docs.python.org/")
-        assert b.tick() == "captured" and not b._audio.paused.is_set(), "leaving the bank resumes"
+        assert b.tick() == "captured" and not b._private(1 << 60), "leaving the bank resumes"
+        assert b._private(b._private_at), "a line begun on the bank page is still private"
     finally:
         scr.active_window, scr.window_text, audio.other_app_using_mic = saved
         b.store.close()
@@ -359,7 +360,7 @@ def test_mic_pauses_on_sensitive_surface_unless_call():
     ch.reset()
     assert ch.flush() == [], "reset must drop the half-finished utterance"
     assert isinstance(audio.other_app_using_mic(), bool), "the registry probe must not raise"
-    print("ok  mic pauses on sensitive surfaces unless a call is on")
+    print("ok  a private page keeps nothing, hears the name, and spares a call")
 
 
 def test_silence_watch():

@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import os
 import queue
+import re
 import threading
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Callable, NamedTuple
 
@@ -25,6 +27,8 @@ class Segment(NamedTuple):
     ts_end: int
     source: str
     pcm: np.ndarray  # int16 mono @ 16 kHz
+    voiced: int = 0       # frames with a voice in them
+    peek: bool = False    # D98: maybe the whole line, maybe only a breath in it
 
 
 # What Whisper emits when handed a room tone it has no words for. Only ever
@@ -205,8 +209,45 @@ def is_hallucination(text: str, asked: bool = False) -> bool:
 
 
 # D86: what people say to Jimmy, as Whisper's hint. "Curtain" was heard as "button" and "Garton".
-# The Hindi keeps Hindi in Hindi: with an English hint alone Whisper translated it.
-SAID = "Jimmy, lift the curtain. Scroll down. Set a timer. Remind me. जिमी, पर्दा हटाओ।"
+SAID = "Jimmy, lift the curtain. Scroll down. Set a timer. Remind me."
+
+
+# --- D98: a short order that names nothing here, checked against what could have been said -------------
+_SOUNDS = [(re.compile(a), b) for a, b in (
+    (r"[^a-z]+", " "), (r"ph", "f"), (r"ch(?=[rl])", "k"), (r"[ct]h", "t"), (r"ck|qu?|c(?![eiy])", "k"), (r"x", "ks"), (r"[cz]", "s"),
+    (r"d", "t"), (r"b", "p"), (r"v", "f"), (r"g", "k"), (r"n", "m"), (r"[aeiouyhw ]", ""), (r"(.)\1+", r"\1"))]
+FIXED = ("Resume", "Pause", "Lift the curtain", "Put the curtain down", "Scroll down", "Scroll up", "Show my timeline", "Show my insights",
+         "Show my memory", "Set my home", "Unmute")
+_QUESTION = frozenset("what whats who when where why how which is are was do does did can could will i im".split())
+_VERBS = frozenset("open close quit show find search play pause start stop launch switch go minimize maximize restore focus kill mute hide".split())
+_ON_OPEN = ("Close", "Quit", "Minimize", "Maximize", "Switch to")
+_THINGS = re.compile(r"\b(?:tabs?|windows?|files?|folders?|pages?|documents?|chats?|videos?|doors?|apps?|it|this|that|all|everything|them|"
+                     r"panel|cards?|map|menu|popup)\b", re.I)
+
+
+def sound(text: str) -> str:
+    """Its consonants, alike ones merged: "Slow Scrum" slskrm, "Close Chrome" klskrm."""
+    t = text.lower()
+    for rx, to in _SOUNDS:
+        t = rx.sub(to, t)
+    return t
+
+
+def lookalikes(body: str, apps: list[str], installed: list[str] = ()) -> list[tuple[str, float]]:
+    """Orders that sound like this line, with how much worse than the heard words Whisper may find each
+    (nats). Only an open app can be closed, so there the sound has to agree less."""
+    k, words = sound(body), re.findall(r"[a-z0-9]+", body.lower())
+    if len(k) < 3 or len(words) > 6 or _THINGS.search(body) or words[0] in _QUESTION:
+        return []
+    known = {tuple(re.findall(r"[a-z0-9]+", a.lower())) for a in (*apps, *installed)}
+    if words[0] in _VERBS and any(tuple(w for w in words[n:] if w not in ("the", "my")) in known for n in (1, 2)):
+        return []                                    # "close the Claude" is fine as it is; "glows Chrome" isn't
+    out = []
+    for c in (*FIXED, *(f"{v} {a}" for v in _ON_OPEN for a in apps), *(f"Open {a}" for a in dict.fromkeys((*apps, *installed)))):
+        r = SequenceMatcher(None, k, sound(c)).ratio()
+        if r >= 0.7:
+            out.append((r, c, 17.0 if r >= 0.8 and c.startswith(_ON_OPEN) else 8.0))
+    return [(c, m) for r, c, m in sorted(out, reverse=True)[:4]]
 
 
 def _sayable(name: str) -> bool:
@@ -545,6 +586,7 @@ class VadChunker:
     """
 
     on_start: Callable[[str], None] | None = None   # D41: called when someone starts speaking
+    on_peek: Callable[[Segment], None] | None = None   # D98: at the first breath, before it's known to be the end
 
     def __init__(self, source: str,
                  aggressiveness: int = config.VAD_AGGRESSIVENESS,
@@ -580,13 +622,14 @@ class VadChunker:
     def _emit(self, end_ms: int) -> Segment | None:
         if not self._cur:
             return None
-        pcm, voiced = np.concatenate(self._cur), self._voiced * self.frame_ms
+        pcm, frames = np.concatenate(self._cur), self._voiced
+        voiced = frames * self.frame_ms
         self._cur, self._quiet = [], 0
         self._vad_reset()
         # D86: speech, not length: with 0.7 s of silence in every segment, a click was "long enough".
         if len(pcm) * 1000 // RATE < self.min_ms or voiced < min(self.min_ms, config.SEG_MIN_VOICED_MS):
             return None
-        return Segment(self._start_ms, end_ms, self.source, pcm)
+        return Segment(self._start_ms, end_ms, self.source, pcm, frames)
 
     def push(self, pcm: np.ndarray, ts_ms: int) -> list[Segment]:
         """`ts_ms` is the wall-clock time of the first sample in `pcm`."""
@@ -614,6 +657,9 @@ class VadChunker:
             elif self._cur:
                 self._cur.append(frame)
                 self._quiet += 1
+                if (self.on_peek and self._quiet == self.breath_frames and len(self._cur) * self.frame_ms <= config.PEEK_MAX_MS
+                        and self._voiced * self.frame_ms >= min(self.min_ms, config.SEG_MIN_VOICED_MS)):
+                    self.on_peek(Segment(self._start_ms, f_ms, self.source, np.concatenate(self._cur), self._voiced, True))
                 # D86: a long talk is cut at its next breath, not in the middle of a word at 20 s.
                 long = len(self._cur) * self.frame_ms >= config.SEG_SOFT_MS
                 if self._quiet >= (self.breath_frames if long else self.silence_frames):
@@ -642,6 +688,19 @@ class VadChunker:
         self._vad_reset()
 
 
+def _listen_once(model):
+    """D98: one line is looked at up to four times (words, name, order, again without the hint), and most of
+    the time went into preparing the same sound again. The last one prepared is kept."""
+    real, last = model.encode, [None, None]
+
+    def encode(features):
+        if last[0] is None or last[0].shape != features.shape or not np.array_equal(last[0], features):
+            last[:] = features.copy(), real(features)
+        return last[1]
+    model.encode = encode
+    return model
+
+
 class Transcriber:
     """faster-whisper on the 4050. int8 keeps it well clear of the 6 GB ceiling."""
 
@@ -658,7 +717,7 @@ class Transcriber:
         for name, dev, comp in attempts:
             try:
                 # D86: from the folder when it's here: no look at the network, so it starts offline too.
-                self.model = WhisperModel(path_of(name) or name, device=dev, compute_type=comp)
+                self.model = _listen_once(WhisperModel(path_of(name) or name, device=dev, compute_type=comp))
                 self.name, self.device, self.compute = name, dev, comp
                 return
             except Exception as exc:
@@ -668,6 +727,10 @@ class Transcriber:
     prompt = ""                     # D45: set by the bus each minute (app_prompt)
     asked: Callable[[], bool] = staticmethod(lambda: False)     # D86: is Jimmy waiting for an answer?
     named: Callable[[str], bool] | None = None                  # D87: does this line have the name in it?
+    after_name: Callable[[str], str | None] | None = None        # D98: what follows the name in a line, None without it
+    understood: Callable[[str], bool] = staticmethod(lambda body: False)
+    apps: list[str] = []            # D98: open now
+    installed: list[str] = []
     floor, name_min = config.MIN_SEGMENT_RMS, config.NAME_MIN   # D87: from the microphone's profile
     last: dict | None = None        # what became of the last sound: {"level", "why"}; "why" is "" when it was used
 
@@ -697,13 +760,14 @@ class Transcriber:
             bare = self._decode(audio, "")
             if SequenceMatcher(None, text.lower(), bare.lower()).ratio() < 0.5:
                 text = bare
-        if self.named and len(pcm) <= 6 * RATE and not self.named(text):
+        if self.named and len(pcm) <= 6 * RATE and not self.named(text) and not (self.asked() and self.understood(text.strip(" .,!?"))):
             # D87: a short "Jimmy" is often written as something else ("लोई", "Jimman"). Ask Whisper how
             # much it sounds like the name instead of trusting the spelling.
             plain, hinted = self.name_score(pcm)
             if plain >= self.name_min and hinted >= config.NAME_HINTED_MIN:
                 rest = self._decode(audio, prompt, prefix=" Jimmy,") if len(text.split()) > 2 else ""
                 text = f"Jimmy, {rest.lstrip(' ,.')}" if rest and not self.named(rest) else rest or "Jimmy."
+        text = self._as_order(pcm, text)
         if quiet and not self.asked() and not (self.named and self.named(text)):
             return ""                                 # the room's own quiet talk, or a TV next door
         if is_hallucination(text, self.asked()):
@@ -712,16 +776,50 @@ class Transcriber:
         self.last["why"] = ""
         return text
 
+    def _as_order(self, pcm: np.ndarray, text: str) -> str:
+        """D98: "Close Chrome" was heard as "Slow Scrum" and "Close Room", with Chrome open. A short line to
+        Jimmy that is no order it knows is compared, by sound, with those it does; Whisper then says how well
+        each fits what was recorded. Measured: a misheard order scores 3 to 8 below the wrong words, a line
+        that really was something else 10 to 30."""
+        body = self.after_name(text) if self.after_name else None
+        if body is None and not self.asked():
+            return text
+        order = (body if body is not None else text).strip(" .,!?")
+        if not order or self.understood(order):
+            return text
+        near = lookalikes(order, self.apps, self.installed)
+        if not near:
+            return text
+        full = (lambda c: f"Jimmy, {c[0].lower()}{c[1:]}") if body is not None else (lambda c: c)
+        heard, *scores = self.fits(pcm, [full(order), *(full(c) for c, _ in near)])
+        best = max((s + m, c) for s, (c, m) in zip(scores, near))
+        return f"{full(best[1])}." if best[0] >= heard else text
+
+    def fits(self, pcm: np.ndarray, lines: list[str]) -> list[float]:
+        """How well each line fits this sound (log probability)."""
+        from faster_whisper.audio import pad_or_trim
+        w, tok = self.model, self._tokens()
+        heard = w.encode(pad_or_trim(w.feature_extractor(pcm.astype(np.float32) / 32768.0)))
+        ids = [tok.encode(f" {t}.") for t in lines]
+        frames = min(w.feature_extractor.nb_max_frames, max(2, len(pcm) // 160))
+        return [float(np.log(np.maximum(w.model.align(heard, tok.sot_sequence, [i], [frames])[0].text_token_probs, 1e-9)).sum()) for i in ids]
+
+    def _tokens(self):
+        from faster_whisper.tokenizer import Tokenizer
+        w = self.model
+        if getattr(self, "_tok_for", None) is not w:
+            self._tok, self._tok_for = Tokenizer(w.hf_tokenizer, w.model.is_multilingual, task="transcribe", language="en"), w
+            # Every piece with a letter that isn't English: told "en", Whisper still wrote some Hindi lines in Hindi.
+            self._foreign = [i for i in range(w.hf_tokenizer.token_to_id("<|endoftext|>") or 0)
+                             if any(ord(c) > 126 and c not in "\u0120\u010a" for c in w.hf_tokenizer.id_to_token(i) or "")]
+        return self._tok
+
     def name_score(self, pcm: np.ndarray) -> tuple[float, float]:
         """How likely "Jimmy" is among the first words of this sound, without and with the name in
         Whisper's hint. Its spelling of one short word is a coin toss; this number isn't."""
         import ctranslate2
         from faster_whisper.audio import pad_or_trim
-        from faster_whisper.tokenizer import Tokenizer
-        w = self.model
-        if getattr(self, "_tok_for", None) is not w:
-            self._tok, self._tok_for = Tokenizer(w.hf_tokenizer, w.model.is_multilingual, task="transcribe", language="en"), w
-        tok = self._tok
+        w, tok = self.model, self._tokens()
         want = tok.encode(" Jimmy")[0]
         heard = w.encode(pad_or_trim(w.feature_extractor(pcm.astype(np.float32) / 32768.0)))
         out = []
@@ -744,16 +842,18 @@ class Transcriber:
             opts["initial_prompt"] = prompt
         if prefix:
             opts["prefix"] = prefix
-        segs, info = self.model.transcribe(audio, language=config.WHISPER_LANGUAGE, **opts)
-        allowed = config.WHISPER_LANGUAGES
-        if not config.WHISPER_LANGUAGE and allowed and info.language not in allowed:
-            # D36: detection picked a language the user doesn't speak. Nothing has been
-            # decoded yet (segments are lazy), so only the decode runs again.
-            probs = dict(info.all_language_probs or [])
-            probs["hi"] = probs.get("hi", 0.0) + probs.get("ur", 0.0)
-            segs, info = self.model.transcribe(audio, language=max(allowed, key=lambda c: probs.get(c, 0.0)),
-                                               **opts)
-        return " ".join(s.text.strip() for s in segs if self._sure(s)).strip()
+
+        def go() -> str:
+            segs, _ = self.model.transcribe(audio, language=config.WHISPER_LANGUAGE, **opts)
+            return " ".join(s.text.strip() for s in segs if self._sure(s)).strip()
+        text = go()
+        if any(c.isalpha() and ord(c) > 0x24f for c in text) and hasattr(self.model, "hf_tokenizer"):
+            # Told "en" it can still write Hindi in Hindi. Once more with only English letters: 1.2 s
+            # against 0.3 s, which is why it isn't how every line is heard.
+            self._tokens()
+            opts["suppress_tokens"] = [-1, *self._foreign]
+            text = go()
+        return text
 
     @staticmethod
     def _sure(s) -> bool:
@@ -888,7 +988,7 @@ class _CaptureThread(threading.Thread):
         self.reopen.clear()
         was, looked = default_mic_id() if self.source == "mic" else "", time.monotonic()
         block = int(rate * chunker.frame_ms / 1000) * 4
-        chunker.on_start = self.on_start
+        chunker.on_start, chunker.on_peek = self.on_start, self._peek
         stream = pa.open(format=pa.get_format_from_width(2),  # int16
                          channels=ch, rate=rate, input=True,
                          frames_per_buffer=block,
@@ -935,6 +1035,14 @@ class _CaptureThread(threading.Thread):
                 stream.stop_stream()
                 stream.close()
             except Exception:
+                pass
+
+    def _peek(self, seg: Segment) -> None:
+        """D98: decode while waiting to see if you go on. Only when nothing else is waiting."""
+        if self.sink.empty():
+            try:
+                self.sink.put_nowait(seg)
+            except queue.Full:
                 pass
 
     def _send(self, seg: Segment) -> None:
@@ -1031,6 +1139,7 @@ class AudioPipeline:
             self.on_mic(name)
 
     def _drain(self) -> None:
+        ahead = None                       # D98: (which line, its words, its `last`), decoded at a breath
         while not self._stop.is_set() or not self._q.empty():
             try:
                 seg = self._q.get(timeout=0.3)
@@ -1038,11 +1147,18 @@ class AudioPipeline:
                 self._deliver(self.joiner.due(int(time.time() * 1000)))
                 continue
             try:
+                if seg.peek:
+                    if self._worth_decoding(seg):
+                        ahead = ((seg.ts_start, seg.voiced), self.transcriber.transcribe(seg.pcm), getattr(self.transcriber, "last", None))
+                    continue
                 if not self._worth_decoding(seg):
                     self.skipped += 1
                     self._deliver(self.joiner.nothing(seg.source))
                     continue
-                text = self.transcriber.transcribe(seg.pcm)
+                if ahead and ahead[0] == (seg.ts_start, seg.voiced):      # nothing was said after that breath
+                    text, self.transcriber.last = ahead[1:]
+                else:
+                    text = self.transcriber.transcribe(seg.pcm)
                 if text:
                     self._deliver(self.joiner.feed(seg.ts_start, seg.ts_end, seg.source, text))
                 else:

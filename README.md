@@ -12,7 +12,7 @@
   Ask out loud, and it answers. Give it a small job, and it does it. The rest of the time, it's quiet.
 </p>
 
-<p align="center"><sub>Free and open source · Windows 10 and 11 · English and Hindi · no account, no Copilot+ PC needed<br>
+<p align="center"><sub>Free and open source · Windows 10 and 11 · English · no account, no Copilot+ PC needed<br>
 Its captures stay on your PC, encrypted. <a href="https://jimmy-r80u.onrender.com/security/">What leaves, sentence by sentence</a> ·
 It isn't code-signed: <a href="docs/GUIDE.md#install-on-any-windows-pc">check the file first</a> · <a href="https://jimmy-r80u.onrender.com/changelog/">What's new</a></sub></p>
 

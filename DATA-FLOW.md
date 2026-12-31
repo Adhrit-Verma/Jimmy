@@ -146,13 +146,17 @@ answer.
 **Why there is a pre-roll.** Without it every segment opens mid-syllable and the
 first word of each utterance is clipped, which measurably hurts transcription.
 
-**Audio pauses on sensitive surfaces (D13).** After every tick, if the focused
-surface was excluded and no other app holds the microphone, the bus sets
-`AudioPipeline.paused`. The capture threads keep draining the device but drop the
-audio, and `VadChunker.reset()` discards the utterance in progress. If another app
-holds the mic, which means a call is on, recording continues. A URL-excluded page
-stays excluded while its window and title are unchanged, so an idle bank tab
-doesn't read as safe.
+**On a sensitive surface only the name is heard (D13, D98).** While the focused surface is excluded and no other
+app holds the microphone, `_on_audio` stores nothing and passes the line to `hear(name_only=True)`, as when
+paused; a line begun before the last private tick counts as private too. (Until D98 the microphone was switched
+off.) If another app holds the mic, a call is on and recording continues. A URL-excluded page stays excluded
+while its window and title are unchanged, and its address is read again every 10 s: another address, or for an app
+that isn't a browser none three times, lifts it. The lock screen still switches the microphone off.
+
+**A line is decoded at its first breath (D98).** `VadChunker.on_peek` queues the line so far (`Segment.peek`) after
+`SEG_BREATH_MS` of quiet; if the finished line has no more voice in it, `_drain` uses that result. A short order to
+Jimmy that no rule knows goes through `Transcriber._as_order`: candidates by consonants (`lookalikes`), then
+Whisper's own likelihood for each against the sound (`fits`).
 
 **Loopback is off by default.** Recording the far end of a call is a consent
 problem, not a feature flag. Mic-only is cheaper to design in now than to retrofit.
