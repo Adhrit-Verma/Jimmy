@@ -50,6 +50,18 @@
   };
   const total = $("#spoke"); const tell = () => { if (total) total.textContent = ["Jimmy hasn't interrupted you once on this page.", "Jimmy has interrupted you once on this page.", "Jimmy has interrupted you twice on this page."][spoke] || `Jimmy has interrupted you ${spoke} times on this page.`; };
 
+  // ---- the film: tall for phones and tablets, wide for computers; /#film opens it ----
+  const film = $(".film");
+  if (film) {
+    const link = $("#film"), video = $("video", film), src = matchMedia("(pointer: coarse)").matches ? "/video/film-tall" : "/video/film";
+    const open = () => { if (film.open) return; if (!video.src) { video.poster = src + ".jpg"; video.src = src + ".mp4"; } film.showModal(); video.play().catch(() => {}); };   // without a click a browser may refuse sound: the play button is there
+    link.href = src + ".mp4";
+    link.addEventListener("click", (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(); });
+    film.addEventListener("click", (e) => { if (e.target !== video) film.close(); });
+    film.addEventListener("close", () => { video.pause(); if (location.hash === "#film") history.replaceState(null, "", location.pathname + location.search); });
+    const asked = () => { if (location.hash === "#film") open(); }; addEventListener("hashchange", asked); asked();
+  }
+
   // ---- the clock, the section you're in, how far you got ----
   const parts = $$("[data-name]"), clock = $(".clock b"), day = $(".clock small"); let queued = false;
   const where = () => {
