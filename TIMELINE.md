@@ -482,4 +482,7 @@ questions on the pill. 35 of 35 suites; live scores in D96.
 **2026-12-31 (D98):** 2.11.0: hearing. Never deaf on a private page, pauses that end, misheard orders put right against the
 open apps, English only, Whisper large-v3 to choose. 37 of 37 suites.
 
+**2027-01-01 (D100):** 2.12.0: one ternary model for cards, offline answers and offline eyes; a press that only writes text
+counts; adding never wipes. 38 of 38 suites.
+
 Ideas beyond this list live in `SCOPE.md` → Possible future changes.

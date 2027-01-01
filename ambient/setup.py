@@ -7,6 +7,7 @@
             from (Jimmy's own folder, not System32) and whether CUDA works.
 - `models --whisper NAME`  download the Whisper model into the data folder (HF_HOME),
             with progress: {"step": "model", "done": bytes, "total": bytes}.
+- `brain`   download the offline brain and hand it to Ollama (D100).
 - `keys`    read {"NAME": "value", ...} from stdin (never argv: argv shows in process lists)
             and store them DPAPI-encrypted.
 - `settings` read {...} from stdin and save it as the user's settings.
@@ -75,6 +76,18 @@ def models(whisper: str) -> int:
     return 0
 
 
+def brain() -> int:
+    """D100: the offline brain, into the Ollama the launcher has just started."""
+    from . import models as m
+    try:
+        m.fetch_local(lambda done, total: say(step="local_ai", done=done, total=total))
+    except RuntimeError as exc:
+        say(step="local_ai", ok=False, error=str(exc)[:300])
+        return 1
+    say(step="local_ai", ok=True)
+    return 0
+
+
 def keys() -> int:
     from jimmy import install
     got = json.loads(sys.stdin.read() or "{}")
@@ -99,10 +112,11 @@ def main(argv: list[str]) -> int:
     sub.add_parser("verify")
     m = sub.add_parser("models")
     m.add_argument("--whisper", default="small")
+    sub.add_parser("brain")
     sub.add_parser("keys")
     sub.add_parser("settings")
     a = ap.parse_args(argv)
-    return {"verify": verify, "keys": keys, "settings": settings}.get(a.step, lambda: models(a.whisper))()
+    return {"verify": verify, "keys": keys, "settings": settings, "brain": brain}.get(a.step, lambda: models(a.whisper))()
 
 
 if __name__ == "__main__":

@@ -279,7 +279,8 @@ cursor (press, tick, pick, open, type, one action per yes); opening apps by name
 |---|---|
 | Multi-step tasks ("book the 8:15 train") | Stage (b): how much of a plan to approve at once is the human's call. |
 | Real mouse clicks for controls without patterns | Moves the user's pointer and can land elsewhere; needs its own design. |
-| A local vision model | None fits beside Whisper and qwen2.5:3b in 6 GB. |
+| The PC's own eyes first, not last | D100 gave Jimmy a local vision model for when no cloud one answers. Asking it first would keep every picture on the PC; measure its answers on real screens before. |
+| Ternary Bonsai 2 9B, Bonsai 27B 1-bit, Loyal 6GB | Measured or sized in D100: no better at Jimmy's tasks than the 4B, and 1.5 to 3 times the memory. |
 | A stronger vision model | Only two answer for this key; re-probe when the account changes. |
 | Picking among same-named controls by position ("the second link") | Ask back, or name it differently; add ordinals if it matters in use. |
 

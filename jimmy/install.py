@@ -75,6 +75,7 @@ DEFAULTS = {"profile": "balanced", "retention_days": 30, "storage_cap_gb": 20, "
             "eleven_voice": "", "eleven_voice_name": "", "start_with_windows": True, "gpu_release_away_s": 600,
             "provider": "", "brains_off": [],      # D88: providers not to use though there's a key
             "whisper_model": "", "whisper_device": "",   # "" = the code's default
+            "local_brain": False,                        # D100: the offline brain is in Ollama (jimmy/llm.py add_local)
             "auto_update": True, "camera_index": 0,                    # D64: the overlay's updater reads it
             "curtain_after_s": 300, "curtain_check_first": False,     # D89: 0 = never by itself
             "camera_mode": "idle", "mic_device": "",                  # D86: "" = Windows' default microphone

@@ -453,6 +453,19 @@ def whats_new(before: list[tuple], after: list[tuple]) -> str:
     return ". ".join(bits)
 
 
+_ADD_TO = re.compile(r"\b(?:add|append)\b.+\bto\b.+\b(?:note|notes|list|text|document|message|draft|description|comment)\b", re.I)
+
+
+def new_text(before: str, after: str) -> str:
+    """D100: the words a press brought up ("Note saved"), when no control changed: "" if none.
+    Without it a button that worked was called dead, and pressed up to three times."""
+    lines = lambda s: [x.strip() for x in re.split(r"\n| \| ", s) if x.strip()]  # noqa: E731
+    was = set(lines(before))
+    # A clock or a counter moving on by itself is no answer to the press.
+    new = [x for x in dict.fromkeys(lines(after)) if x not in was and len(re.findall(r"[^\W\d_]", x)) > 2]
+    return "New text: " + ", ".join(f"“{x[:60]}”" for x in new[:3]) if new else ""
+
+
 def reading_order(targets: list[act.Target]) -> list[act.Target]:
     """Top to bottom in bands of ~20 px, then left to right; one entry per name and kind
     at the same place (UI Automation repeats some)."""
@@ -608,6 +621,7 @@ class Task:
     going_on: bool = False         # D76: a request of several parts without a plan: until `done`
     auto: bool = False             # D55: the plan started without a yes (each action must be sure)
     no_effect: dict = field(default_factory=dict)      # D76: (tool, control, text) -> times it changed nothing
+    new_text: str = ""                                 # D100: what the last press wrote, when no control changed
     failed_at: int = -1            # D57: the plan step whose check failed, for the steps card
 
     @property
@@ -1081,6 +1095,9 @@ class Agent:
         results: queue.Queue = queue.Queue()
         msgs = list(t.messages)
         tools = select_tools(t.tool_text or t.question, t.extra_tools)
+        if t.approved and t.plan and t.steps and t.steps[-1]["tool"] == "plan":
+            # D100: "activate the plan" made a small model plan 25 times over: now it has one, it acts.
+            tools = [x for x in tools if x["function"]["name"] != "plan"]
 
         def go(model: str | None) -> None:
             try:
@@ -1607,7 +1624,7 @@ class Agent:
     def _do(self, t: Task, call_id: str, name: str, args: dict, target) -> Outcome | None:
         before = look_of([x for x in t.targets if not x.offscreen])
         said, check, fresh = self._execute(t, name, args, target)
-        diff = whats_new(before, look_of(fresh))
+        diff = whats_new(before, look_of(fresh)) or t.new_text
         if t.did and re.search(r"isn't there any more|can't press|greyed out", said):
             t.did[-1] += " (failed)"
         elif t.did and not diff and name == "click":
@@ -1639,15 +1656,21 @@ class Agent:
             moves = e["cursor"](target, "type" if name == "type_text" else "click")
             if t.approved and t.plan and moves is None:
                 time.sleep(config.STEP_SHOW_S)             # D57: see where it's going, then it goes
-        fresh_now = None
+        fresh_now, t.new_text = None, ""
+        read = e.get("read_text", lambda: "")
         if name == "click":
+            text = "" if target.kind == "HyperlinkControl" else read()
             said = e["perform"](target, None)
             fresh_now = self._settle() if target.kind == "HyperlinkControl" else self._react(before[1])
+            if target.kind != "HyperlinkControl" and look_of(fresh_now) == before[1]:
+                t.new_text = new_text(text, read())
+                t.read.append(t.new_text)                  # "Plan activated": `done` has its proof
         elif name == "type_text":
             text = str(args.get("text") or "")
-            if args.get("append"):                         # D76: after what's there, on a new line if it has lines
-                held = e.get("value_of", lambda t: None)(target) or ""
-                text = held + ("" if not held or held[-1].isspace() else "\n" if "\n" in held else " ") + text
+            held = e.get("value_of", lambda t: None)(target) or ""
+            # D100: "add X to the note" typed over the whole note when the model left `append` out.
+            if held and (args.get("append") or _ADD_TO.search(t.question) and held.strip() not in text):   # D76: a new line if it has lines
+                text = held + ("" if held[-1].isspace() else "\n" if "\n" in held else " ") + text
             said = e["perform"](target, text)
         elif name == "set_control":
             said = e.get("set_control", nothing)(target, str(args.get("value") or ""))
@@ -1661,7 +1684,7 @@ class Agent:
             said = e.get("window_state", nothing)(str(args.get("name") or ""), str(args.get("state")))
         else:
             said = e["close_app"](str(args.get("window") or args.get("name") or ""))
-        if (name == "click" and fresh_now is not None and look_of(fresh_now) == before[1] and e["window"]() == before[0]
+        if (name == "click" and not t.new_text and look_of(fresh_now) == before[1] and e["window"]() == before[0]
                 and not act.RISKY.search(target.name)):
             again = e.get("press_twin", lambda t: "")(target)          # D78: the same name, the part that works
             if again:
@@ -1680,7 +1703,7 @@ class Agent:
             fresh = self._settle()           # D45: a results page loads after Enter
         else:
             fresh = self._react(before[1])
-        return said, self._verify(name, args, target, before, fresh), fresh
+        return said, "" if t.new_text else self._verify(name, args, target, before, fresh), fresh
 
     def _verify(self, name: str, args: dict, target, before: tuple, fresh: list[act.Target]) -> str:
         """D48 (A4): did it work? Checked in code through UI Automation, never assumed:

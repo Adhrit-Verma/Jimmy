@@ -6,6 +6,7 @@ handshake (D15). Responses can stream token by token.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -348,7 +349,9 @@ class LLM:
                     "max_tokens": max_tokens + 500, **({"reasoning_effort": "low"} if "gpt-oss" in self.model else {})}
         return {"model": self.model, "messages": messages, "stream": stream,
                 "max_tokens": max_tokens, "temperature": temperature,
-                "chat_template_kwargs": {"enable_thinking": think, "thinking": think}}
+                "chat_template_kwargs": {"enable_thinking": think, "thinking": think},
+                # D100: Ollama ignores the line above; a model that can think then spends its whole answer on it.
+                **({"reasoning_effort": "none"} if not think and self.base_url == config.LOCAL_BASE_URL.rstrip("/") else {})}
 
     def _wire(self, messages: list[dict]) -> list[dict]:
         """D54: tool calls as this endpoint wants them. Gemini: each keeps its thought
@@ -709,9 +712,76 @@ class LLM:
             self._client = None
 
 
-def local_llm(model: str | None = None) -> LLM:
+_LOCALS: "weakref.WeakSet[LLM]" = weakref.WeakSet()      # D100: the clients that follow LOCAL_MODEL
+
+
+def local_llm(model: str | None = None, **kw) -> LLM:
     """The same client pointed at local Ollama. Ollama ignores the key."""
-    return LLM(key="ollama", model=model or config.LOCAL_MODEL, base_url=config.LOCAL_BASE_URL)
+    c = LLM(key="ollama", model=model or config.LOCAL_MODEL, base_url=config.LOCAL_BASE_URL, **kw)
+    if model is None:
+        _LOCALS.add(c)
+    return c
+
+
+# --- D100: the offline brain, handed to Ollama -------------------------------
+def _ollama(transport=None) -> httpx.Client:
+    return httpx.Client(base_url=config.LOCAL_BASE_URL.removesuffix("/v1"), transport=transport,
+                        timeout=httpx.Timeout(300, connect=3))
+
+
+def ollama_version(transport=None) -> str:
+    """"0.40.13", or "" when Ollama isn't running."""
+    try:
+        with _ollama(transport) as c:
+            return str(c.get("/api/version", timeout=3).json()["version"])
+    except (httpx.HTTPError, ValueError, KeyError):
+        return ""
+
+
+def ollama_too_old(version: str) -> bool:
+    return tuple(int(x) for x in re.findall(r"\d+", version)[:3]) < config.OLLAMA_MIN
+
+
+def add_local(files: list, transport=None) -> None:
+    """Give Ollama the model's files under Jimmy's own name, then ask it one request with one right
+    answer (the pool's trial). Only after that is it used; if it fails, it's taken out again."""
+    from . import pool as pool_mod
+    name = config.LOCAL_BRAIN
+    with _ollama(transport) as c:
+        try:
+            parts = {}
+            for f in files:
+                with open(f, "rb") as fh:
+                    digest = "sha256:" + hashlib.file_digest(fh, "sha256").hexdigest()
+                    if c.head(f"/api/blobs/{digest}").status_code != 200:
+                        fh.seek(0)
+                        c.post(f"/api/blobs/{digest}", content=iter(lambda: fh.read(1 << 20), b"")).raise_for_status()
+                parts[os.path.basename(f)] = digest
+            c.post("/api/create", json={"model": name, "files": parts, "stream": False,
+                                        "parameters": {"num_ctx": config.LOCAL_BRAIN_CTX}}).raise_for_status()
+        except httpx.HTTPError as exc:
+            raise LLMError(f"Ollama didn't take the model ({type(exc).__name__})") from exc
+        trial = local_llm(name, attempts=1, read_timeout_s=120, transport=transport)
+        try:
+            if not pool_mod.right(trial.chat_tools(pool_mod.TRIAL, pool_mod.TRIAL_TOOLS, max_tokens=200)):
+                raise LLMError("it gave a wrong answer to the trial request")
+        except LLMError:
+            try:
+                c.request("DELETE", "/api/delete", json={"model": name})
+            except httpx.HTTPError:
+                pass
+            raise
+        finally:
+            trial.close()
+
+
+def use_local() -> None:
+    """Everything local asks the new model from the next call on."""
+    config.LOCAL_MODEL = config.LOCAL_TOOLS_MODEL = config.LOCAL_BRAIN
+    for c in list(_LOCALS):
+        c.model = config.LOCAL_BRAIN
+    if _POOL is not None:
+        _POOL.reset()
 
 
 _EMBEDDERS: dict[str, LLM] = {}

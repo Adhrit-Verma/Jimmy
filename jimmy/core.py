@@ -11,7 +11,8 @@ import time
 from typing import Callable, Iterator, NamedTuple, Protocol
 
 from . import config
-from .llm import LLM, LLMError, api_key, check_key, embed, for_model, pool, rekey, unload_local  # noqa: F401  (D85: Settings)
+from .llm import (LLM, LLMError, add_local, api_key, check_key, embed, for_model, local_llm, ollama_too_old,  # noqa: F401
+                  ollama_version, pool, rekey, unload_local, use_local)  # noqa: F401  (D85: Settings)
 from .memory import Memory
 
 
@@ -177,7 +178,15 @@ class Jimmy:
     def _eyes(self) -> list[str]:
         """D88: the vision models that aren't resting after a failure (each cost its whole timeout, every time)."""
         pool = getattr(self.llm, "pool", None)
-        return [m for m in config.VISION_MODELS if not (pool and pool.resting(f"see:{m}"))]
+        # D100: this PC's own eyes last: when no cloud one answers, and then the picture stays here.
+        mine = (f"local:{config.LOCAL_BRAIN}",) if config.LOCAL_MODEL == config.LOCAL_BRAIN else ()
+        return [m for m in (*config.VISION_MODELS, *mine) if not (pool and pool.resting(f"see:{m}"))]
+
+    def _eye(self, model: str) -> LLM:
+        """D54: each vision model on its own provider (NVIDIA's while Gemini answers)."""
+        if model.startswith("local:"):
+            return local_llm(model[6:], attempts=1, read_timeout_s=config.VISION_LOCAL_TIMEOUT_S)
+        return for_model(model, like=self.llm, attempts=1, read_timeout_s=config.VISION_READ_TIMEOUT_S)
 
     def _blind(self, model: str, exc: Exception) -> None:
         print(f"[vision] {model}: {str(exc)[:120]}; trying the next")
@@ -191,10 +200,9 @@ class Jimmy:
                                             {"type": "image_url", "image_url": {"url": image}}]}]
         until = time.monotonic() + config.VISION_BUDGET_S
         for model in self._eyes():
-            if time.monotonic() > until:                      # D92: the text of the screen answers now
-                break
-            # D54: each vision model on its own provider (NVIDIA's while Gemini answers)
-            vision = for_model(model, like=self.llm, attempts=1, read_timeout_s=config.VISION_READ_TIMEOUT_S)
+            if time.monotonic() > until and not model.startswith("local:"):    # D92: the text of the screen answers now
+                continue
+            vision = self._eye(model)
             try:
                 return vision.chat(msg, max_tokens=250, temperature=0.0)
             except LLMError as exc:
@@ -213,10 +221,9 @@ class Jimmy:
                                                          {"type": "image_url", "image_url": {"url": image}}]}]
         until = time.monotonic() + config.VISION_BUDGET_S
         for model in self._eyes():
-            if time.monotonic() > until:                      # D92: the text of the screen answers now
-                break
-            # D54: each vision model on its own provider (NVIDIA's while Gemini answers)
-            vision = for_model(model, like=self.llm, attempts=1, read_timeout_s=config.VISION_READ_TIMEOUT_S)
+            if time.monotonic() > until and not model.startswith("local:"):    # D92: the text of the screen answers now
+                continue
+            vision = self._eye(model)
             sent = False
             try:
                 for piece in vision.chat_stream(seen):

@@ -76,7 +76,7 @@ function repairPointer() {
 }
 const PY_VERSION = "3.12.10";
 const OLLAMA = { version: "v0.40.13", url: "https://github.com/ollama/ollama/releases/download/v0.40.13/ollama-windows-amd64.zip",
-                 sha256: "7afa38624fa62ee5d8293422d0ab084c1bb4603134c7f4dafce11a033b57cc19", models: ["qwen2.5:3b", "bge-m3"] };
+                 sha256: "7afa38624fa62ee5d8293422d0ab084c1bb4603134c7f4dafce11a033b57cc19", models: ["bge-m3"], cards: "qwen2.5:3b" };
 // Rough sizes, for the onboarding's choices (measured on this project's own runtime).
 const PROFILES = {
   lite: { whisper: "small", gpu: false, localAi: false, gb: 2.5, ramGb: 2 },
@@ -279,6 +279,10 @@ async function provision(opts, emit) {
   if (localAi) {
     say("local_ai", { state: "running", detail: "Ollama (local AI)" });
     await setupOllama(data, (d, t) => say("local_ai", { state: "running", done: d, total: t }), (l) => say("local_ai", { state: "running", detail: l }));
+    // D100: one small model for cards, offline answers and offline eyes; the older one if that fails.
+    if (await run(PY, ["-m", "ambient.setup", "brain"], { env, cwd: CODE, onLine: (l) => {
+      try { const m = JSON.parse(l); if (m.total) say("local_ai", { state: "running", done: m.done, total: m.total, detail: "Offline brain" }); else if (m.error) log(`brain: ${m.error}`); } catch { /* a library's own line */ }
+    } }) !== 0) await pullOllama(data, OLLAMA.cards, (l) => say("local_ai", { state: "running", detail: l }));
     say("local_ai", { state: "done" });
   }
 
@@ -302,10 +306,11 @@ async function setupOllama(data, onBytes, onLine) {
   }
   startOllama(data);
   await new Promise((r) => setTimeout(r, 2500));
-  for (const m of OLLAMA.models) {
-    await run(exe, ["pull", m], { env: cleanEnv({ OLLAMA_MODELS: path.join(data, "models", "ollama"), OLLAMA_HOST: "127.0.0.1:11434" }), onLine });
-  }
+  for (const m of OLLAMA.models) await pullOllama(data, m, onLine);
 }
+
+const pullOllama = (data, m, onLine) => run(path.join(OLLAMA_DIR, "ollama.exe"), ["pull", m],
+  { env: cleanEnv({ OLLAMA_MODELS: path.join(data, "models", "ollama"), OLLAMA_HOST: "127.0.0.1:11434" }), onLine });
 
 function startOllama(data) {
   const exe = path.join(OLLAMA_DIR, "ollama.exe");

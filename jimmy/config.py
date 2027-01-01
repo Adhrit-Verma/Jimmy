@@ -107,6 +107,7 @@ VISION_MODELS = tuple(filter(None, (os.environ.get("JIMMY_VISION_MODEL"),
                                         "qwen/qwen4-35b-a3b", "nvidia/nemotron-3.5-super-vl-120b-a12b")))))
 VISION_BUDGET_S = 6.0           # D92: no new picture model after this long in one request: "what's on my screen"
                                 # took 22-45 s on 2026-12-24 with all three down, and the text was there from the start
+VISION_LOCAL_TIMEOUT_S = 15.0  # D100: this PC's own eyes, asked last: 2.5 s, about 4 more if it must load first
 VISION_READ_TIMEOUT_S = 7.0   # D88: was 20: three of them down cost 45 s before the text answered
 TEMPERATURE = 0.3
 MAX_TOKENS = 600
@@ -148,7 +149,14 @@ FOCUS_INTENT_MAX_H = 8       # a stated focus older than this has expired
 # Ollama listens on IPv4, so every new connection waited ~2.4 s for the fallback.
 # Measured: a new connection 2.8 s via localhost, 0.7 s via 127.0.0.1.
 LOCAL_BASE_URL = os.environ.get("JIMMY_LOCAL_URL") or "http://127.0.0.1:11434/v1"
-LOCAL_MODEL = os.environ.get("JIMMY_LOCAL_MODEL") or "qwen2.5:3b"
+# D100: one small model for everything local: cards, the offline backup, the offline eyes. Ternary
+# Bonsai 2 4B (weights of -1, 0 or 1), its picture part included: 2.1 GB of VRAM, where qwen2.5:3b takes 3.3 and
+# qwen3-4b-instruct 3.8. Measured against both in DECISIONS-AND-WHY.md. Its name in Ollama; until
+# it's there (`local_brain` in settings), the old ones answer.
+LOCAL_BRAIN = "jimmy-local"
+LOCAL_BRAIN_CTX = 12288
+OLLAMA_MIN = (0, 40, 6)        # the first Ollama that reads these files
+LOCAL_MODEL = os.environ.get("JIMMY_LOCAL_MODEL") or (LOCAL_BRAIN if _SETTINGS["local_brain"] else "qwen2.5:3b")
 CARD_ENGINE = os.environ.get("JIMMY_CARD_ENGINE") or "local"   # "local" | "cloud"
 # D51 (A8): a local Ollama model as the last fallback for an agent step, after the cloud's
 # two (the cloud down or too slow). Empty = off. Must replace the cards model in VRAM, not
@@ -156,7 +164,7 @@ CARD_ENGINE = os.environ.get("JIMMY_CARD_ENGINE") or "local"   # "local" | "clou
 # D77, measured: qwen3:4b-instruct-2507 at 8k context (Modelfile: num_ctx 8192) did 7 of 11 whole
 # tasks on a real window, ~3 s a step, 3.8 GB (the cloud: 10 of 11, ~1 s). So never first, and not
 # for a *slow* cloud: only when every cloud model has failed. Not pulled: that step just fails.
-LOCAL_TOOLS_MODEL = os.environ.get("JIMMY_LOCAL_TOOLS", "qwen3-4b-instruct-8k")
+LOCAL_TOOLS_MODEL = os.environ.get("JIMMY_LOCAL_TOOLS", LOCAL_BRAIN if _SETTINGS["local_brain"] else "qwen3-4b-instruct-8k")
 # RECALL needs two yeses (D22): the local model filters, the cloud confirms. Only
 # the few local yeses leave the laptop. "none" = local only (lower precision).
 RECALL_VERIFY = os.environ.get("JIMMY_RECALL_VERIFY") or "cloud"

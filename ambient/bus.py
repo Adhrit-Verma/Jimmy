@@ -1316,13 +1316,40 @@ class ContextBus:
         from jimmy.core import pool
         return pool().view()
 
+    _brain_job: dict | None = None         # D100: {"done", "total"} or {"error"}: getting the offline brain
+
+    def _brain_page(self) -> dict:
+        from jimmy import config as jcfg
+        from . import models
+        m = models.local()
+        return {**self._brain(), "offline": {"name": m["name"], "about": m["about"], "bytes": m["bytes"], "job": self._brain_job,
+                                             "using": jcfg.LOCAL_MODEL == jcfg.LOCAL_BRAIN}}
+
+    def _get_brain(self) -> None:
+        from . import models
+
+        def progress(done: int, total: int) -> None:
+            self._brain_job = {"done": done, "total": total}
+        try:
+            models.fetch_local(progress)
+            self._brain_job = None
+            print("[brain] the offline brain is in use")
+        except Exception as exc:
+            print(f"[brain] offline brain: {type(exc).__name__}: {exc}")
+            self._brain_job = {"error": str(exc)[:200] if isinstance(exc, RuntimeError) else type(exc).__name__}
+
     def _check_brain(self, body: dict) -> dict:
         """Settings → Brain → Check again (D88): ask every provider now, forgetting old failures."""
         from jimmy import config as jcfg
+        if body.get("op") == "offline":
+            if not self._brain_job or "error" in self._brain_job:
+                self._brain_job = {"done": 0, "total": 0}
+                threading.Thread(target=self._get_brain, daemon=True, name="offline-brain").start()
+            return self._brain_page()
         if jcfg.POOL:
             from jimmy.core import pool
             pool().reset()
-        return self._brain()
+        return self._brain_page()
 
     def _cloud_voice(self):
         return getattr(getattr(self, "_voice", None), "cloud", None)
@@ -1733,7 +1760,7 @@ class ContextBus:
                                 "post_settings_restart": lambda b: self._restart(),
                                 "get_settings_hearing": lambda p: self._hearing(),        # D86
                                 "post_settings_model": self._model,
-                                "get_settings_brain": lambda q: self._brain(), "post_settings_brain": self._check_brain,     # D88
+                                "get_settings_brain": lambda q: self._brain_page(), "post_settings_brain": self._check_brain,     # D88
                                 "post_settings_voice_setup": self._voice_setup,           # D87
                                 "post_memory": lambda b: self._edit_memory(mem, b),
                                 # 1.0.10: Settings -> "Send now" (the overlay uploads; Python has no network)

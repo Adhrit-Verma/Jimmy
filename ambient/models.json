@@ -6,5 +6,10 @@
      "repo": "Systran/faster-whisper-large-v3", "revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478", "bytes": 3090839273},
     {"id": "small", "name": "Whisper small", "about": "Lighter, and fine on the processor. Misses more words.",
      "repo": "Systran/faster-whisper-small", "revision": "536b0662742c02347bc0e980a01041f333bce120", "bytes": 486000000}
+  ],
+  "local": [
+    {"id": "ternary-bonsai-2-4b", "name": "Ternary Bonsai 2 4B", "about": "Decides cards, answers and looks at your screen when no online model can. Fits beside the speech model.",
+     "repo": "prism-ml/Ternary-Bonsai-2-4B-gguf", "revision": "50ebba61be85e5be07e8083db468ace0fc1bac43", "bytes": 1578998144,
+     "files": ["Ternary-Bonsai-2-4B-Q2_0.gguf", "Ternary-Bonsai-2-4B-mmproj-Q8_0.gguf"]}
   ]
 }

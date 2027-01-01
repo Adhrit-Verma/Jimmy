@@ -103,32 +103,76 @@ def fetch(model_id: str, progress=lambda done, total: None, download=None, trial
         folder, old = _folder(m["repo"]), _here(m["repo"])
         if old == m["revision"]:
             return str(folder / "snapshots" / old)
-        if m["bytes"] and shutil.disk_usage(_hub().anchor or ".").free < m["bytes"] * 1.2:
-            raise RuntimeError("There isn't enough space on that drive")
-        if download is None:
-            from huggingface_hub import snapshot_download as download
-        from .storage import _size
-        before, box = _size(folder), {}
-
-        def go() -> None:
-            try:
-                box["path"] = download(m["repo"], revision=m["revision"], allow_patterns=FILES)
-            except Exception as exc:
-                box["error"] = f"The download stopped ({type(exc).__name__})"
-        t = threading.Thread(target=go, daemon=True, name="model-download")
-        t.start()
-        while t.is_alive():
-            progress(max(0, _size(folder) - before), m["bytes"])
-            t.join(0.7)
-        if "error" in box:
-            raise RuntimeError(box["error"])
+        path = _download(m, FILES, m["bytes"] * 1.2, progress, download)
         try:
-            (trial or _trial)(box["path"])
+            (trial or _trial)(path)
         except Exception as exc:
             raise RuntimeError(f"The new version didn't load ({type(exc).__name__}); keeping the old one") from exc
         (folder / "refs").mkdir(parents=True, exist_ok=True)
         (folder / "refs" / "main").write_text(m["revision"], encoding="utf-8")
-        return box["path"]
+        return path
+    finally:
+        _BUSY.release()
+
+
+def _download(m: dict, files: list[str], room: float, progress, download=None) -> str:
+    """The files of one exact revision, with progress; the folder they're in."""
+    folder = _folder(m["repo"])
+    if m["bytes"] and shutil.disk_usage(_hub().anchor or ".").free < room:
+        raise RuntimeError("There isn't enough space on that drive")
+    if download is None:
+        from huggingface_hub import snapshot_download as download
+    from .storage import _size
+    before, box = _size(folder), {}
+
+    def go() -> None:
+        try:
+            box["path"] = download(m["repo"], revision=m["revision"], allow_patterns=files)
+        except Exception as exc:
+            box["error"] = f"The download stopped ({type(exc).__name__})"
+    t = threading.Thread(target=go, daemon=True, name="model-download")
+    t.start()
+    while t.is_alive():
+        progress(max(0, _size(folder) - before), m["bytes"])
+        t.join(0.7)
+    if "error" in box:
+        raise RuntimeError(box["error"])
+    return box["path"]
+
+
+def local() -> dict:
+    """D100: the offline brain, one tested version. Not taken from GitHub's list: a different one
+    must be measured with Jimmy's own tests first, so it comes with a release."""
+    return json.loads(LIST.read_text(encoding="utf-8"))["local"][0]
+
+
+def fetch_local(progress=lambda done, total: None, download=None, core=None) -> None:
+    """Download the offline brain, hand it to Ollama, and use it once it answers a trial request.
+    Raises with a line for the user; whatever answered before stays until then."""
+    from jimmy import install
+    if core is None:
+        from jimmy import core
+    version, m = core.ollama_version(), local()
+    if not version:
+        raise RuntimeError("Ollama isn't running. Start it, or install it from ollama.com")
+    if core.ollama_too_old(version):
+        raise RuntimeError(f"Your Ollama is too old for it ({version}). Update Ollama first, from ollama.com")
+    if not _BUSY.acquire(blocking=False):
+        raise RuntimeError("Another model is downloading")
+    try:
+        # Ollama keeps its own copy: twice the space until the download is deleted below, unless it was
+        # in the user's own Hugging Face folder before Jimmy came.
+        mine = install.INSTALLED or not _folder(m["repo"]).exists()
+        path = _download(m, m["files"], m["bytes"] * 2.1, progress, download)
+        progress(m["bytes"], m["bytes"])
+        try:
+            core.add_local([str(Path(path) / f) for f in m["files"]])
+        except core.LLMError as exc:
+            raise RuntimeError(f"It didn't work here: {exc}") from exc
+        install.save_settings({"local_brain": True})
+        core.use_local()
+        if mine:
+            shutil.rmtree(_folder(m["repo"]), ignore_errors=True)
     finally:
         _BUSY.release()
 

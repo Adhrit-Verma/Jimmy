@@ -73,7 +73,7 @@ function Order({ brain, reload }) {
     {list.map((m, i) => (
       <div key={m.provider + m.model} className="row-line flex items-baseline gap-3 py-2 text-[13px]">
         <span className="w-4 text-right tabular-nums text-neutral-500">{i + 1}</span>
-        <span className={`min-w-0 truncate ${i ? "text-neutral-300" : "font-medium text-neutral-50"}`}>{m.model.replace(/^.*\//, "")}</span>
+        <span className={`min-w-0 truncate ${i ? "text-neutral-300" : "font-medium text-neutral-50"}`}>{(m.provider === "local" && brain.offline?.using && brain.offline.name) || m.model.replace(/^.*\//, "")}</span>
         <span className="text-[12px] text-neutral-500">{m.provider === "local" ? "on this PC" : brainName(m.provider)}</span>
         <span className="ml-auto text-[12px] tabular-nums text-neutral-400">{m.secs ? `${m.secs.toFixed(1)} s` : m.provider === "local" ? "if nobody else answers" : "not timed yet"}</span>
       </div>))}
@@ -132,6 +132,22 @@ function KeyRow({ id, name, hint, url, where, role, onSave, action }) {
 }
 
 // D86: the microphone, what I last heard, and the speech model with its updates.
+// D100: the model that answers when no online one can. Offered, never fetched by itself: 1.6 GB.
+function Offline({ it, reload }) {
+  const job = it.job && !it.job.error ? it.job : null;
+  const share = job?.total ? Math.min(1, job.done / job.total) : 0;
+  return (<>
+    <Title>When nobody online answers</Title>
+    <Row label={it.name} hint={job ? (share < 1 ? `Downloading, ${size(job.done)} of ${size(job.total || it.bytes)}` : "Trying it out")
+      : it.job?.error ? <span role="alert" className="text-amber-200">{it.job.error}.</span> : it.about}>
+      {job ? <Loader2 size={14} className="animate-spin text-neutral-400" />
+        : it.using ? <span className="text-[12px] text-neutral-500">In use, on this PC</span>
+          : <button type="button" onClick={() => bridge?.api("settings_brain", { op: "offline" }).then(reload)} className="btn px-3 py-1.5 text-[12.5px]"><Download size={13} /> Download, {size(it.bytes)}</button>}
+    </Row>
+    {job && <div className="mb-3 h-[3px] overflow-hidden rounded-full bg-white/[0.07]"><div className="h-full w-full origin-left rounded-full bg-sky-400 transition-transform duration-500" style={{ transform: `scaleX(${share})` }} /></div>}
+  </>);
+}
+
 function Hearing({ tint, say, setupNow }) {
   const [setup, setSetup] = useState(!!setupNow);
   const [h, setH] = useState(null);
@@ -388,6 +404,7 @@ export default function Settings({ open = "", onNews }) {
           action={keys[id] && <button type="button" className="btn btn-ghost px-2.5 py-1.5 text-[12.5px]" onClick={() => setUse(id, !uses(id))}>{uses(id) ? "Don't use" : "Use it"}</button>} />
       ))}
       <Order brain={brain} reload={() => bridge?.api("settings_brain", {}).then(loadBrain)} />
+      {brain.offline && <Offline it={brain.offline} reload={loadBrain} />}
     </>),
     voice: () => (<>
       <Hero tint={tint} figure={<Logo size={92} mood={busy === "voice" ? "working" : "idle"} glow={false} />}

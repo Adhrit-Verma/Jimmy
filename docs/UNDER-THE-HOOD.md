@@ -15,7 +15,7 @@ flowchart LR
     mic["Microphone<br/>Whisper large-v3-turbo"] --> gate0
     cam["Webcam<br/>one short look when you're away"] --> curtain["Privacy curtain"]
     gate0 --> db[("SQLite + FTS5, encrypted<br/>bge-m3 vectors<br/>blurred thumbnails")]
-    db --> cards["Trigger gate<br/>rules, then qwen2.5:3b"]
+    db --> cards["Trigger gate<br/>rules, then the offline brain"]
     db --> own["Jimmy's own cards<br/>resume · remind · deadline · recap"]
     db --> ask["Voice Q&A<br/>router: chat / screen / recall / stats / ask back"]
     cards --> ui["Overlay<br/>Electron + React"]
@@ -58,8 +58,8 @@ sequenceDiagram
   counts as furniture, not content.
 - **Search is hybrid.** Keyword matches (FTS5) and meaning matches (bge-m3, local) are fused with
   reciprocal-rank fusion, so *"consulting application"* finds a page titled "McKinsey Forward".
-- **Cards are decided in two tiers.** Local rules decide whether to look at all. The local
-  **qwen2.5:3b** model answers one typed yes/no question, a RECALL "yes" gets a second opinion from
+- **Cards are decided in two tiers.** Local rules decide whether to look at all. The offline
+  brain (**Ternary Bonsai 2 4B**, or qwen2.5:3b until you get it) answers one typed yes/no question, a RECALL "yes" gets a second opinion from
   the cloud, and then **code writes the line** from words in the evidence and real timestamps. A
   card can't contain anything invented.
 - **Commands and usage questions are answered first, without a model.** Pause, focus, reminders,
@@ -132,7 +132,7 @@ Measured on the development laptop (Ryzen 7 7840HS, RTX 4050 6 GB):
 | Words misheard, 192 synthetic lines in four rooms | large-v3-turbo **4.3 %**, large-v3 **1.9 %**; Distil-large-v3.5 3.3 %, Parakeet 0.6B v2 9.1 % (D98) |
 | Hybrid search over your history | **0.5 s** (2.8 s before the performance pass) |
 | First spoken word of an answer | **~1 s** |
-| Card decision (qwen2.5:3b, local) | **~1 s** per question |
+| Card decision (Ternary Bonsai 2 4B, local) | **0.3 to 0.7 s** per question |
 | Replay of 1.18 h of real history | **5 candidates → 1 card** |
 | Tier 2 precision against blind judges | **0.83** (the bar was 0.80) |
 | Face detection, single-threaded | **20 ms** CPU at 640 px, vs 65 ms on OpenCV's default thread pool |
@@ -276,8 +276,8 @@ cd overlay; npm install; npm run build; cd ..
 **2 · Pull the two local models.** One decides cards; the other powers meaning search.
 
 ```bash
-ollama pull qwen2.5:3b
 ollama pull bge-m3
+python -m ambient.setup brain     # the offline brain, 1.6 GB; needs Ollama 0.40.6 or newer
 ```
 
 **3 · Add a key for spoken answers** (optional). It's free at
@@ -333,7 +333,7 @@ says what to measure before you leave it on.
 | Wake word while paused | `pip install openwakeword` + a "Jimmy" model at `models\jimmy.onnx` | `PAUSE_WAKEWORD = True` | The GPU idles through a pause; Whisper wakes only for the name |
 | Natural voice | `pip install kokoro-onnx` + its model files in `models\` | `VOICE_ENGINE = "kokoro"` | A Kokoro voice instead of Windows', with Hindi voices |
 | Turn detector | `pip install onnxruntime tokenizers` + a model folder | `TURN_DETECTOR = Path(...)` | A request cut at "and…" waits for the rest only when it sounds unfinished |
-| Local fallback | `ollama pull qwen3:4b-instruct-2507-q4_K_M`, then a Modelfile with `num_ctx 8192` named `qwen3-4b-instruct-8k` | on once it's installed | Screen tasks go on when every cloud model has failed: 7 of 11 test tasks, against 10 with the cloud |
+| Offline brain | Settings → Brain → Download, or `python -m ambient.setup brain` | on once it's there | Cards, screen tasks and a look at the screen go on when every cloud model has failed: 9 of 11 test tasks, against 10 with the cloud (D100) |
 | Lighter webcam and storage | none | `PRESENCE_STILL_SKIP`, `VECTOR_INT8`, `SMALL_THUMBS_UNCHANGED_TEXT` | Fewer face checks while you sit still, vectors at a quarter of the size, small screenshots for video |
 | Recipes | none | `AGENT_RECIPES = True` | Jimmy remembers which buttons worked for a request and uses that next time |
 | Trace file | none | `JIMMY_OTEL=1` | Every request as OpenTelemetry spans in `data\logs\otel.jsonl`, for Jaeger or Phoenix |

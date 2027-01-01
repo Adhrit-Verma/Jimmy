@@ -3692,3 +3692,38 @@ timer goes out, it remains paused"; and "remove Hindi for now … make it work f
 - It plays in a full-window `<dialog>` with the browser's own controls, and nothing downloads before the click. Without JavaScript the link opens the wide file.
 - `/#film` opens it directly, so the README's link picks the right one too.
 - **Known risk:** "Fendi 2" is a commercial song. Its owners could ask for the film to be taken down.
+
+---
+
+## D100 — One ternary model for everything local (2027-01-01)
+
+**The owner's words:** a reel about Loyal 6GB (a 27B model squeezed into 6 GB): "can we integrate this into Jimmy"; then "test other highly compressed
+models if there are. With the image add-on, yes … re-engineer the engine of the Jimmy, we would do if it is beneficial".
+
+- **Loyal 6GB: no.** 6.16 GB before any working space on a 6 GB card that also runs hearing. The same for the ternary Bonsai 27B (7 GB at its peak).
+- **Measured** (RTX 4050 6 GB; llama.cpp b13880 for the Bonsais, Ollama for the Qwens; the fixed Jimmy below):
+
+| | 11 tasks on a real window | 130 commands | a step | VRAM | sees |
+|---|---|---|---|---|---|
+| **Ternary Bonsai 2 4B** | **10** | 111 | **0.7 s** | **2.4 GB** with eyes, 1.8 without | yes |
+| Ternary Bonsai 2 9B | 9 | 112 | 1.2 s | 3.7 GB with eyes | yes |
+| Bonsai 27B, 1-bit | 8 | 108 | 2.3 s | 4.6 GB | not tried |
+| Qwen3 4B instruct (the backup until now) | 10 | 105 | 1.5 s | 3.8 GB | no |
+| Qwen3.5 4B | 8 | not finished | 2.8 s | 4.1 GB | yes |
+| qwen2.5:3b (what installed copies had) | 7 | not run | 1.0 s | 3.3 GB | no |
+
+- **Through Ollama, as shipped, the 4B does 9 of 11**: "activate the plan" and "load my usage" fail, both said honestly. It took "plan" for the plan tool 25 times over, so a plan
+  just made can't be made again before something is done. The old backup stays one task ahead there; memory, speed, cards and eyes decided it.
+- **Together with hearing:** 4.5 of 6 GB with large-v3 loaded beside it.
+- **Bigger wasn't better.** The 27B squeezed to one bit lost to the 4B at picking tools, and took three times as long.
+- On two tests nobody tuned on, the 4B and the old backup are about even: 26 and 23 of 26 tool picks, 6 and 7 of 8 whole tasks. So it isn't cleverer; it's smaller, quicker and can see.
+- **Cards** (`tests/eval_cards.py`, 36 invented questions): 29 right against 25 for qwen2.5:3b, and it never said yes wrongly to a card, against 10 times. Its mistakes are silence,
+  which is the side this project wants. It misses distractions (5 of 6), so FOCUS cards get rarer.
+- **Half the failures were Jimmy's.** Every compressed model failed the same tasks. A press was judged only by the controls around it, so "Note saved" or "Plan activated" counted
+  as "nothing happened" and the button was pressed up to three times; the words a press brings up now count, and are proof for `done`. And "add X to the note" typed over the note when the
+  model left `append` out: now code keeps what's there. That alone took the old backup from 9 to 10.
+- **No new engine.** Ollama reads these files since 0.40.6 and the installer ships 0.40.13. The files come from one exact revision, go to Ollama through its API as `jimmy-local`
+  with a 12k context, and are used only after the pool's trial request comes back right. Ollama ignores `chat_template_kwargs`, so thinking is off by `reasoning_effort: "none"`.
+- **Offered, not fetched:** Settings → Brain has a Download (1.6 GB); a Full setup gets it at once, and falls back to qwen2.5:3b. An older Ollama is told to update, in words.
+- **Eyes come last:** asked only when no cloud vision model answers. First would be more private, but one picture isn't a measurement (SCOPE).
+- **Not known:** pictures other than one invented page, and anything on a PC without an NVIDIA GPU.

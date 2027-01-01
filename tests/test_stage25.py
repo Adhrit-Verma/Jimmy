@@ -264,6 +264,36 @@ def test_d78_a_long_task_keeps_a_readable_log():
     assert len(got) >= 10 and got[0]["tool"] == "click", "an entry an older version cut off still reads"
 
 
+def test_d100_a_press_that_only_writes_text_worked():
+    """D100: "Note saved" in plain text, no control changed: it worked, and isn't pressed again."""
+    text = ["Ready | 17:41"]
+    w = world([T("Save note"), T("Dark mode", "CheckBoxControl", 40, ("toggle",), state="off")], read_text=lambda: text[0])
+    w.on["Save note"] = [lambda: text.__setitem__(0, "Note saved | 17:42")]
+    m = Script(call("click", id=1, name="Save note"), call("set_control", id=2, name="Dark mode", value="on"),
+               *[call("done", summary="Both done.")] * 2)
+    w.env["press_twin"] = lambda t: w.did.append(("twin", None)) or "Done."
+    a = Agent(m, w.env)
+    o = a.start("press save note and turn on dark mode")
+    o = a.answer(True) if o.kind == "await" else o
+    said = str(m.seen[1][1:])
+    assert w.did == [("Save note", None), ("Dark mode", "on")], (o, w.did)
+    assert "Note saved" in said and "No visible change" not in said and "17:42" not in said, said[-400:]
+    w = world([T("Note", "EditControl", can=("value",), value="buy milk")], value_of=lambda t: "buy milk")
+    a = Agent(Script(call("type_text", id=1, name="Note", text="call Ravi"), *[call("done", summary="Added.")] * 2), w.env)
+    if a.start("add call Ravi to the note").kind == "await":
+        a.answer(True)
+    assert w.did == [("Note", "buy milk call Ravi")], ("adding never wipes what was there", w.did)
+    offered = []
+    w, m = world([T("Save note")]), Script(call("plan", steps=["Press Save note"]), call("click", id=1, name="Save note"),
+                                           *[call("done", summary="Saved.")] * 2)
+    real = m.chat_tools
+    m.chat_tools = lambda msgs, tools, **k: offered.append({x["function"]["name"] for x in tools}) or real(msgs, tools, **k)
+    Agent(m, w.env).start("press save note, please, and tell me")
+    assert "plan" in offered[0] and "plan" not in offered[1], "a plan just made isn't made again before anything is done"
+    assert not agent_mod._ADD_TO.search("set the note to call Ravi"), "setting still replaces"
+    assert agent_mod.new_text("a | 17:41", "a | 17:42") == "", "a clock moving on is no answer"
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     for t in tests:

@@ -471,7 +471,9 @@ function demoGet(route, params) {
     { id: "g", name: "George", about: "male, british, warm" }, { id: "s", name: "Sarah", about: "female, american, confident" },
     { id: "d", name: "Daniel", about: "male, british, formal" }] };
   const DEMO_BRAIN = { checking: false, refused: { nvidia: "it doesn't accept the key" }, order: [{ provider: "groq", model: "openai/gpt-oss-120b", secs: 0.7 },
-    { provider: "gemini", model: "gemini-3.1-flash-lite", secs: 1.3 }, { provider: "groq", model: "qwen/qwen3.8-27b", secs: 0.9 }, { provider: "gemini", model: "gemini-3.5-flash-lite", secs: 2.4 }, { provider: "local", model: "qwen3-4b-instruct-8k", secs: null }] };
+    { provider: "gemini", model: "gemini-3.1-flash-lite", secs: 1.3 }, { provider: "groq", model: "qwen/qwen3.8-27b", secs: 0.9 }, { provider: "gemini", model: "gemini-3.5-flash-lite", secs: 2.4 }, { provider: "local", model: "jimmy-local", secs: null }],
+    offline: { name: "Ternary Bonsai 2 4B", about: "Decides cards, answers and looks at your screen when no online model can. Fits beside the speech model.", bytes: 1578998144, using: false,
+      job: process.argv.includes("--demo-job") ? { done: 6.1e8, total: 1578998144 } : null } };
   if (route === "settings_brain") return DEMO_BRAIN;
   if (route === "storage") return { data_dir: "D:\\JimmyData", installed: true, encrypted: true, can_restart: true, voice_error: "",
     keys: { gemini: "jimmy", nvidia: "windows", groq: "jimmy", openrouter: "", openai: "", elevenlabs: "jimmy" }, brain: DEMO_BRAIN, bytes: { total: 7.4e9, captures: 2.1e9, thumbnails: 3.2e9,
